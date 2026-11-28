@@ -6455,7 +6455,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 272
+$APPV = 273
 $APPVS = '2.' + $(if ($APPV -eq 200) { '0' } else { '{0:00}' -f ($APPV - 200) })
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
@@ -6703,7 +6703,18 @@ function Mdl-Popup {
   $root.FindName('bGo').Add_MouseLeftButtonUp({ try { $Mdl.win.Close() } catch {}; try { Mdl-Start } catch { Log "모델 받기: $_" } })
   $root.FindName('bLater').Add_MouseLeftButtonUp({ try { $S.mdlSnooze = (Get-Date).ToString('yyyy-MM-dd'); Save-Cfg } catch {}; try { $Mdl.win.Close() } catch {} })
   $w.Add_Closed({ $Mdl.win = $null })
-  $w.Add_Loaded({ param($snd) try { $snd.Left = $win.Left + [math]::Max(0, ($win.ActualWidth - $snd.ActualWidth) / 2); $snd.Top = $win.Top + 40 } catch {} })
+  $w.Add_Loaded({ param($snd) try {
+    $L = $win.Left + [math]::Max(0, ($win.ActualWidth - $snd.ActualWidth) / 2); $T = $win.Top + 40
+    try {
+      Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
+      $hw = (New-Object System.Windows.Interop.WindowInteropHelper($win)).Handle
+      $wa = $(if ($hw -ne [IntPtr]::Zero) { [System.Windows.Forms.Screen]::FromHandle($hw).WorkingArea } else { [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea })
+      $m = [System.Windows.PresentationSource]::FromVisual($snd).CompositionTarget.TransformFromDevice
+      $p1 = $m.Transform((New-Object System.Windows.Point($wa.Left, $wa.Top))); $p2 = $m.Transform((New-Object System.Windows.Point($wa.Right, $wa.Bottom)))
+      $L = [math]::Max($p1.X + 8, [math]::Min($L, $p2.X - $snd.ActualWidth - 8)); $T = [math]::Max($p1.Y + 8, [math]::Min($T, $p2.Y - $snd.ActualHeight - 8))
+    } catch { $va = [System.Windows.SystemParameters]::WorkArea; $L = [math]::Max($va.Left + 8, [math]::Min($L, $va.Right - $snd.ActualWidth - 8)); $T = [math]::Max($va.Top + 8, [math]::Min($T, $va.Bottom - $snd.ActualHeight - 8)) }
+    $snd.Left = $L; $snd.Top = $T
+  } catch {} })
   $Mdl.win = $w; $Mdl.popAt = [DateTime]::Now; $w.Show(); try { $w.Activate() | Out-Null } catch {}
 }
 function Mdl-Test {
