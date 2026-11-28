@@ -327,6 +327,7 @@ try {
 if (-not $S.tabsVer) { $S.tabsVer = [int64][DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }
 $nw0 = [int64][DateTimeOffset]::UtcNow.ToUnixTimeSeconds(); if ([int64]$S.tabsVer -gt $nw0 + 60) { $S.tabsVer = $nw0 }
 if (-not $S.fz) { $S.fz = 12 }; if ($null -eq $S.fade) { $S.fade = 0 }
+if (-not $S.noAutoFix) { $S.feedNoAuto = $false; $S.noAutoFix = $true }
 if (-not $S.trAllV1) { foreach ($k in @('party', 'raid', 'inst', 'whisper', 'lfg', 'say', 'guild', 'trade', 'general', 'otherch')) { $S.tr[$k] = $true }; $S.trAllV1 = $true }
 $Tier = 'mid'; try { $tf = Join-Path $Dir 'tier.txt'; if (Test-Path -LiteralPath $tf) { $t0 = ([IO.File]::ReadAllText($tf)).Trim().ToLower(); if ($t0 -in @('high', 'mid', 'low')) { $Tier = $t0 } } } catch {}
 if ($Tier -eq 'high') { $S.localModel = 'nangman-gemma' }
@@ -1251,7 +1252,7 @@ $TrP.root.Add_MouseLeftButtonDown({ param($snd, $e) $e.Handled = $true })
 $TrP.root.Add_MouseLeftButtonUp({ param($snd, $e) try { Tr-Set ([bool]$S.pause) } catch { Log "번역 켜기/끄기 버튼: $_" }; $e.Handled = $true })
 $CenP.root.Add_MouseLeftButtonDown({ param($snd, $e) $e.Handled = $true })
 $CenP.root.Add_MouseLeftButtonUp({ param($snd, $e) try { $S.feedOff = -not [bool]$S.feedOff; Feed-NoAuto; $S.bgFeedForced = $false; Save-Cfg; Pills-Paint; Feed-GameSync; Cen-Moved } catch { Log "가운데 버튼: $_" }; $e.Handled = $true })
-$script:feedSyncAt = [DateTime]::MinValue
+$script:feedSyncAt = [DateTime]::MinValue; $script:feedGameLast = $null
 function Feed-GameSync { $script:feedSyncAt = [DateTime]::Now; Game-Cmd ('/ntchat feed ' + $(if ($S.feedOff) { '0' } else { '1' })) }
 function Cen-Moved {
   if (-not $state.inputOn) { return }
@@ -1502,8 +1503,11 @@ function Gc-Retry {
   foreach ($sq in @($script:gcWait.Keys)) {
     $e = $script:gcWait[$sq]; if (-not $e) { continue }
     if ($GC.lines.Contains($e.line)) { continue }
-    if (($now - $e.at).TotalSeconds -lt 2.5) { continue }
-    if ($e.n -ge 4) { $script:gcWait.Remove($sq); Log ('게임 명령이 안 들어감: ' + $e.line); continue }
+    $gap = $(if ($e.n -ge 4) { 10 } else { 2.5 })
+    if (($now - $e.at).TotalSeconds -lt $gap) { continue }
+    if ($e.n -ge 4 -and [FTR]::FindWow() -eq [IntPtr]::Zero) { $script:gcWait.Remove($sq); continue }
+    if ($e.n -ge 40) { $script:gcWait.Remove($sq); Log ('게임 명령이 안 들어감: ' + $e.line); continue }
+    if ($e.n -eq 4) { Log ('게임 명령이 늦어서 계속 다시 보냄: ' + $e.line) }
     $e.at = $now; Game-Cmd $e.line
   }
 }
@@ -1513,7 +1517,7 @@ function Center-Toggle([string]$ch) {
   $m = [string]$Feed.mask; if ($m -eq '-') { $m = '' }
   $on = $m.Contains($ch)
   $m = $(if ($on) { $m.Replace($ch, '') } else { $m + $ch }); if (-not $m) { $m = '-' }
-  $Feed.mask = $m
+  $Feed.mask = $m; $script:maskWant = $m; $script:maskAt = [DateTime]::Now
   Game-Cmd ('/ntchat center {0} {1}' -f $CENTERKEY[$ch], $(if ($on) { 0 } else { 1 }))
 }
 function Set-Prev($t) { $Prev.Text = $t; $PrevS.sh.Text = $t }
@@ -3771,10 +3775,10 @@ function Handle($line) {
     'F' {
       $Feed.geo = @{ x = [int]$f[1]; y = [int]$f[2]; w = [int]$f[3]; s = [double]::Parse($f[4], [Globalization.CultureInfo]::InvariantCulture); edit = ($f[5] -eq '1'); h = $(if ($f.Count -gt 6 -and $f[6]) { [int]$f[6] } else { 0 }); mv = ($f.Count -gt 9 -and [string]$f[9] -eq '1') }
       $fHold = ([DateTime]::Now -lt $script:feedHold)
-      if ($f.Count -gt 7 -and $f[7] -and -not $fHold) { $Feed.mask = [string]$f[7] }
+      if ($f.Count -gt 7 -and $f[7] -and -not $fHold) { $gm = [string]$f[7]; if ($script:maskWant -and ((@($gm.Trim('-').ToCharArray() | Sort-Object) -join '') -ne (@(([string]$script:maskWant).Trim('-').ToCharArray() | Sort-Object) -join '')) -and ([DateTime]::Now - $script:maskAt).TotalSeconds -lt 30) { } else { $script:maskWant = $null; $Feed.mask = $gm } }
       if ($f.Count -gt 8 -and $f[8] -and -not $fHold) { $fz = 0.0; if ([double]::TryParse([string]$f[8], [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$fz) -and $fz -gt 0) { $Feed.font = $fz } }
       if ($Feed.geo.edit -and $Feed.win) { $Feed.sp.Children.Clear(); $Feed.list.Clear(); $Feed.win.Hide() }
-      if ($f.Count -gt 10 -and $f[10] -and -not $fHold) { $gOn = ([string]$f[10] -eq '1'); if ($gOn -ne (-not [bool]$S.feedOff) -and ([DateTime]::Now - $script:feedSyncAt).TotalSeconds -gt 30) { $S.feedOff = -not $gOn; Feed-NoAuto; $S.bgFeedForced = $false; Save-Cfg; Pills-Paint; try { Cen-Moved } catch {}; if ($Pop.IsOpen -and $script:popMode -eq 'tr') { try { Build-Menu } catch {} } } }
+      if ($f.Count -gt 10 -and $f[10] -and -not $fHold) { $gOn = ([string]$f[10] -eq '1'); $gPrev = $script:feedGameLast; $script:feedGameLast = $gOn; $gAge = ([DateTime]::Now - $script:feedSyncAt).TotalSeconds; $gMoved = ($null -ne $gPrev -and $gPrev -ne $gOn); if ($gOn -ne (-not [bool]$S.feedOff) -and ($gAge -gt 3 -or $gMoved)) { if ($script:bgIn -or $S.bgFeedForced -or -not ($gMoved -or $null -eq $gPrev)) { if ($gAge -gt 3) { Feed-GameSync } } elseif ($gMoved -or $gAge -gt 30) { $S.feedOff = -not $gOn; $S.bgFeedForced = $false; Save-Cfg; Pills-Paint; try { Cen-Moved } catch {}; if ($Pop.IsOpen -and $script:popMode -eq 'tr') { try { Build-Menu } catch {} } } } }
       try { Feed-Sync $fHold } catch { Log "파티글 자리 맞추기: $_" }
       Feed-Make; Feed-Place
     }
@@ -5578,9 +5582,10 @@ function Feed-Tr($FL, [string]$ko, [string]$src) {
   Feed-Text $FL $ko
   $FL.sub.Text = $src; $FL.sub.Visibility = 'Visible'
 }
+function Feed-WheelOff { try { if ([FTRK.Wheel]::On) { [FTRK.Wheel]::On = $false }; [FTRK.Wheel]::Want($false); [void][FTRK.Wheel]::Take() } catch {}; $Feed.region = $false }
 function Feed-Tick {
   if ($script:fedit) { try { FEd-Tick } catch { Log "파티글 조절: $_" }; return }
-  if (-not $Feed.win -or -not $Feed.win.IsVisible) { return }
+  if (-not $Feed.win -or -not $Feed.win.IsVisible -or $S.feedOff) { Feed-WheelOff; if ($S.feedOff -and $Feed.win -and $Feed.win.IsVisible) { $Feed.histOn = $false; $Feed.sp.Children.Clear(); $Feed.list.Clear(); $Feed.win.Hide() }; return }
   $now = [DateTime]::Now
   for ($i = $Feed.list.Count - 1; $i -ge 0; $i--) {
     if ($Feed.histOn) { break }
@@ -5596,7 +5601,7 @@ function Feed-Tick {
     $tot = 0.0; foreach ($FL2 in $Feed.list) { $tot += $FL2.box.DesiredSize.Height }
     while ($Feed.list.Count -gt 1 -and $tot -gt $Feed.win.Height + 1) { $tot -= $Feed.list[0].box.DesiredSize.Height; $Feed.sp.Children.Remove($Feed.list[0].box); $Feed.list.RemoveAt(0) }
   } catch {} }
-  if ($Feed.list.Count -eq 0 -and -not $Feed.histOn -and $Feed.hist.Count -eq 0) { $Feed.win.Hide(); return }
+  if ($Feed.list.Count -eq 0 -and -not $Feed.histOn -and $Feed.hist.Count -eq 0) { Feed-WheelOff; $Feed.win.Hide(); return }
   $over = $false; $Feed.hot = $null; $Feed.region = $false
   $fg = [FTR]::Foreground(); $wh = [FTR]::FindWow()
   $Feed.win.Opacity = $(if ((In-Game $fg $wh) -and ($fg -eq $wh -or $fg -eq $script:hwnd -or $fg -eq $Feed.hwnd -or $fg -eq $Lfg.hwnd -or ($CIn.hwnd -ne [IntPtr]::Zero -and $fg -eq $CIn.hwnd))) { 1 } else { 0 })
@@ -6455,7 +6460,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 273
+$APPV = 274
 $APPVS = '2.' + $(if ($APPV -eq 200) { '0' } else { '{0:00}' -f ($APPV - 200) })
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
