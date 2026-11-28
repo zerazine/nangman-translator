@@ -6460,10 +6460,10 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 274
+$APPV = 275
 $APPVS = '2.' + $(if ($APPV -eq 200) { '0' } else { '{0:00}' -f ($APPV - 200) })
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
-$Upd = @{ task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
+$Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
 function Upd-AddonDir {
   try { foreach ($l in [IO.File]::ReadAllLines((Join-Path $env:LOCALAPPDATA 'NangmanTranslator\installed.txt'))) { if ($l -match '^\W*addon=(.+)$') { $d = $Matches[1].Trim(); if ($d -and (Test-Path -LiteralPath $d)) { return $d } } } } catch {}
   return $null
@@ -6543,6 +6543,17 @@ function Upd-Next {
   $Upd.kind = 'file'; $Upd.task = $DictHttp.GetByteArrayAsync($AppBase + [string]$Upd.j.v + '/' + [string]$Upd.cur.p + '?t=' + [DateTime]::UtcNow.Ticks)
 }
 function Self-Restart {
+  if (-not $Upd.ready -and -not $Upd.rs) {
+    $Upd.rs = [DateTime]::Now
+    Log '도우미 재시작 (설정 메뉴) · 새 버전 먼저 확인'
+    try { $Bar.updS.Text = '새 버전 확인 후 다시 시작' } catch {}
+    if (-not $Upd.task -and $Upd.queue.Count -eq 0) { $Upd.checkAt = [DateTime]::MinValue; Upd-Check }
+    return
+  }
+  Self-RestartNow
+}
+function Self-RestartNow {
+  $Upd.rs = $null
   Log '도우미 재시작 (설정 메뉴)'
   try { Save-Cfg } catch {}
   try { if ($Upd.ready) { Upd-Apply; Upd-Reset } } catch { Log ('재시작 때 업데이트 실패 (그대로 씀): ' + $_) }
@@ -6590,6 +6601,9 @@ $UpdT = New-Object Windows.Threading.DispatcherTimer
 $UpdT.Interval = [TimeSpan]::FromSeconds(1)
 $UpdT.Add_Tick({
   try {
+    if ($Upd.rs) {
+      if ($Upd.ready -or (-not $Upd.task -and $Upd.queue.Count -eq 0) -or ([DateTime]::Now - $Upd.rs).TotalSeconds -gt 25) { Self-RestartNow; return }
+    }
     if ($Bar.cm -and $Bar.cm.IsOpen) { try { Upd-Paint } catch {} }
     if ($Upd.ready) {
       if ([FTR]::FindWow() -ne [IntPtr]::Zero -or $state.inputOn -or $state.sending) { if (-not $Upd.waitLog) { $Upd.waitLog = $true; Log '프로그램 업데이트: 와우가 꺼지면 바꿈' }; return }
