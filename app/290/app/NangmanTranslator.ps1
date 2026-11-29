@@ -6512,7 +6512,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 289
+$APPV = 290
 $APPVS = '{0}.{1:00}' -f [math]::Floor($APPV / 100), ($APPV % 100)
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
@@ -7793,6 +7793,38 @@ $RlT.Add_Tick({
     [Environment]::Exit(0)
   } catch { Log "다시 켜기: $_" }
 })
+if (Test-Path -LiteralPath (Join-Path $Dir 'hub.link')) {
+  $script:hubSt = $null; $script:hubV = $null
+  foreach ($n0 in @('번역끄기.flag', '번역요청.flag', '음성요청.flag')) { try { $p0 = Join-Path $Dir $n0; if (Test-Path -LiteralPath $p0) { Remove-Item -LiteralPath $p0 -Force } } catch {} }
+  $HubT = New-Object Windows.Threading.DispatcherTimer
+  $HubT.Interval = [TimeSpan]::FromMilliseconds(400)
+  $HubT.Add_Tick({
+    try {
+      $q = Join-Path $Dir '번역끄기.flag'
+      if (Test-Path -LiteralPath $q) {
+        Remove-Item -LiteralPath $q -Force -ErrorAction SilentlyContinue; $HubT.Stop()
+        try { [IO.File]::WriteAllText((Join-Path $Dir '번역상태.txt'), '1'); [IO.File]::WriteAllText((Join-Path $Dir '음성상태.txt'), '0') } catch {}
+        Tr-Quit; return
+      }
+      $r = Join-Path $Dir '번역요청.flag'
+      if ((Test-Path -LiteralPath $r) -and -not ($state.sending -or $state.inputOn)) {
+        Remove-Item -LiteralPath $r -Force -ErrorAction SilentlyContinue
+        if ([FTR]::FindWow() -ne [IntPtr]::Zero) { Log '도우미에서 번역 켬 (/nttr 켜기)'; Send-Wow @('/nttr 켜기') $true $false $true }
+      }
+      $v = Join-Path $Dir '음성요청.flag'
+      if (Test-Path -LiteralPath $v) {
+        $want = ([IO.File]::ReadAllText($v).Trim() -eq '1')
+        Remove-Item -LiteralPath $v -Force -ErrorAction SilentlyContinue
+        if ($VoiceOK -and $want -ne [bool]$S.voice) { $S.voice = $want; try { [FTRVoice]::Enabled = $want } catch {}; Save-Cfg; try { Bar-VPaint } catch {}; Log ('도우미에서 음성 번역 ' + $(if ($want) { '켬' } else { '끔' })) }
+      }
+      $t = $(if ($state.off) { '0' } else { '1' })
+      if ($t -ne $script:hubSt) { $script:hubSt = $t; [IO.File]::WriteAllText((Join-Path $Dir '번역상태.txt'), $t) }
+      $vv = $(if ([bool]$S.voice) { '1' } else { '0' })
+      if ($vv -ne $script:hubV) { $script:hubV = $vv; [IO.File]::WriteAllText((Join-Path $Dir '음성상태.txt'), $vv) }
+    } catch {}
+  })
+  $HubT.Start()
+}
 $Main.Start(); $SaveT.Start(); $StT.Start(); $RlT.Start()
 try { if ([FTR]::FindWow() -eq [IntPtr]::Zero -and -not $script:keyWin -and -not (Is-AutoStart)) { Show-Hint 'start' } } catch { Log "실행 안내: $_" }
 if ($VoiceOK) { try { [FTRVoice]::Enabled = $false; [FTRVoice]::AnyAudio = $false; [FTRVoice]::Start(); try { [FTRVoice]::HookTick() } catch {}; Log '음성 일꾼 시작' } catch { Log "음성 시작: $_" } }
