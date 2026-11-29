@@ -4003,7 +4003,8 @@ function Enter-Input {
   $fg = [FTR]::Foreground(); if ($fg -ne $script:hwnd) { $state.prevFg = $fg }
   if (-not $state.inputOn) { Tr-Signal $true }
   if (-not $state.target) {
-    if ($state.lastTarget) { $state.target = $state.lastTarget }
+    if ($state.deactTg -and $state.deactTg.tg -and ([DateTime]::Now - $state.deactTg.at).TotalSeconds -lt 30) { $state.target = $state.deactTg.tg }
+    elseif ($state.lastTarget) { $state.target = $state.lastTarget }
     elseif ($S.lastTarget -is [hashtable] -and $S.lastTarget.t) { $state.target = $S.lastTarget }
     elseif ($state.lastForeign -and ([DateTime]::Now - $state.lastForeignAt).TotalMinutes -lt 3) { $state.target = $state.lastForeign }
     else { $state.target = @{ t = $(if ($state.solo) { 'SAY' } else { 'PARTY' }) } }
@@ -4024,7 +4025,7 @@ function Enter-Input {
 }
 function Exit-Input([bool]$back) {
   if ($Inp.IsKeyboardFocused) { try { $S.imeKo = [bool](Ime-Ko) } catch {} }
-  $state.inputOn = $false; $state.offAt = $null
+  $state.inputOn = $false; $state.offAt = $null; $state.deactTg = $null
   $state.idle = 99
   $Inp.Text = ''; $PrevG.Visibility = 'Collapsed'
   $script:noTr = $false; try { Nt-Paint } catch {}
@@ -6359,7 +6360,7 @@ $OnDeact = {
     [FTR]::NoActivate($script:hwnd, $true)
     if (-not $Inp.Text) { $PrevG.Visibility = 'Collapsed' }
     try { CIn-Close } catch {}
-    if (-not $Inp.Text) { $state.target = $null; try { Paint-Target } catch {} }
+    if (-not $Inp.Text) { $state.deactTg = @{ tg = $state.target; at = [DateTime]::Now }; $state.target = $null; try { Paint-Target } catch {} }
   }
   try { [System.Windows.Input.FocusManager]::SetFocusedElement($win, $null); [System.Windows.Input.Keyboard]::ClearFocus() } catch {}
 }
@@ -6482,7 +6483,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 280
+$APPV = 281
 $APPVS = '2.' + $(if ($APPV -eq 200) { '0' } else { '{0:00}' -f ($APPV - 200) })
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
