@@ -5940,7 +5940,9 @@ function Bar-Make {
   function script:Menu-Info($label, $val, [bool]$isNew) {
     $tb = New-Object System.Windows.Controls.TextBlock; $tb.FontSize = 11.5; $tb.VerticalAlignment = 'Center'
     $r1 = New-Object System.Windows.Documents.Run(($label + ' · ')); $r1.Foreground = Br '#FFB8A57A'; [void]$tb.Inlines.Add($r1)
-    $r2 = New-Object System.Windows.Documents.Run($val); $r2.Foreground = Br '#FFE0B95A'; [void]$tb.Inlines.Add($r2)
+    if ([string]$val -match '^(.*?)(V\d) (.*)$') {
+      foreach ($p in @(@($Matches[1], $false), @($Matches[2], $true), @((' ' + $Matches[3]), $false))) { if ($p[0]) { $rr = New-Object System.Windows.Documents.Run($p[0]); if ($p[1]) { $rr.Foreground = Br '#FFFFD27A'; $rr.FontWeight = 'Bold' } else { $rr.Foreground = Br '#FFE0B95A' }; [void]$tb.Inlines.Add($rr) } }
+    } else { $r2 = New-Object System.Windows.Documents.Run($val); $r2.Foreground = Br '#FFE0B95A'; [void]$tb.Inlines.Add($r2) }
     if ($isNew) {
       $ft = New-Object System.Windows.Media.FormattedText('NEW', [Globalization.CultureInfo]::InvariantCulture, [System.Windows.FlowDirection]::LeftToRight, (New-Object System.Windows.Media.Typeface((New-Object System.Windows.Media.FontFamily('Segoe UI')), [System.Windows.FontStyles]::Normal, [System.Windows.FontWeights]::Bold, [System.Windows.FontStretches]::Normal)), 7.5, (Br '#FF141518'))
       $gb = $ft.BuildGeometry((New-Object System.Windows.Point(0, 0))).Bounds
@@ -5957,7 +5959,7 @@ function Bar-Make {
     return ($d -replace '-', '.')
   }
   [void]$cm.Items.Add($miV); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miA); [void]$cm.Items.Add($miU); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miHide); [void]$cm.Items.Add($miLock); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miH); [void]$cm.Items.Add($miR); [void]$cm.Items.Add($miQ); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miDon)
-  $cm.Add_Opened({ try { $Bar.miV.Header = (Menu-Info '낭만타우렌 번역기' ('버전 ' + $APPVS) $false) } catch {}; try { $na = $false; try { $na = (([DateTime]::Now - [DateTime]::Parse([string]$S.dictAt)).TotalHours -lt 24) } catch {}; } catch {}; try { Upd-Paint } catch {}; try { $Bar.miA.IsChecked = (Auto-IsOn) } catch {}; try { $Bar.miU.IsChecked = ($S.dictAuto -ne $false) } catch {}; try { $Bar.miHide.IsChecked = [bool]$S.barAuto; $Bar.miLock.IsChecked = -not [bool]$S.barFree } catch {} })
+  $cm.Add_Opened({ try { $Bar.miV.Header = (Menu-Info '낭만타우렌 번역기' ('버전 ' + $(if ($Tier -eq 'high') { $(if ([string]$S.localModel -match 'v2') { 'V2 ' } else { 'V1 ' }) } else { '' }) + $APPVS) $false) } catch {}; try { $na = $false; try { $na = (([DateTime]::Now - [DateTime]::Parse([string]$S.dictAt)).TotalHours -lt 24) } catch {}; } catch {}; try { Upd-Paint } catch {}; try { $Bar.miA.IsChecked = (Auto-IsOn) } catch {}; try { $Bar.miU.IsChecked = ($S.dictAuto -ne $false) } catch {}; try { $Bar.miHide.IsChecked = [bool]$S.barAuto; $Bar.miLock.IsChecked = -not [bool]$S.barFree } catch {} })
   $root.ContextMenu = $cm; $Bar.miA = $miA; $Bar.miU = $miU; $Bar.cm = $cm; $Bar.miHide = $miHide; $Bar.miLock = $miLock; $Bar.miHome = $miHome; $Bar.miV = $miV; $Bar.miDV = $miDV; $Bar.updS = $us0; $Bar.updR = $ur0
   $Bar.root = $root
   $root.Add_MouseLeftButtonDown({ param($snd, $ev)
@@ -6502,7 +6504,7 @@ $DictT.Add_Tick({
 })
 $DictT.Start()
 $APPV = 285
-$APPVS = '2.' + $(if ($APPV -eq 200) { '0' } else { '{0:00}' -f ($APPV - 200) })
+$APPVS = '{0}.{1:00}' -f [math]::Floor($APPV / 100), ($APPV % 100)
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
 function Upd-AddonDir {
