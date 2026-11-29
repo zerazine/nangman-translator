@@ -415,15 +415,24 @@ local function geo()
   local ug = NT.undockGeo and NT.undockGeo() or ""
   if ug ~= T.lastUG then T.lastUG = ug push("Z", ug) end
   local og = ""
-  local cf = ChatFrame1
+  local cf
   local has = ChatFrame_ContainsMessageGroup or (ChatFrameUtil and ChatFrameUtil.ContainsMessageGroup)
   if has then
+    for _, grp in ipairs({ "INSTANCE_CHAT", "PARTY", "RAID" }) do
+      for i = 1, (NUM_CHAT_WINDOWS or 10) do
+        local f = _G["ChatFrame" .. i]
+        if f and f:IsVisible() then
+          local ok, yes = pcall(has, f, grp)
+          if ok and yes then cf = f break end
+        end
+      end
+      if cf then break end
+    end
+  end
+  if not cf then
     for i = 1, (NUM_CHAT_WINDOWS or 10) do
       local f = _G["ChatFrame" .. i]
-      if f and f:IsVisible() then
-        local ok, yes = pcall(has, f, "INSTANCE_CHAT")
-        if ok and yes then cf = f break end
-      end
+      if f and f:IsVisible() then cf = f break end
     end
   end
   if NT.chatNative and NT.chatNative() and cf and cf:IsVisible() and cf:GetLeft() then
