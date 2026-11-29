@@ -777,7 +777,7 @@ $script:modeCur = ''; $script:modeH = 0
 function Mode-Paint {
   $nm = [string]$script:modeCur
   $c = $null
-  if ($nm -match '전장|투기장') { $c = @('D64A3A', 'FFB3A8', ($nm + ' 모드'), 'pvp') } elseif ($nm) { $c = @('9A72E6', 'D6C4FF', '인던·레이드 모드', 'pve') }
+  if ($nm -match '전장|투기장') { $c = @('D64A3A', 'FFB3A8', ($nm + ' 모드'), 'pvp') } elseif ($nm) { $c = @('9A72E6', 'D6C4FF', '인던모드', 'pve') }
   foreach ($m in @($Medals.Values)) { if ($m.ul) { $m.ul.Fill = $(if ($c) { Br ('#FF' + $c[0]) } else { Br '#FFE0B95A' }) } }
   if ($c) {
     $Edge.BorderBrush = Br ('#C0' + $c[0]); $Edge.BorderThickness = New-Object System.Windows.Thickness(1.5)
@@ -786,7 +786,7 @@ function Mode-Paint {
     $ib = Br ('#FF' + $c[1])
     if ($c[3] -eq 'pvp') { $ModeI.Data = [System.Windows.Media.Geometry]::Parse('M1.5,1.5 L10.5,10.5 M10.5,1.5 L1.5,10.5 M1,8 L4,11 M8,11 L11,8'); $ModeI.Fill = $null; $ModeI.Stroke = $ib; $ModeI.StrokeThickness = 1.6 }
     else { $ModeI.Data = [System.Windows.Media.Geometry]::Parse('M6,0.5 L11.2,2.4 L11.2,6.2 C11.2,9.3 9,11.4 6,12.5 C3,11.4 0.8,9.3 0.8,6.2 L0.8,2.4 Z'); $ModeI.Stroke = $null; $ModeI.Fill = $ib }
-    $ModeT.Foreground = $ib; $ModeT1.Text = $c[2]; $ModeT2.Text = '  · 와우 기본대화창이 함께 보여야 번역돼요. 낭만대화창 단독 사용 불가'
+    $ModeT.Foreground = $ib; $ModeT1.Text = $c[2]; $ModeT2.Text = '  · 기본대화창이 함께 보여야 번역돼요. 낭만대화창 단독 사용 불가'
     $ModeB.Visibility = 'Visible'; $script:modeH = 22
   } else {
     $Edge.BorderBrush = Br '#40E8C76A'; $Edge.BorderThickness = New-Object System.Windows.Thickness(1)
@@ -6501,7 +6501,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 283
+$APPV = 284
 $APPVS = '2.' + $(if ($APPV -eq 200) { '0' } else { '{0:00}' -f ($APPV - 200) })
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
