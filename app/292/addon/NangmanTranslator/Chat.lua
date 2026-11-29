@@ -884,6 +884,7 @@ do
   local function lockClick(_, btn)
     if btn ~= "RightButton" or not IsControlKeyDown() then return end
     cfg().locked = not cfg().locked
+    if P.lockPaint then P.lockPaint() end
     if UIErrorsFrame then UIErrorsFrame:AddMessage(cfg().locked and "대화창 고정" or "대화창 고정 풀림", 1, 0.84, 0.42) end
   end
 
@@ -997,6 +998,7 @@ do
       end
     elseif cmd == "lock" then
       c.locked = (rest == "1")
+      if P and P.lockPaint then P.lockPaint() end
     elseif cmd == "uplace" and P then
       local id, x, y, w, h = rest:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)$")
       local uw = id and UD.get(id)
@@ -1122,10 +1124,31 @@ do
       end
     end
   end
+  local function dualTr(on, keep)
+    local cc = cfg()
+    local st = on and "on" or "off"
+    if cc.dualSt == st then return end
+    local cur = { pos = cc.pos and { cc.pos[1], cc.pos[2] } or false, w = cc.w or false, h = cc.h or false }
+    local alt = cc.dualAlt
+    if type(alt) == "table" and alt.st == st then
+      cc.pos = alt.pos and { alt.pos[1], alt.pos[2] } or nil cc.w = alt.w or nil cc.h = alt.h or nil
+    end
+    if keep and cc.dualSt then cc.dualAlt = { st = cc.dualSt, pos = cur.pos, w = cur.w, h = cur.h } else cc.dualAlt = nil end
+    cc.dualSt = keep and st or nil
+    place()
+    if NT.geoNow then NT.geoNow() end
+  end
+  function NT.dualTr(on)
+    local cc = cfg()
+    if not cc.dual then return end
+    if not cc.dualSt then cc.dualSt = on and "on" or "off" return end
+    dualTr(on, true)
+  end
   function NT.dualPlace(on)
     pcall(udSwap, on)
     local cf = ChatFrame1
     local cc = cfg()
+    if cc.dualSt then pcall(dualTr, true, false) cc.dualSt = nil cc.dualAlt = nil end
     if cc.cfPts and cf then
       cf:ClearAllPoints()
       for _, q in ipairs(cc.cfPts) do cf:SetPoint(q[1], _G[q[2]] or UIParent, q[3], q[4], q[5]) end
@@ -2048,7 +2071,34 @@ do
     ch.paint("일반", { 1, 1, 1 })
     cap.ph:SetPoint("LEFT", ch, "RIGHT", 8, 0)
     P.chMedal = ch
-    local gear = CreateFrame("Button", nil, chrome) gear:SetSize(24, 28) gear:SetPoint("RIGHT", tabBar, "RIGHT", -4, 0)
+    local lk = CreateFrame("Button", nil, chrome) lk:SetSize(24, 28) lk:SetPoint("RIGHT", tabBar, "RIGHT", -4, 0)
+    lk:SetFrameLevel(P:GetFrameLevel() + 6)
+    lk.parts = {}
+    do
+      local function px(pw, ph, x, y) local t = lk:CreateTexture(nil, "ARTWORK") t:SetColorTexture(1, 1, 1, 1) t:SetSize(pw, ph) t:SetPoint("CENTER", x, y) lk.parts[#lk.parts + 1] = t return t end
+      lk.body = px(10, 7, 0, -3) lk.l = px(1.5, 5, -2.5, 2.5) lk.r = px(1.5, 5, 2.5, 2.5) lk.top = px(6.5, 1.5, 0, 4.75)
+    end
+    function P.lockPaint()
+      local on = cfg().locked and true or false
+      local c = on and { OFFTXT, OFFTXT, OFFTXT } or COPPER
+      for _, t in ipairs(lk.parts) do t:SetVertexColor(c[1], c[2], c[3], 1) end
+      local dy = on and 0 or 2
+      lk.top:ClearAllPoints() lk.l:ClearAllPoints() lk.r:ClearAllPoints()
+      lk.top:SetPoint("CENTER", 0, 4.75 + dy) lk.l:SetPoint("CENTER", -2.5, 2.5 + dy) lk.r:SetPoint("CENTER", 2.5, 2.5 + dy)
+      if P.grip and on then P.grip:Hide() end
+    end
+    lk:SetScript("OnClick", function(self)
+      cfg().locked = not cfg().locked
+      P.lockPaint()
+      if UIErrorsFrame then UIErrorsFrame:AddMessage(cfg().locked and "대화창 고정" or "대화창 고정 풀림", 1, 0.84, 0.42) end
+      if NT.geoNow then NT.geoNow() end
+      if GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end
+    end)
+    lk:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:AddLine(cfg().locked and "잠김 · 눌러서 풀기" or "풀림 · 눌러서 잠그기", 1, 0.84, 0.42) GameTooltip:Show() end)
+    lk:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    P.lockBtn = lk
+    P.lockPaint()
+    local gear = CreateFrame("Button", nil, chrome) gear:SetSize(24, 28) gear:SetPoint("RIGHT", lk, "LEFT", -2, 0)
     gear:SetFrameLevel(P:GetFrameLevel() + 6)
     gear.icon = gear:CreateTexture(nil, "ARTWORK") gear.icon:SetSize(16.6, 16.6) gear.icon:SetPoint("CENTER", 0, 0)
     gear.icon:SetTexture(MEDIA .. "gear", "CLAMP", "CLAMP", "TRILINEAR")
@@ -2306,6 +2356,7 @@ do
       local nat = NT.chatNative() and true or false
       if nat == lastNat then return end
       lastNat = nat
+      if cfg().dual then pcall(NT.dualTr, NT.chatDual()) end
       if nat then P:Hide() else P:Show() end
       if P.placeEB then pcall(P.placeEB) end
       if nat then pcall(showBlizz) else pcall(hideBlizz) end

@@ -1029,7 +1029,7 @@ function Place-Plus {
   if (-not $script:PlusM) { return }
   $n = @($script:TABS).Count; $x = 8 + $n * 52
   $pw0 = $(if ($script:PWnow) { [double]$script:PWnow } else { [double]$PW })
-  $lim = $pw0 - 40; try { if ($TrLab -and $TrLab.ActualWidth -gt 0) { $lim -= $TrLab.ActualWidth } else { $lim -= 50 } } catch { $lim -= 50 }
+  $lim = $pw0 - 64; try { if ($TrLab -and $TrLab.ActualWidth -gt 0) { $lim -= $TrLab.ActualWidth } else { $lim -= 50 } } catch { $lim -= 50 }
   [System.Windows.Controls.Canvas]::SetLeft($script:PlusM.root, $x); [System.Windows.Controls.Canvas]::SetTop($script:PlusM.root, 0)
   $room = (($x + 26) -le $lim) -and ((CTabs).Count -lt 4)
   $script:PlusM.root.Visibility = $(if ($room) { 'Visible' } else { 'Collapsed' })
@@ -1103,25 +1103,39 @@ function Set-CTabLabel($k, [string]$label, [bool]$auto) {
 }
 Build-Tabs
 $TrM = New-TabT 24 ([string][char]0xE713); $TrM.text.FontFamily = 'Segoe MDL2 Assets, Segoe UI Symbol'; $TrM.text.FontWeight = 'Normal'; $TrM.text.FontSize = 13; $TrM.text.Margin = New-Object System.Windows.Thickness(0); $TrM.hb.Visibility = 'Collapsed'
-[System.Windows.Controls.Canvas]::SetLeft($TrM.root, $PW - 28); [System.Windows.Controls.Canvas]::SetTop($TrM.root, 0); $TrM.ul.Visibility = 'Collapsed'
+[System.Windows.Controls.Canvas]::SetLeft($TrM.root, $PW - 52); [System.Windows.Controls.Canvas]::SetTop($TrM.root, 0); $TrM.ul.Visibility = 'Collapsed'
 $TrM.root.ToolTip = '번역 설정'
 $TrM.root.Add_MouseLeftButtonUp({ param($snd, $e) Show-Menu $snd; $e.Handled = $true })
 $TrM.root.Add_MouseRightButtonUp({ param($snd, $e) Show-Menu $snd; $e.Handled = $true })
 [void]$TabCanvas.Children.Add($TrM.root)
 $TrM.glow.Opacity = 0
 $FrB = New-TabT 24 ([string][char]0xE716); $FrB.text.FontFamily = 'Segoe MDL2 Assets, Segoe UI Symbol'; $FrB.text.FontWeight = 'Normal'; $FrB.text.FontSize = 13; $FrB.text.Margin = New-Object System.Windows.Thickness(0); $FrB.hb.Visibility = 'Collapsed'; $FrB.ul.Visibility = 'Collapsed'; $FrB.glow.Opacity = 0
-[System.Windows.Controls.Canvas]::SetLeft($FrB.root, $PW - 52); [System.Windows.Controls.Canvas]::SetTop($FrB.root, 0)
+[System.Windows.Controls.Canvas]::SetLeft($FrB.root, $PW - 76); [System.Windows.Controls.Canvas]::SetTop($FrB.root, 0)
 $FrB.root.ToolTip = '친구 목록 (와우 친구창 열기)'
 $FrB.root.Add_MouseEnter({ try { $FrB.text.Foreground = Br '#FFE0B95A' } catch {} })
 $FrB.root.Add_MouseLeave({ try { $FrB.text.Foreground = Br '#FFBDB39A' } catch {} })
 $FrB.root.Add_MouseLeftButtonUp({ param($snd, $e) try { Game-Cmd '/ntchat friends' } catch { Log "친구창 버튼: $_" }; $e.Handled = $true })
 [void]$TabCanvas.Children.Add($FrB.root)
+$LkB = @{ root = (New-Object System.Windows.Controls.Canvas) }; $LkB.root.Width = 24; $LkB.root.Height = 28; $LkB.root.Background = Br '#01000000'; $LkB.root.Cursor = [System.Windows.Input.Cursors]::Hand
+$LkB.body = New-Object System.Windows.Shapes.Rectangle; $LkB.body.Width = 10; $LkB.body.Height = 7; $LkB.body.RadiusX = 1; $LkB.body.RadiusY = 1
+[System.Windows.Controls.Canvas]::SetLeft($LkB.body, 7); [System.Windows.Controls.Canvas]::SetTop($LkB.body, 13.5); [void]$LkB.root.Children.Add($LkB.body)
+$LkB.arc = New-Object System.Windows.Controls.Border; $LkB.arc.Width = 6.5; $LkB.arc.Height = 5.5; $LkB.arc.BorderThickness = New-Object System.Windows.Thickness(1.5, 1.5, 1.5, 0); $LkB.arc.CornerRadius = New-Object System.Windows.CornerRadius(3.25, 3.25, 0, 0)
+[System.Windows.Controls.Canvas]::SetLeft($LkB.arc, 8.75); [System.Windows.Controls.Canvas]::SetTop($LkB.arc, 8.5); [void]$LkB.root.Children.Add($LkB.arc)
+[System.Windows.Controls.Canvas]::SetLeft($LkB.root, $PW - 28); [System.Windows.Controls.Canvas]::SetTop($LkB.root, 0)
+$LkB.root.Add_MouseLeftButtonUp({ param($snd, $e) try { Ui-LockToggle } catch { Log "잠금 버튼: $_" }; $e.Handled = $true })
+[void]$TabCanvas.Children.Add($LkB.root)
+function Lock-Icon {
+  $on = [bool]$S.uiLock; $c = $(if ($on) { Br '#FFA3A3A3' } else { Br '#FFB98E5F' })
+  $LkB.body.Fill = $c; $LkB.arc.BorderBrush = $c
+  [System.Windows.Controls.Canvas]::SetTop($LkB.arc, $(if ($on) { 8.5 } else { 6.5 }))
+  $LkB.root.ToolTip = $(if ($on) { '잠김 · 눌러서 풀기' } else { '풀림 · 눌러서 잠그기' })
+}
 try { foreach ($tb0 in $TABS) { $m0 = $Medals[$tb0.key]; $on0 = ($tb0.key -eq [string]$S.tab); $m0.text.Foreground = $(if ($on0) { Br '#FFF3E2B3' } else { Br '#FFBDB39A' }); $m0.text.FontWeight = $(if ($on0) { 'Bold' } else { 'Normal' }); $m0.ul.Visibility = $(if ($on0) { 'Visible' } else { 'Hidden' }); $m0.hb.Background = $null } } catch {}
 $TrLab = TB '번역 켜짐' 10 $MUTED
 $TrLab.HorizontalAlignment = 'Right'; $TrLab.IsHitTestVisible = $false
 [System.Windows.Controls.Canvas]::SetTop($TrLab, 7)
 [void]$TabCanvas.Children.Add($TrLab)
-$TrLab.Add_SizeChanged({ $pw0 = $(if ($script:PWnow) { [double]$script:PWnow } else { [double]$PW }); [System.Windows.Controls.Canvas]::SetLeft($TrLab, $pw0 - 60 - $TrLab.ActualWidth) })
+$TrLab.Add_SizeChanged({ $pw0 = $(if ($script:PWnow) { [double]$script:PWnow } else { [double]$PW }); [System.Windows.Controls.Canvas]::SetLeft($TrLab, $pw0 - 84 - $TrLab.ActualWidth) })
 $Cap = New-Object System.Windows.Controls.Grid
 $Cap.Height = 30; $Cap.VerticalAlignment = 'Bottom'; $Cap.Margin = New-Object System.Windows.Thickness(0)
 $Cap.Cursor = [System.Windows.Input.Cursors]::IBeam
@@ -1212,13 +1226,15 @@ foreach ($dg in @(@($MoveStrip, 'move'), @($Grip, 'size'))) {
   $dg[0].Add_MouseLeftButtonUp({ param($snd, $e) Ui-DragEnd; $e.Handled = $true })
   $dg[0].Add_LostMouseCapture({ param($snd, $e) if ($script:uiDrag) { Ui-DragEnd } })
 }
-function Ui-LockPaint { $MoveStrip.Cursor = $(if ($S.uiLock) { $null } else { [System.Windows.Input.Cursors]::SizeAll }) }
+function Ui-LockPaint { $MoveStrip.Cursor = $(if ($S.uiLock) { $null } else { [System.Windows.Input.Cursors]::SizeAll }); try { Lock-Icon } catch {} }
+function Ui-LockToggle {
+  $S.uiLock = -not [bool]$S.uiLock; Save-Cfg; Ui-LockPaint
+  $script:lockHold = [DateTime]::Now.AddSeconds(25); Game-Cmd ('/ntchat lock ' + $(if ($S.uiLock) { '1' } else { '0' }))
+}
 Ui-LockPaint
 $Outer.Add_PreviewMouseRightButtonUp({ param($snd, $e)
   if (([FTRK.Keys]::GetAsyncKeyState(0x11) -band 0x8000) -ne 0) {
-    $S.uiLock = -not [bool]$S.uiLock; Save-Cfg; Ui-LockPaint
-    $script:lockHold = [DateTime]::Now.AddSeconds(25); Game-Cmd ('/ntchat lock ' + $(if ($S.uiLock) { '1' } else { '0' }))
-    try { [void](Add-Line @{ kind = 'S'; col = 'ffd27a'; text = $(if ($S.uiLock) { '대화창 위치·크기 잠금' } else { '대화창 위치·크기 풀림 — 탭 줄 끌기 = 이동 · 오른쪽 아래 모서리 끌기 = 크기' }) }) } catch {}
+    Ui-LockToggle
     $e.Handled = $true
   }
 })
@@ -4734,9 +4750,10 @@ function Place-Win {
   $ShT.X = 1 / $g.s; $ShT.Y = 1 / $g.s
   $Panel.Width = $g.w / $g.s; $Panel.Height = $g.h / $g.s
   $script:PWnow = $Panel.Width
-  [System.Windows.Controls.Canvas]::SetLeft($TrM.root, $Panel.Width - 28)
-  try { [System.Windows.Controls.Canvas]::SetLeft($FrB.root, $Panel.Width - 52) } catch {}
-  [System.Windows.Controls.Canvas]::SetLeft($TrLab, $Panel.Width - 60 - $TrLab.ActualWidth)
+  [System.Windows.Controls.Canvas]::SetLeft($TrM.root, $Panel.Width - 52)
+  try { [System.Windows.Controls.Canvas]::SetLeft($FrB.root, $Panel.Width - 76) } catch {}
+  try { [System.Windows.Controls.Canvas]::SetLeft($LkB.root, $Panel.Width - 28) } catch {}
+  [System.Windows.Controls.Canvas]::SetLeft($TrLab, $Panel.Width - 84 - $TrLab.ActualWidth)
   try { Place-Plus } catch {}
   $topPx = [int](($TOP + $script:tipU) * $g.s)
   $key = "$($cr[0]),$($cr[1]),$($g.x),$($g.y),$($g.w),$($g.h)"
@@ -6513,7 +6530,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 291
+$APPV = 292
 $APPVS = '{0}.{1:00}' -f [math]::Floor($APPV / 100), ($APPV % 100)
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }

@@ -495,13 +495,13 @@ local function setOn(on, quiet)
     makeStrip() layout() hookCF()
     infoAt = 0 lastGeo = ""
     T.onAt = GetTime()
-    if not quiet then NT.say("번역창을 대화창으로 써요 (번역 프로그램이 켜져 있어야 해요)") end
+    if not quiet then if UIErrorsFrame then UIErrorsFrame:AddMessage("번역창을 대화창으로 써요 (번역 프로그램이 켜져 있어야 해요)", 1, 0.84, 0.42) end end
     C_Timer.After(1.5, function() if NT.tabsPush then pcall(NT.tabsPush) end end)
   else
     push("X", 0, (InCombatLockdown and InCombatLockdown()) and 1 or 0, (T.userOff or d.bgOff) and 1 or 0, d.bgOff and 1 or 0)
     d.test = false
     infoAt = 0
-    if not quiet then NT.say("게임 대화창으로 돌아왔어요") end
+    if not quiet then if UIErrorsFrame then UIErrorsFrame:AddMessage("게임 대화창으로 돌아왔어요", 1, 0.84, 0.42) end end
   end
   T.lastFeed = nil
   if NT.feedRefresh then pcall(NT.feedRefresh) end
