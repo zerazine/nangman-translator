@@ -3301,6 +3301,15 @@ function Ollama-Tick {
 Ollama-Kick
 foreach ($b in $script:BE) { Probe-Start $b $true }
 function Leak-Ko([string]$ko) { if ($ko -match '([가-힣A-Za-z]{2,}\S{0,3})(?:\s+\1){5,}') { return $true }; return ($ko -match '대괄호|지시문|번역문|번역기|JSON|아이템·퀘스트·주문|앞 대화|채팅방 ·|아래는 번역할|번역할 채팅|채팅 원문|너에게 하는 말|대답하지 말고|번역만 한다|원문이 한국어거나|lang[는은] ?KO|ko[는은] 원문') -or ($ko -match '\n\S{2,24}: ') }
+$KoPeer = @{}
+function Ko-Peer([string]$who, [string]$t) {
+  if (-not $who) { return }
+  $c = (($t -replace '\[(?:[^\[\]]|\[[^\[\]]*\])*\]', '') -replace '[ㄱ-ㆎ]', '')
+  $h = ([regex]::Matches($c, '[가-힣]')).Count; $l = ([regex]::Matches($c, '[A-Za-z]')).Count
+  if ($h -ge 4 -and $h -ge 3 * $l) { if ($KoPeer.Count -ge 2000) { $KoPeer.Clear() }; $n = [int]$KoPeer[$who] + 1; $KoPeer[$who] = $n; if ($n -ge 2) { $LangOf[$who] = 'KO' } }
+  elseif ($l -ge 2 -and $h -eq 0) { $KoPeer.Remove($who); if ([string]$LangOf[$who] -eq 'KO') { $LangOf.Remove($who) } }
+}
+function Ko-Tg($tg) { return [bool]($tg -and [string]$tg.t -match '^(BN_)?WHISPER$' -and [string]$LangOf[[string]$tg.name] -eq 'KO') }
 function Is-Foreign([string]$t) {
   if (-not $t) { return $false }
   $t = $t -replace '\[(?:[^\[\]]|\[[^\[\]]*\])*\]', ''
@@ -3894,7 +3903,7 @@ function Handle($line) {
       if ($rec.test) { $FakeNames[$rec.sender] = $true }
       if ($rec.t -eq 'CHANNEL' -and $rec.cnum) { $ChanNames[$rec.cnum] = $rec.cname; try { if (-not ($S.chanNames -is [hashtable])) { $S.chanNames = @{} }; $S.chanNames[[string]$rec.cnum] = [string]$rec.cname } catch {} }
       if ($rec.t -match '^BN_WHISPER' -and $rec.cnum -match '^\d+$') { $BnId[[string]$rec.sender] = $rec.cnum }
-      if ($rec.t -match '^(BN_)?WHISPER$' -and -not $rec.me) { $state.lastWhisper = $rec.sender }
+      if ($rec.t -match '^(BN_)?WHISPER$' -and -not $rec.me) { $state.lastWhisper = $rec.sender; if (-not $isReplay) { try { Ko-Peer ([string]$rec.sender) $p } catch {} } }
       if ($rec.me) {
         try { Echo-Seen $p } catch {}
         $ko = $Sent[$p.Trim()]
@@ -3960,7 +3969,7 @@ function Paint-Target {
   elseif ($tg -and $tg.t -eq 'CHANNEL') { $Who.Text = ("{0}. {1} → " -f $tg.cnum, ([string]$tg.cname -replace '\s*-\s.*$', '')); $Who.Foreground = HexBr 'ffc0c0'; $Who.Visibility = 'Visible' }
   else { $Who.Text = ''; $Who.Visibility = 'Collapsed' }
   if ($tg -and $tg.t -match '^(BN_)?WHISPER$') { $Who.Foreground = HexBr 'ff80ff' }
-  $wantTr = $tg -and (Tr-Out $tg)
+  $wantTr = $tg -and (Tr-Out $tg) -and -not (Ko-Tg $tg)
   try { $NtP.root.Visibility = $(if ((-not $tg) -or $wantTr) { 'Visible' } else { 'Collapsed' }); $NtP.root.ToolTip = (Nt-Tip $script:noTr) } catch {}
   if ($wantTr) { $lg = Out-Lang $tg; $sh = $LANGSHORT[$lg]; if (-not $sh) { $sh = $lg }; $Lang.Text = '한 → ' + $sh } else { $Lang.Text = '번역 안 함' }
 }
@@ -4285,7 +4294,7 @@ function Do-Send {
   if ($script:noTr) { $pre = Prefix-For $tg; $tk = Link-Tok $txt; Exit-Input $true; Send-Wow (Split-Msg $pre (Link-Game $tk $tk)) $false $true; return }
   $lq = Laugh-Out $txt
   if ($lq -and $tg -and (Tr-Out $tg)) { Finish-Send $tg $txt $lq; return }
-  $wantTr = $tg -and (Tr-Out $tg) -and (((Link-Tok $txt) -replace '\{L\d+\}', '') -match '[가-힣]')
+  $wantTr = $tg -and (Tr-Out $tg) -and -not (Ko-Tg $tg) -and (((Link-Tok $txt) -replace '\{L\d+\}', '') -match '[가-힣]')
   if (-not $wantTr) { $pre = Prefix-For $tg; $tk = Link-Tok $txt; Exit-Input $true; Send-Wow (Split-Msg $pre (Link-Game $tk $tk)) $false $true; return }
   $lg = Out-Lang $tg
   if ($lg -eq 'EN') { $wq = Word-Out $txt; if ($wq) { Finish-Send $tg $txt $wq; return } }
@@ -4313,7 +4322,7 @@ function Dual-Send([string]$t, [string]$who, [string]$txt) {
   $script:dualCur = $true
   try {
     $pre = Prefix-For $tg
-    if (-not (Tr-Out $tg)) { $tk = Link-Tok $txt; Send-Wow (Split-Msg $pre (Link-Game $tk $tk)) $false $true; return }
+    if (-not (Tr-Out $tg) -or (Ko-Tg $tg)) { $tk = Link-Tok $txt; Send-Wow (Split-Msg $pre (Link-Game $tk $tk)) $false $true; return }
     $lq = Laugh-Out $txt
     if ($lq) { Finish-Send $tg $txt $lq; return }
     $lg = Out-Lang $tg
@@ -6462,7 +6471,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 277
+$APPV = 278
 $APPVS = '2.' + $(if ($APPV -eq 200) { '0' } else { '{0:00}' -f ($APPV - 200) })
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }

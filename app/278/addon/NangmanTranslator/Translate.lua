@@ -1151,9 +1151,15 @@ do
     if type(st) ~= "table" or type(st.tr) ~= "table" then return false end
     if ct == "CHANNEL" then
       local cat, name = chCat(tonumber(target) or target)
-      if cat == "otherch" and type(st.och) == "table" then
+      if cat == "otherch" then
         local l = name:lower()
-        for _, oc in ipairs(st.och) do if type(oc.n) == "string" and oc.n ~= "" and l:find(oc.n:lower(), 1, true) then return oc.on and true or false end end
+        if type(st.och) == "table" then
+          for _, oc in ipairs(st.och) do if type(oc.n) == "string" and oc.n:lower() == l then return oc.on and true or false end end
+          for _, oc in ipairs(st.och) do if type(oc.n) == "string" and oc.n ~= "" and l:find(oc.n:lower(), 1, true) then return oc.on and true or false end end
+        end
+        if name:find("한국", 1, true) or name:find("한인", 1, true) then return false end
+        local pad = " " .. l .. " "
+        for _, w in ipairs({ "krus", "korea", "korean", "kor", "kr" }) do if pad:find("[^%a]" .. w .. "[^%a]") then return false end end
       end
       return st.tr[cat] and true or false
     end
