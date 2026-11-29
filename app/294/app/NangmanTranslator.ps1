@@ -354,19 +354,20 @@ function Key-Save([string]$k, [string]$a = '') {
   if (-not $k) { $S[$f] = ''; $script:keyPlain = $null; $script:keyEncSeen = $null; Save-Cfg; return $true }
   try {
     $b = [System.Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($k), $KEY_ENT, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
-    $S[$f] = [Convert]::ToBase64String($b); $script:keyPlain = $null; $script:keyEncSeen = $null; Save-Cfg; return $true
+    $S[$f] = [Convert]::ToBase64String($b); if ($f -eq 'keyEncO') { $S.keyOProv = Oai-Prov }; $script:keyPlain = $null; $script:keyEncSeen = $null; Save-Cfg; return $true
   } catch { Log ((Ext-Name $a) + ' 키 저장 실패 (암호화 안 됨)'); return $false }
 }
-function Api-Key([string]$a = '') {
-  $e0 = [string]$S[(Ext-KeyField $a)]
+function Api-Key([string]$a = '', [string]$p = '') {
+  $f0 = Ext-KeyField $a; $e0 = [string]$S[$f0]
   if (-not $e0) { return '' }
+  if ($f0 -eq 'keyEncO' -and $S.keyOProv -and [string]$S.keyOProv -ne $(if ($p) { $p } else { Oai-Prov })) { return '' }
   if ($e0 -eq $script:keyEncSeen -and $null -ne $script:keyPlain) { return [string]$script:keyPlain }
   $pl = ''
   try { $pl = [Text.Encoding]::UTF8.GetString([System.Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($e0), $KEY_ENT, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)) } catch { Log ('저장된 ' + (Ext-Name $a) + ' 키를 읽을 수 없음 (다시 저장 필요)') }
   $script:keyEncSeen = $e0; $script:keyPlain = $pl
   return [string]$pl
 }
-function Key-Hint([string]$a = '') { $k = Api-Key $a; if (-not $k) { return '' }; if ($k.Length -le 8) { return '저장됨' }; return ('저장됨 (…' + $k.Substring($k.Length - 4) + ')') }
+function Key-Hint([string]$a = '', [string]$p = '') { $k = Api-Key $a $p; if (-not $k) { return '' }; if ($k.Length -le 8) { return '저장됨' }; return ('저장됨 (…' + $k.Substring($k.Length - 4) + ')') }
 $OAIP = [ordered]@{
   openai = @{ name = 'ChatGPT'; url = 'https://api.openai.com/v1' }
   deepseek = @{ name = '딥시크'; url = 'https://api.deepseek.com' }
@@ -382,6 +383,7 @@ $script:EXTCAT = @{
   openrouter = @(@{ id = 'anthropic/claude-haiku-5.5'; t = 'fast'; n = 'Claude Haiku 5.5'; c = 300 }, @{ id = 'anthropic/claude-haiku-5-5'; t = 'fast'; n = 'Claude Haiku 5.5'; c = 300 }, @{ id = 'openai/gpt-6-luna'; t = 'fast'; c = 300 }, @{ id = 'deepseek/deepseek-flash'; t = 'fast'; c = 450 }, @{ id = 'anthropic/claude-sonnet-5.5'; t = 'nice'; n = 'Claude Sonnet 5.5'; c = 5900 }, @{ id = 'anthropic/claude-sonnet-5-5'; t = 'nice'; n = 'Claude Sonnet 5.5'; c = 5900 })
 }
 $script:extDrop = @{}
+if ($S.keyEncO -and -not $S.keyOProv) { $S.keyOProv = $(if ($OAIP.Contains([string]$S.oaiProv) -or [string]$S.oaiProv -eq 'custom') { [string]$S.oaiProv } else { 'openai' }) }
 function Ext-Api { $a = [string]$S.extApi; if ($a -eq 'claude' -or $a -eq 'oai') { return $a }; return 'gemini' }
 function Oai-Prov { $p = [string]$S.oaiProv; if ($OAIP.Contains($p) -or $p -eq 'custom') { return $p }; return 'openai' }
 function Oai-Base([string]$p = '') { if (-not $p) { $p = Oai-Prov }; if ($p -eq 'custom') { return ([string]$S.oaiUrl).Trim().TrimEnd('/') }; return [string]$OAIP[$p].url }
@@ -715,6 +717,21 @@ function New-TabT([double]$w, $label) {
   $g.Cursor = [System.Windows.Input.Cursors]::Hand
   return @{ root = $g; disc = $im; glow = $dot; text = $t; ring = $null; ul = $ul; hb = $hb }
 }
+$script:dArm = $null; $script:dArmK = @{}
+function Drag-Arm($el, $ok, $after, [bool]$bar = $false) {
+  $script:dArmK[$el.GetHashCode()] = @{ ok = $ok; after = $after; bar = $bar }
+  $el.Add_MouseLeftButtonDown({ param($snd, $ev) $t = $script:dArmK[$snd.GetHashCode()]; if (-not $t) { return }; if ($t.ok -and -not (& $t.ok)) { return }; $script:dArm = @{ el = $snd; c = [FTR]::Cursor(); t = $t } })
+  $el.Add_MouseLeftButtonUp({ $script:dArm = $null })
+  $el.Add_MouseMove({ param($snd, $ev)
+    $d = $script:dArm; if (-not $d -or -not [object]::ReferenceEquals($d.el, $snd)) { return }
+    if ($ev.LeftButton -ne 'Pressed') { $script:dArm = $null; return }
+    $c = [FTR]::Cursor(); if ([math]::Abs($c[0] - $d.c[0]) + [math]::Abs($c[1] - $d.c[1]) -lt 5) { return }
+    $script:dArm = $null; $t = $d.t
+    try { if ($t.bar) { $Bar.drag = $true }; [System.Windows.Window]::GetWindow($snd).DragMove() } catch {} finally { if ($t.bar) { $Bar.drag = $false } }
+    if ($t.after) { & $t.after }
+  })
+  $el.Add_Unloaded({ param($snd, $ev) try { [void]$script:dArmK.Remove($snd.GetHashCode()) } catch {} })
+}
 function New-Pill([double]$w, $label) {
   $g = New-Object System.Windows.Controls.Grid; $g.Height = 20; if ($w -gt 0) { $g.Width = $w }
   $b = New-Object System.Windows.Controls.Border; $b.CornerRadius = New-Object System.Windows.CornerRadius(10); $b.BorderThickness = New-Object System.Windows.Thickness(1)
@@ -764,14 +781,29 @@ $TabSep = New-Object System.Windows.Shapes.Rectangle; $TabSep.Height = 1; $TabSe
 [void]$Chrome.Children.Add($TabSep)
 $CapSep = New-Object System.Windows.Shapes.Rectangle; $CapSep.Height = 1; $CapSep.VerticalAlignment = 'Bottom'; $CapSep.Margin = New-Object System.Windows.Thickness(1, 0, 1, 30); $CapSep.Fill = Br '#12FFFFFF'; $CapSep.IsHitTestVisible = $false
 [void]$Chrome.Children.Add($CapSep)
-$ModeB = New-Object System.Windows.Controls.Border; $ModeB.Height = 22; $ModeB.VerticalAlignment = 'Top'; $ModeB.Margin = New-Object System.Windows.Thickness(1, 29, 1, 0); $ModeB.Padding = New-Object System.Windows.Thickness(10, 0, 10, 0); $ModeB.Visibility = 'Collapsed'; $ModeB.IsHitTestVisible = $false
+$ModeB = New-Object System.Windows.Controls.Border; $ModeB.Height = 22; $ModeB.VerticalAlignment = 'Top'; $ModeB.Margin = New-Object System.Windows.Thickness(1, 29, 1, 0); $ModeB.Padding = New-Object System.Windows.Thickness(10, 0, 10, 0); $ModeB.Visibility = 'Collapsed'
 $ModeT = TB $null 11.5 (Br '#FFFFB3A8'); $ModeT.VerticalAlignment = 'Center'; $ModeT.TextTrimming = 'CharacterEllipsis'
 $ModeT1 = New-Object System.Windows.Documents.Run; $ModeT2 = New-Object System.Windows.Documents.Run; $ModeT2.FontWeight = 'Normal'; $ModeT2.FontSize = 11
 [void]$ModeT.Inlines.Add($ModeT1); [void]$ModeT.Inlines.Add($ModeT2)
 $ModeI = New-Object System.Windows.Shapes.Path; $ModeI.Width = 11; $ModeI.Height = 12; $ModeI.Stretch = 'Uniform'; $ModeI.VerticalAlignment = 'Center'; $ModeI.Margin = New-Object System.Windows.Thickness(0, 0, 6, 0); $ModeI.StrokeLineJoin = 'Round'; $ModeI.StrokeStartLineCap = 'Round'; $ModeI.StrokeEndLineCap = 'Round'
 $ModeSp = New-Object System.Windows.Controls.StackPanel; $ModeSp.Orientation = 'Horizontal'; $ModeSp.VerticalAlignment = 'Center'
 [void]$ModeSp.Children.Add($ModeI); [void]$ModeSp.Children.Add($ModeT)
-$ModeB.Child = $ModeSp
+$ModeG = New-Object System.Windows.Controls.DockPanel; $ModeG.LastChildFill = $true
+$ModeInf = New-Object System.Windows.Controls.Canvas; $ModeInf.Width = 13; $ModeInf.Height = 13; $ModeInf.VerticalAlignment = 'Center'; $ModeInf.Margin = New-Object System.Windows.Thickness(6, 0, 0, 0); $ModeInf.Background = Br '#01000000'; $ModeInf.Opacity = 0.55; $ModeInf.Cursor = [System.Windows.Input.Cursors]::Help
+$ModeInfC = New-Object System.Windows.Shapes.Ellipse; $ModeInfC.Width = 11.2; $ModeInfC.Height = 11.2; $ModeInfC.StrokeThickness = 1.1; [System.Windows.Controls.Canvas]::SetLeft($ModeInfC, 0.9); [System.Windows.Controls.Canvas]::SetTop($ModeInfC, 0.9); [void]$ModeInf.Children.Add($ModeInfC)
+$ModeInfD = New-Object System.Windows.Shapes.Ellipse; $ModeInfD.Width = 1.7; $ModeInfD.Height = 1.7; [System.Windows.Controls.Canvas]::SetLeft($ModeInfD, 5.65); [System.Windows.Controls.Canvas]::SetTop($ModeInfD, 3.05); [void]$ModeInf.Children.Add($ModeInfD)
+$ModeInfL = New-Object System.Windows.Shapes.Rectangle; $ModeInfL.Width = 1.3; $ModeInfL.Height = 4.1; $ModeInfL.RadiusX = 0.6; $ModeInfL.RadiusY = 0.6; [System.Windows.Controls.Canvas]::SetLeft($ModeInfL, 5.85); [System.Windows.Controls.Canvas]::SetTop($ModeInfL, 5.6); [void]$ModeInf.Children.Add($ModeInfL)
+[System.Windows.Controls.DockPanel]::SetDock($ModeInf, 'Right'); [void]$ModeG.Children.Add($ModeInf); [void]$ModeG.Children.Add($ModeSp)
+$ModeB.Child = $ModeG
+$ModeTip = New-Object System.Windows.Controls.Primitives.Popup; $ModeTip.AllowsTransparency = $true; $ModeTip.StaysOpen = $true; $ModeTip.Placement = 'Bottom'; $ModeTip.PlacementTarget = $ModeInf
+$ModeTipB = New-Object System.Windows.Controls.Border; $ModeTipB.Background = Br '#F215161A'; $ModeTipB.BorderThickness = New-Object System.Windows.Thickness(1); $ModeTipB.CornerRadius = New-Object System.Windows.CornerRadius(6); $ModeTipB.Padding = New-Object System.Windows.Thickness(12, 10, 12, 10); $ModeTipB.Width = 300; $ModeTipB.Margin = New-Object System.Windows.Thickness(0, 4, 0, 0)
+$ModeTipS = New-Object System.Windows.Controls.StackPanel; $ModeTipB.Child = $ModeTipS
+$ModeTipH = TB '' 12 (Br '#FFD6C4FF'); $ModeTipH.FontWeight = 'Bold'; $ModeTipH.Margin = New-Object System.Windows.Thickness(0, 0, 0, 5); [void]$ModeTipS.Children.Add($ModeTipH)
+foreach ($mt in @('와우는 인던 보스전·레이드·전장·투기장에서 채팅을 암호화해서 보내요. 그래서 평소 방식으로는 번역할 수 없고, 기본대화창을 함께 쓰는 모드에서만 번역돼요.', '기본대화창을 가리거나 낭만대화창 단독 모드로 바꾸면 번역이 안 돼요. 인던·전장·투기장을 나오면 원래 모드로 돌아가요.')) { $tb0 = TB $mt 11.5 (Br '#FFD8D2C2'); $tb0.TextWrapping = 'Wrap'; $tb0.LineHeight = 18; $tb0.Margin = New-Object System.Windows.Thickness(0, 0, 0, 6); [void]$ModeTipS.Children.Add($tb0) }
+$ModeTipR = New-Object System.Windows.Controls.Grid; $ModeTipR.LayoutTransform = $Scale; [void]$ModeTipR.Children.Add($ModeTipB); $ModeTip.Child = $ModeTipR
+$ModeTip.Add_Opened({ try { $ModeTip.HorizontalOffset = $ModeInf.ActualWidth - $ModeTipR.ActualWidth } catch {} })
+$ModeInf.Add_MouseEnter({ try { $ModeInf.Opacity = 1; $ModeTip.IsOpen = $true } catch {} })
+$ModeInf.Add_MouseLeave({ try { $ModeInf.Opacity = 0.55; $ModeTip.IsOpen = $false } catch {} })
 [void]$Chrome.Children.Add($ModeB)
 $script:modeCur = ''; $script:modeH = 0
 function Mode-Paint {
@@ -786,11 +818,13 @@ function Mode-Paint {
     $ib = Br ('#FF' + $c[1])
     if ($c[3] -eq 'pvp') { $ModeI.Data = [System.Windows.Media.Geometry]::Parse('M1.5,1.5 L10.5,10.5 M10.5,1.5 L1.5,10.5 M1,8 L4,11 M8,11 L11,8'); $ModeI.Fill = $null; $ModeI.Stroke = $ib; $ModeI.StrokeThickness = 1.6 }
     else { $ModeI.Data = [System.Windows.Media.Geometry]::Parse('M6,0.5 L11.2,2.4 L11.2,6.2 C11.2,9.3 9,11.4 6,12.5 C3,11.4 0.8,9.3 0.8,6.2 L0.8,2.4 Z'); $ModeI.Stroke = $null; $ModeI.Fill = $ib }
-    $ModeT.Foreground = $ib; $ModeT1.Text = $c[2]; $ModeT2.Text = '  · 기본대화창이 함께 보여야 번역돼요. 낭만대화창 단독 사용 불가'
+    $ModeT.Foreground = $ib; $ModeT1.Text = $c[2]; $ModeT2.Text = '  · 기본대화창이 함께 보여야 번역돼요'
+    $ModeInfC.Stroke = $ib; $ModeInfD.Fill = $ib; $ModeInfL.Fill = $ib
+    $ModeTipB.BorderBrush = Br ('#80' + $c[0]); $ModeTipH.Foreground = $ib; $ModeTipH.Text = ($c[2] + '에서는 왜 함께 쓰나요?')
     $ModeB.Visibility = 'Visible'; $script:modeH = 22
   } else {
     $Edge.BorderBrush = Br '#40E8C76A'; $Edge.BorderThickness = New-Object System.Windows.Thickness(1)
-    $ModeB.Visibility = 'Collapsed'; $script:modeH = 0
+    $ModeB.Visibility = 'Collapsed'; $script:modeH = 0; $ModeTip.IsOpen = $false
   }
   try { Place-Win } catch {}
 }
@@ -1125,7 +1159,7 @@ $LkB.arc = New-Object System.Windows.Controls.Border; $LkB.arc.Width = 6.5; $LkB
 $LkB.root.Add_MouseLeftButtonUp({ param($snd, $e) try { Ui-LockToggle } catch { Log "잠금 버튼: $_" }; $e.Handled = $true })
 [void]$TabCanvas.Children.Add($LkB.root)
 function Lock-Icon {
-  $on = [bool]$S.uiLock; $c = $(if ($on) { Br '#FFA3A3A3' } else { Br '#FFB98E5F' })
+  $on = [bool]$S.uiLock; $c = $(if ($on) { Br '#FFBDB39A' } else { Br '#FFB98E5F' })
   $LkB.body.Fill = $c; $LkB.arc.BorderBrush = $c
   [System.Windows.Controls.Canvas]::SetTop($LkB.arc, $(if ($on) { 8.5 } else { 6.5 }))
   $LkB.root.ToolTip = $(if ($on) { '잠김 · 눌러서 풀기' } else { '풀림 · 눌러서 잠그기' })
@@ -1184,7 +1218,7 @@ function Geo-Same($a, $b) { return ($a -and $b -and [math]::Abs($a.x - $b.x) -le
 $script:mir = $null; $script:lmbPrev = $false
 $MirT = New-Object Windows.Threading.DispatcherTimer; $MirT.Interval = [TimeSpan]::FromMilliseconds(15)
 function Pass-Zone {
-  if ($S.uiLock -or $state.combat -or $state.inputOn -or $script:uiDrag -or $script:tdrag -or $Pop.IsOpen -or (Dual-On)) { return $null }
+  if ($S.uiLock -or $script:gameLk -or $state.combat -or $state.inputOn -or $script:uiDrag -or $script:tdrag -or $Pop.IsOpen -or (Dual-On)) { return $null }
   try {
     $c = [FTR]::Cursor()
     $h = $win.InputHitTest($win.PointFromScreen((New-Object System.Windows.Point($c[0], $c[1]))))
@@ -3884,7 +3918,7 @@ function Handle($line) {
     'G' {
       $gv = (($f[1..($f.Count - 1)] -join ' ').Trim()) -split '\s+'
       $state.geo = @{ x = [int]$gv[0]; y = [int]$gv[1]; w = [int]$gv[2]; h = [int]$gv[3]; s = [double]::Parse($gv[4], [Globalization.CultureInfo]::InvariantCulture) }
-      if ($gv.Count -gt 5) { $gl = ([string]$gv[5] -eq '1'); if ([DateTime]::Now -lt $script:lockHold) { if ($gl -eq [bool]$S.uiLock) { $script:lockHold = [DateTime]::MinValue } } elseif ($gl -ne [bool]$S.uiLock) { $S.uiLock = $gl; Save-Cfg; Ui-LockPaint } }
+      if ($gv.Count -gt 5) { $gl = ([string]$gv[5] -eq '1'); $script:gameLk = $gl; if ([DateTime]::Now -lt $script:lockHold) { if ($gl -eq [bool]$S.uiLock) { $script:lockHold = [DateTime]::MinValue } } elseif ($gl -ne [bool]$S.uiLock) { $S.uiLock = $gl; Save-Cfg; Ui-LockPaint } }
       Place-Win
     }
     'S' {
@@ -4771,7 +4805,7 @@ function UW-TabSel($m, [bool]$on) {
 }
 function UW-LockPaint($u) {
   $lk = [bool]$u.info.lk
-  $c = $(if ($lk) { Br '#FFA3A3A3' } else { Br '#FFB98E5F' })
+  $c = $(if ($lk) { Br '#FFBDB39A' } else { Br '#FFB98E5F' })
   $u.lkBody.Fill = $c; $u.lkArc.BorderBrush = $c
   [System.Windows.Controls.Canvas]::SetTop($u.lkArc, $(if ($lk) { 8.5 } else { 6.5 }))
   $u.lock.ToolTip = $(if ($lk) { '잠김 · 눌러서 풀기' } else { '풀림 · 눌러서 잠그기' })
@@ -5985,14 +6019,10 @@ function Bar-Make {
     return ($d -replace '-', '.')
   }
   [void]$cm.Items.Add($miV); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miA); [void]$cm.Items.Add($miU); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miHide); [void]$cm.Items.Add($miLock); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miH); [void]$cm.Items.Add($miR); [void]$cm.Items.Add($miQ); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miDon)
-  $cm.Add_Opened({ try { $Bar.miV.Header = (Menu-Info '낭만타우렌 번역기' ('버전 ' + $(if ($Tier -eq 'high') { $(if ([string]$S.localModel -match 'v2') { 'V2 ' } else { 'V1 ' }) } else { '' }) + $APPVS) $false) } catch {}; try { $na = $false; try { $na = (([DateTime]::Now - [DateTime]::Parse([string]$S.dictAt)).TotalHours -lt 24) } catch {}; } catch {}; try { Upd-Paint } catch {}; try { $Bar.miA.IsChecked = (Auto-IsOn) } catch {}; try { $Bar.miU.IsChecked = ($S.dictAuto -ne $false) } catch {}; try { $Bar.miHide.IsChecked = [bool]$S.barAuto; $Bar.miLock.IsChecked = -not [bool]$S.barFree } catch {} })
+  $cm.Add_Opened({ try { $Bar.miV.Header = (Menu-Info '낭만타우렌 번역기' ('버전 ' + $(if ($Tier -eq 'high') { $(if ([string]$S.localModel -match 'v2' -or (Mdl-HaveSha) -ne $MdlV1Sha) { 'V2 ' } else { 'V1 ' }) } else { '' }) + $APPVS) $false) } catch {}; try { $na = $false; try { $na = (([DateTime]::Now - [DateTime]::Parse([string]$S.dictAt)).TotalHours -lt 24) } catch {}; } catch {}; try { Upd-Paint } catch {}; try { $Bar.miA.IsChecked = (Auto-IsOn) } catch {}; try { $Bar.miU.IsChecked = ($S.dictAuto -ne $false) } catch {}; try { $Bar.miHide.IsChecked = [bool]$S.barAuto; $Bar.miLock.IsChecked = -not [bool]$S.barFree } catch {} })
   $root.ContextMenu = $cm; $Bar.miA = $miA; $Bar.miU = $miU; $Bar.cm = $cm; $Bar.miHide = $miHide; $Bar.miLock = $miLock; $Bar.miHome = $miHome; $Bar.miV = $miV; $Bar.miDV = $miDV; $Bar.updS = $us0; $Bar.updR = $ur0
   $Bar.root = $root
-  $root.Add_MouseLeftButtonDown({ param($snd, $ev)
-    if (-not [bool]$S.barFree) { return }
-    try { $Bar.drag = $true; [System.Windows.Window]::GetWindow($snd).DragMove() } catch {} finally { $Bar.drag = $false }
-    try { Bar-SavePos } catch { Log "도우미 바 자리 저장: $_" }
-  })
+  Drag-Arm $root { [bool]$S.barFree } { try { Bar-SavePos } catch { Log "도우미 바 자리 저장: $_" } } $true
   try {
     $mx = @'
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"><Style x:Key="DarkCM" TargetType="ContextMenu"><Setter Property="OverridesDefaultStyle" Value="True"/><Setter Property="HasDropShadow" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu"><Border Background="#F2141518" BorderBrush="#596E5A35" BorderThickness="1" CornerRadius="8" Padding="4" Margin="6"><Border.Effect><DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.5" Color="Black"/></Border.Effect><StackPanel IsItemsHost="True"/></Border></ControlTemplate></Setter.Value></Setter></Style><Style TargetType="MenuItem"><Setter Property="OverridesDefaultStyle" Value="True"/><Setter Property="Foreground" Value="#FFF3E2B3"/><Setter Property="FontFamily" Value="Malgun Gothic"/><Setter Property="FontSize" Value="12"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem"><Border x:Name="Bd" Background="Transparent" CornerRadius="5" Padding="8,6,16,6"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock x:Name="Chk" Text="&#x2713;" Foreground="#FFE0B95A" FontWeight="Bold" Visibility="Hidden" VerticalAlignment="Center"/><ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center" RecognizesAccessKey="True"/></Grid></Border><ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Bd" Property="Background" Value="#FF24262B"/></Trigger><Trigger Property="IsChecked" Value="True"><Setter TargetName="Chk" Property="Visibility" Value="Visible"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style><Style TargetType="Separator"><Setter Property="OverridesDefaultStyle" Value="True"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Separator"><Border Height="1" Background="#33E8C76A" Margin="8,4,8,4"/></ControlTemplate></Setter.Value></Setter></Style></ResourceDictionary>
@@ -6184,7 +6214,7 @@ function New-Dlg([string]$title, [double]$width) {
   $body = New-Object System.Windows.Controls.StackPanel; [void]$sp.Children.Add($body)
   $btns = New-Object System.Windows.Controls.StackPanel; $btns.Orientation = 'Horizontal'; $btns.HorizontalAlignment = 'Right'; $btns.Margin = New-Object System.Windows.Thickness(0, 18, 0, 0); [void]$sp.Children.Add($btns)
   $bd.Child = $sp; $w.Content = $bd
-  $bd.Add_MouseLeftButtonDown({ param($snd, $ev) try { [System.Windows.Window]::GetWindow($snd).DragMove() } catch {} })
+  Drag-Arm $bd $null $null
   return @{ win = $w; body = $body; btns = $btns }
 }
 function Dlg-Btn($d, [string]$label, [bool]$warm, [scriptblock]$act) {
@@ -6266,7 +6296,7 @@ function Kd-Chips {
     $cb = New-Object System.Windows.Controls.Border; $cb.CornerRadius = New-Object System.Windows.CornerRadius(10); $cb.BorderThickness = New-Object System.Windows.Thickness(1); $cb.Padding = New-Object System.Windows.Thickness(10, 2, 10, 3); $cb.Margin = New-Object System.Windows.Thickness(0, 0, 6, 6); $cb.Cursor = [System.Windows.Input.Cursors]::Hand
     $cb.BorderBrush = Br '#59E0B95A'; $cb.Background = $(if ($sel) { Br '#FFE0B95A' } else { Br '#01000000' })
     $ct = TB $it[1] 10.5 $(if ($sel) { Br '#FF141414' } else { $GOLD }); $ct.VerticalAlignment = 'Center'; $cb.Child = $ct; $cb.Tag = $it[0]
-    $cb.Add_MouseLeftButtonUp({ param($snd, $ev) $ev.Handled = $true; try { $kd2 = $script:kd; $kd2.p = [string]$snd.Tag; $kd2.avail = $null; $kd2.m = [string](Oai-Models)[$kd2.p]; Kd-Chips; Kd-Models; Kd-Check } catch { Log "키 곳 고르기: $_" } })
+    $cb.Add_MouseLeftButtonUp({ param($snd, $ev) $ev.Handled = $true; try { $kd2 = $script:kd; $kd2.p = [string]$snd.Tag; $kd2.avail = $null; $kd2.m = [string](Oai-Models)[$kd2.p]; $kh2 = Key-Hint 'oai' $kd2.p; if ($kd2.kl) { $kd2.kl.Text = $(if ($kh2) { '키 · 지금 ' + $kh2 + ' (바꿀 때만 붙여 넣기)' } else { '키' }) }; Kd-Chips; Kd-Models; Kd-Check } catch { Log "키 곳 고르기: $_" } })
     [void]$kd.chips.Children.Add($cb)
   }
 }
@@ -6274,7 +6304,7 @@ $KdT = New-Object Windows.Threading.DispatcherTimer; $KdT.Interval = [TimeSpan]:
 $KdT.Add_Tick({ try { Kd-Poll } catch { $KdT.Stop(); Log "모델 목록 확인: $_" } })
 function Kd-Check([string]$key = '') {
   $kd = $script:kd; if (-not $kd) { return }
-  if (-not $key) { $key = $(if ($kd.pw -and $kd.pw.Password) { [string]$kd.pw.Password } else { Api-Key $kd.a }) }
+  if (-not $key) { $key = $(if ($kd.pw -and $kd.pw.Password) { [string]$kd.pw.Password } else { Api-Key $kd.a $kd.p }) }
   $key = $key.Trim(); if (-not $key) { return }
   if ($kd.a -eq 'oai' -and $kd.p -eq 'custom') { return }
   try { $kd.task = $DictHttp.SendAsync((Ext-ListReq $kd.a $kd.p $key)); $kd.tp = $kd.p; $kd.st.Text = '이 키로 쓸 수 있는 모델을 확인하는 중…'; $kd.st.Foreground = $MUTED; $KdT.Start() } catch { Log "모델 목록: $_" }
@@ -6347,7 +6377,7 @@ function Key-Dialog([bool]$pick = $false) {
   }
   [void]$d.body.Children.Add($cust)
   $kh = Key-Hint $a
-  $kl = TB $(if ($kh) { '키 · 지금 ' + $kh + ' (바꿀 때만 붙여 넣기)' } else { '키' }) 11 $MUTED; $kl.Margin = New-Object System.Windows.Thickness(0, 10, 0, 4); [void]$d.body.Children.Add($kl)
+  $kl = TB $(if ($kh) { '키 · 지금 ' + $kh + ' (바꿀 때만 붙여 넣기)' } else { '키' }) 11 $MUTED; $kl.Margin = New-Object System.Windows.Thickness(0, 10, 0, 4); [void]$d.body.Children.Add($kl); $kd.kl = $kl
   $pb = New-Object System.Windows.Controls.Border; $pb.Background = Br '#40000000'; $pb.BorderBrush = Br '#40FFFFFF'; $pb.BorderThickness = New-Object System.Windows.Thickness(1); $pb.CornerRadius = New-Object System.Windows.CornerRadius(4); $pb.Padding = New-Object System.Windows.Thickness(8, 6, 8, 6)
   $kpw = New-Object System.Windows.Controls.PasswordBox; $kpw.Background = [System.Windows.Media.Brushes]::Transparent; $kpw.BorderThickness = New-Object System.Windows.Thickness(0); $kpw.Foreground = $CREAM; $kpw.CaretBrush = $GOLD; $kpw.FontSize = 13; $kpw.PasswordChar = [char]0x25CF
   $pb.Child = $kpw; [void]$d.body.Children.Add($pb); $kd.pw = $kpw
@@ -6530,7 +6560,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 293
+$APPV = 294
 $APPVS = '{0}.{1:00}' -f [math]::Floor($APPV / 100), ($APPV % 100)
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }

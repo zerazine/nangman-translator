@@ -15,7 +15,6 @@ end
 local function look()
   local tr = NT.trOn()
   if btns.tr then paint(btns.tr, tr) end
-  if btns.chat then paint(btns.chat, not tr) end
 end
 NT.btnLook = look
 
@@ -59,6 +58,7 @@ local function make(name, icon, deg, key, onClick, tip)
   b:SetScript("OnClick", function(self)
     if self.dragEnd and GetTime() - self.dragEnd < 0.3 then return end
     onClick() look()
+    if GameTooltip:IsOwned(self) then GameTooltip:SetOwner(self, "ANCHOR_LEFT") tip(GameTooltip) GameTooltip:Show() end
   end)
   b:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -71,15 +71,11 @@ end
 
 local function build()
   if btns.tr or not Minimap then return end
-  btns.tr = make("NangmanTrTranslateButton", "fk_trans", 200, "mmTrDeg", function() NT.setTranslate(true) end, function(tt)
-    tt:SetText(NT.trOn() and "번역 켜짐 · 번역창을 대화창으로 쓰는 중" or "번역 켜기", 1, 0.85, 0.45)
-    tt:AddLine("클릭 = 번역 켜기 + 번역창을 대화창으로", 0.9, 0.9, 0.9)
-    tt:AddLine("번역 프로그램이 켜져 있어야 번역창이 보여요", 0.7, 0.7, 0.7)
-    tt:AddLine("끌기 = 미니맵 둘레로 옮기기", 0.7, 0.7, 0.7)
-  end)
-  btns.chat = make("NangmanTrChatButton", "fk_people", 160, "mmChatDeg", function() NT.setTranslate(false) end, function(tt)
-    tt:SetText(NT.trOn() and "게임 대화창으로 바꾸기" or "게임 대화창 쓰는 중 · 번역 꺼짐", 1, 0.85, 0.45)
-    tt:AddLine("클릭 = 번역 끄기 + 와우 기본 대화창", 0.9, 0.9, 0.9)
+  btns.tr = make("NangmanTrTranslateButton", "fk_trans", 200, "mmTrDeg", function() NT.setTranslate(not NT.trOn()) end, function(tt)
+    local on = NT.trOn()
+    tt:SetText(on and "번역 켜짐 · 번역창을 대화창으로 쓰는 중" or "번역 꺼짐 · 게임 대화창 쓰는 중", 1, 0.85, 0.45)
+    tt:AddLine(on and "클릭 = 번역 끄기 + 게임 대화창" or "클릭 = 번역 켜기 + 번역창을 대화창으로", 0.9, 0.9, 0.9)
+    if not on then tt:AddLine("번역 프로그램이 켜져 있어야 번역창이 보여요", 0.7, 0.7, 0.7) end
     tt:AddLine("끌기 = 미니맵 둘레로 옮기기", 0.7, 0.7, 0.7)
   end)
   look()

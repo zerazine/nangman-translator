@@ -6,6 +6,33 @@ local GOLD = { 0.96, 0.82, 0.48 }
 local MEDIA = NT.MEDIA
 local secret = NT.secret
 
+local crisp
+do
+  local OFF, x = {}, 0
+  for n = 12, 40 do OFF[n] = x x = x + n end
+  local list = {}
+  local function apply(tex)
+    local q = list[tex] if not q then return end
+    local par = tex:GetParent()
+    local _, ph = GetPhysicalScreenSize()
+    local ppu = (par and par:GetEffectiveScale() or 1) * (ph or 768) / 768
+    local n = math.max(12, math.min(40, math.floor(q.nom * ppu + 0.5)))
+    tex:SetTexture(MEDIA .. q.name .. "_px", "CLAMP", "CLAMP", "NEAREST")
+    tex:SetTexCoord(OFF[n] / 1024, (OFF[n] + n) / 1024, 0, n / 64)
+    tex:SetSize(n / ppu, n / ppu)
+    if tex.SetSnapToPixelGrid then pcall(tex.SetSnapToPixelGrid, tex, true) pcall(tex.SetTexelSnappingBias, tex, 0) end
+  end
+  function crisp(tex, name, nom)
+    local q = list[tex] or {} list[tex] = q
+    q.name, q.nom = name, nom or q.nom or 16
+    apply(tex)
+    if not q.later then q.later = true C_Timer.After(1, function() q.later = nil pcall(apply, tex) end) end
+  end
+  local ev = CreateFrame("Frame")
+  ev:RegisterEvent("UI_SCALE_CHANGED") ev:RegisterEvent("DISPLAY_SIZE_CHANGED")
+  ev:SetScript("OnEvent", function() C_Timer.After(0.1, function() for t in pairs(list) do pcall(apply, t) end end) end)
+end
+
 do
   local urlBox
   local function showURL(url)
@@ -974,7 +1001,7 @@ do
       c.keep = (rest == "1")
     elseif cmd == "font" then
       local n = tonumber(rest) if n then c.font = math.max(10, math.min(20, math.floor(n + 0.5))) applyFont() if NT.infoNow then NT.infoNow() end end
-    elseif cmd == "nudge" and P then
+    elseif cmd == "nudge" and P and (NT.trOn() or NT.chatDual()) then
       local dx, dy, dw, dh = rest:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%S+)$")
       dx, dy, dw, dh = tonumber(dx) or 0, tonumber(dy) or 0, tonumber(dw) or 0, tonumber(dh) or 0
       local l, b = P:GetLeft(), P:GetBottom()
@@ -986,7 +1013,7 @@ do
         c.w, c.h = w, h
         place()
       end
-    elseif cmd == "place" and P then
+    elseif cmd == "place" and P and (NT.trOn() or NT.chatDual()) then
       local x, y, w, h = rest:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%S+)$")
       x, y, w, h = tonumber(x), tonumber(y), tonumber(w), tonumber(h)
       if x and y and w and h then
@@ -1028,7 +1055,9 @@ do
       local k, id = rest:match("^(%S+)%s+(%S+)$")
       if k and id and UD.get(id) then UD.moveTab(k, id) end
     elseif cmd == "reset" and P then
-      c.pos, c.w, c.h = nil, nil, nil place()
+      c.pos, c.w, c.h = nil, nil, nil
+      if type(c.lay) == "table" and c.layK then c.lay[c.layK] = nil end
+      place()
     elseif cmd == "partymove" then
       local on = NT.feedMove and NT.feedMove()
       if UIErrorsFrame then UIErrorsFrame:AddMessage(on and "파티글 옮기기 — 끌어서 이동 · 오른쪽 아래 끌기 = 크기 · 다 옮기면 다시 누르기" or "파티글 위치 잠금", 1, 0.84, 0.42) end
@@ -1124,62 +1153,66 @@ do
       end
     end
   end
-  local function dualTr(on, keep)
-    local cc = cfg()
-    local st = on and "on" or "off"
-    if cc.dualSt == st then return end
-    local cur = { pos = cc.pos and { cc.pos[1], cc.pos[2] } or false, w = cc.w or false, h = cc.h or false }
-    local alt = cc.dualAlt
-    if type(alt) == "table" and alt.st == st then
-      cc.pos = alt.pos and { alt.pos[1], alt.pos[2] } or nil cc.w = alt.w or nil cc.h = alt.h or nil
-    end
-    if keep and cc.dualSt then cc.dualAlt = { st = cc.dualSt, pos = cur.pos, w = cur.w, h = cur.h } else cc.dualAlt = nil end
-    cc.dualSt = keep and st or nil
-    place()
-    if NT.geoNow then NT.geoNow() end
+  local function layKey()
+    if NT.chatDual() then return "dual" end
+    if NT.trOn() then return "solo" end
+    return "off"
   end
-  function NT.dualTr(on)
+  local function snap(cc) return { pos = cc.pos and { cc.pos[1], cc.pos[2] } or false, w = cc.w or false, h = cc.h or false } end
+  local function layMigrate(cc)
+    if type(cc.lay) == "table" then return end
+    local L = {}
+    if type(cc.dualLay) == "table" and cc.dualLay.pos then L.dual = { pos = { cc.dualLay.pos[1], cc.dualLay.pos[2] }, w = cc.w or false, h = cc.dualLay.h or false } end
+    if type(cc.dualPos) == "table" and cc.dualPos.pos then L.solo = { pos = { cc.dualPos.pos[1], cc.dualPos.pos[2] }, w = cc.w or false, h = cc.dualPos.h or false } end
+    if type(cc.dualAlt) == "table" and cc.dualAlt.st then L[cc.dualAlt.st == "on" and "dual" or "off"] = { pos = cc.dualAlt.pos, w = cc.dualAlt.w, h = cc.dualAlt.h } end
+    if cc.dualSt then cc.layK = (cc.dualSt == "on") and "dual" or "off" elseif cc.dualPos then cc.layK = "dual" else cc.layK = cc.dual and "dual" or "solo" end
+    cc.dualLay, cc.dualPos, cc.dualAlt, cc.dualSt = nil, nil, nil, nil
+    cc.lay = L
+  end
+  local function dualDefault(cc)
+    local cf = ChatFrame1
+    if not (cf and cf:GetLeft() and cf:GetTop()) then return false end
+    local r = cf:GetEffectiveScale() / P:GetEffectiveScale()
+    local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+    local b = cf:GetTop() * r + 34
+    local h = P:GetHeight() - 22
+    if b + h > sh - 8 then h = sh - 8 - b end
+    h = math.max(150, h)
+    local w = P:GetWidth()
+    cc.pos = { math.max(0, math.min(sw - w, cf:GetLeft() * r - 4)), math.max(0, math.min(sh - h, b)) }
+    cc.h = h
+    return true
+  end
+  function NT.laySync()
+    if not P then return end
     local cc = cfg()
-    if not cc.dual then return end
-    if not cc.dualSt then cc.dualSt = on and "on" or "off" return end
-    dualTr(on, true)
+    layMigrate(cc)
+    local k = layKey()
+    if cc.layK == k then
+      if k == "dual" and cc.dualPend and dualDefault(cc) then cc.dualPend = nil place() end
+      return
+    end
+    if cc.layK then cc.lay[cc.layK] = snap(cc) end
+    local t = cc.lay[k]
+    if not (type(t) == "table" and t.pos) and k ~= "dual" then t = cc.lay[k == "off" and "solo" or "off"] end
+    if type(t) == "table" and t.pos then
+      cc.pos = { t.pos[1], t.pos[2] } cc.w = t.w or cc.w cc.h = t.h or cc.h
+    elseif k == "dual" then
+      cc.dualPend = (not dualDefault(cc)) or nil
+    end
+    cc.layK = k
+    place()
   end
   function NT.dualPlace(on)
     pcall(udSwap, on)
     local cf = ChatFrame1
     local cc = cfg()
-    if cc.dualSt then pcall(dualTr, true, false) cc.dualSt = nil cc.dualAlt = nil end
     if cc.cfPts and cf then
       cf:ClearAllPoints()
       for _, q in ipairs(cc.cfPts) do cf:SetPoint(q[1], _G[q[2]] or UIParent, q[3], q[4], q[5]) end
       cc.cfPts = nil
     end
-    if on then
-      if not (cf and cf:IsShown() and cf:GetLeft() and cf:GetTop()) then return end
-      local r = cf:GetEffectiveScale() / P:GetEffectiveScale()
-      local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
-      if not cc.dualPos then cc.dualPos = { pos = cc.pos and { cc.pos[1], cc.pos[2] } or false, h = cc.h or false, h0 = P:GetHeight() } end
-      if type(cc.dualLay) == "table" and cc.dualLay.pos then
-        cc.pos = { cc.dualLay.pos[1], cc.dualLay.pos[2] } cc.h = cc.dualLay.h or cc.h
-        place()
-        return
-      end
-      local b = cf:GetTop() * r + 34
-      local h = (cc.dualPos.h0 or P:GetHeight()) - 22
-      if b + h > sh - 8 then h = sh - 8 - b end
-      h = math.max(150, h) cc.h = h
-      local w = P:GetWidth()
-      cc.pos = { math.max(0, math.min(sw - w, cf:GetLeft() * r - 4)), math.max(0, math.min(sh - h, b)) }
-      place()
-    else
-      if cc.pos then cc.dualLay = { pos = { cc.pos[1], cc.pos[2] }, h = cc.h } end
-      if not cc.dualPos then return end
-      local d = cc.dualPos
-      cc.pos = d.pos or nil
-      cc.h = d.h or nil
-      cc.dualPos = nil
-      place()
-    end
+    pcall(NT.laySync)
   end
   local function makeSettings()
     local s = CreateFrame("Frame", "NangmanTrChatSettings", P)
@@ -1719,11 +1752,9 @@ do
   function UD.trOn() return NT.trOn() end
   function UD.paintLock(U, w)
     local lk = U.lockBtn
-    local c = w.locked and { OFFTXT, OFFTXT, OFFTXT } or COPPER
-    for _, t in ipairs(lk.parts) do t:SetVertexColor(c[1], c[2], c[3], 1) end
-    local dy = w.locked and 0 or 2
-    lk.top:ClearAllPoints() lk.l:ClearAllPoints() lk.r:ClearAllPoints()
-    lk.top:SetPoint("CENTER", 0, 4.75 + dy) lk.l:SetPoint("CENTER", -2.5, 2.5 + dy) lk.r:SetPoint("CENTER", 2.5, 2.5 + dy)
+    local c = w.locked and TABOFF or COPPER
+    crisp(lk.tx, w.locked and "lock_on" or "lock_off", 16)
+    lk.tx:SetVertexColor(c[1], c[2], c[3], 1)
     if U.grip then U.grip:SetShown(not w.locked) end
   end
   function UD.place(w)
@@ -1782,9 +1813,7 @@ do
       U.tabBar = strip(ch, 28, "TOP", 20 / 255, R_TOP, 6)
       edge(ch, 6, EDGEC) hsep(ch, true, 28)
       local lk = CreateFrame("Button", nil, ch) lk:SetSize(24, 28) lk:SetPoint("RIGHT", U.tabBar, "RIGHT", -4, 0)
-      lk.parts = {}
-      local function px(pw, ph, x, y) local t = lk:CreateTexture(nil, "ARTWORK") t:SetColorTexture(1, 1, 1, 1) t:SetSize(pw, ph) t:SetPoint("CENTER", x, y) lk.parts[#lk.parts + 1] = t return t end
-      lk.body = px(10, 7, 0, -3) lk.l = px(1.5, 5, -2.5, 2.5) lk.r = px(1.5, 5, 2.5, 2.5) lk.top = px(6.5, 1.5, 0, 4.75)
+      lk.tx = lk:CreateTexture(nil, "ARTWORK") lk.tx:SetSize(16, 16) lk.tx:SetPoint("CENTER", 0, 0)
       lk:SetScript("OnClick", function() if not UD.trOn() then UD.lock(U.id) end end)
       lk:SetScript("OnEnter", function(self) local w0 = UD.get(U.id) GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:AddLine((w0 and w0.locked) and "잠김 · 눌러서 풀기" or "풀림 · 눌러서 잠그기", 1, 0.84, 0.42) GameTooltip:Show() end)
       lk:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2073,18 +2102,12 @@ do
     P.chMedal = ch
     local lk = CreateFrame("Button", nil, chrome) lk:SetSize(24, 28) lk:SetPoint("RIGHT", tabBar, "RIGHT", -4, 0)
     lk:SetFrameLevel(P:GetFrameLevel() + 6)
-    lk.parts = {}
-    do
-      local function px(pw, ph, x, y) local t = lk:CreateTexture(nil, "ARTWORK") t:SetColorTexture(1, 1, 1, 1) t:SetSize(pw, ph) t:SetPoint("CENTER", x, y) lk.parts[#lk.parts + 1] = t return t end
-      lk.body = px(10, 7, 0, -3) lk.l = px(1.5, 5, -2.5, 2.5) lk.r = px(1.5, 5, 2.5, 2.5) lk.top = px(6.5, 1.5, 0, 4.75)
-    end
+    lk.tx = lk:CreateTexture(nil, "ARTWORK") lk.tx:SetSize(16, 16) lk.tx:SetPoint("CENTER", 0, 0)
     function P.lockPaint()
       local on = cfg().locked and true or false
-      local c = on and { OFFTXT, OFFTXT, OFFTXT } or COPPER
-      for _, t in ipairs(lk.parts) do t:SetVertexColor(c[1], c[2], c[3], 1) end
-      local dy = on and 0 or 2
-      lk.top:ClearAllPoints() lk.l:ClearAllPoints() lk.r:ClearAllPoints()
-      lk.top:SetPoint("CENTER", 0, 4.75 + dy) lk.l:SetPoint("CENTER", -2.5, 2.5 + dy) lk.r:SetPoint("CENTER", 2.5, 2.5 + dy)
+      local c = on and TABOFF or COPPER
+      crisp(lk.tx, on and "lock_on" or "lock_off", 16)
+      lk.tx:SetVertexColor(c[1], c[2], c[3], 1)
       if P.grip and on then P.grip:Hide() end
     end
     lk:SetScript("OnClick", function(self)
@@ -2101,7 +2124,7 @@ do
     local gear = CreateFrame("Button", nil, chrome) gear:SetSize(24, 28) gear:SetPoint("RIGHT", lk, "LEFT", -2, 0)
     gear:SetFrameLevel(P:GetFrameLevel() + 6)
     gear.icon = gear:CreateTexture(nil, "ARTWORK") gear.icon:SetSize(16.6, 16.6) gear.icon:SetPoint("CENTER", 0, 0)
-    gear.icon:SetTexture(MEDIA .. "gear", "CLAMP", "CLAMP", "TRILINEAR")
+    crisp(gear.icon, "gear", 16.6)
     gear.icon:SetVertexColor(TABOFF[1], TABOFF[2], TABOFF[3])
     gear:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:AddLine("대화창 설정", 1, 0.84, 0.42) GameTooltip:Show() end)
     gear:SetScript("OnLeave", function(self) GameTooltip:Hide() end)
@@ -2173,7 +2196,7 @@ do
     local fr = CreateFrame("Button", nil, chrome) fr:SetSize(24, 28) fr:SetPoint("RIGHT", gear, "LEFT", -2, 0)
     fr:SetFrameLevel(P:GetFrameLevel() + 6)
     fr.icon = fr:CreateTexture(nil, "ARTWORK") fr.icon:SetSize(17.9, 17.9) fr.icon:SetPoint("CENTER", 0, 0)
-    fr.icon:SetTexture(MEDIA .. "friends", "CLAMP", "CLAMP", "TRILINEAR")
+    crisp(fr.icon, "friends", 17.9)
     fr.icon:SetVertexColor(TABOFF[1], TABOFF[2], TABOFF[3])
     fr:SetScript("OnEnter", function(self) self.icon:SetVertexColor(TABUL[1], TABUL[2], TABUL[3]) GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:AddLine("친구 목록", 1, 0.84, 0.42) GameTooltip:Show() end)
     fr:SetScript("OnLeave", function(self) self.icon:SetVertexColor(TABOFF[1], TABOFF[2], TABOFF[3]) GameTooltip:Hide() end)
@@ -2356,7 +2379,7 @@ do
       local nat = NT.chatNative() and true or false
       if nat == lastNat then return end
       lastNat = nat
-      if cfg().dual then pcall(NT.dualTr, NT.chatDual()) end
+      pcall(NT.laySync)
       if nat then P:Hide() else P:Show() end
       if P.placeEB then pcall(P.placeEB) end
       if nat then pcall(showBlizz) else pcall(hideBlizz) end
@@ -2369,7 +2392,7 @@ do
       local v = NT.tr().bgOff and true or false
       if v ~= lastBgOff then lastBgOff = v pcall(applyBg) end
     end)
-    C_Timer.NewTicker(0.3, function() pcall(syncNative) end)
+    C_Timer.NewTicker(0.3, function() pcall(syncNative) pcall(NT.laySync) end)
     syncNative()
   end
 

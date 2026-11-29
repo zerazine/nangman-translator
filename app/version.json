@@ -1,12 +1,12 @@
 {
- "v": 293,
- "ver": "2.93",
+ "v": 294,
+ "ver": "2.94",
  "date": "2026-11-30",
  "files": [
   {
    "p": "app/NangmanTranslator.ps1",
-   "sha256": "95c57f1e9875d746a4b480f6cdd40342a5994bb8bc258106e6c454eeffc498bf",
-   "size": 641312
+   "sha256": "7e9dde77a72a5429c63f73a066d0cc53fab8615edfd818ccde1cb9d40fb1732c",
+   "size": 646260
   },
   {
    "p": "app/ModelGet.ps1",
@@ -65,13 +65,13 @@
   },
   {
    "p": "addon/NangmanTranslator/Buttons.lua",
-   "sha256": "b4c90625f6b40548424228a0c5cf0ac6aea6921df9311c54265c2dfce27ac647",
-   "size": 4011
+   "sha256": "60376db11e63c3a9582b8040bcef45f8f13ce5f918159dd0ece8ec3206e0aaf2",
+   "size": 3797
   },
   {
    "p": "addon/NangmanTranslator/Chat.lua",
-   "sha256": "f979643129f04a01fc18e4efb57e647145b7853edca08a404ba42e237e1bc532",
-   "size": 149242
+   "sha256": "54e153983748522631f4fe7690ce935bce74e60baff0f9126490f35e50d2c8e5",
+   "size": 149875
   },
   {
    "p": "addon/NangmanTranslator/Core.lua",
@@ -287,6 +287,26 @@
    "p": "addon/NangmanTranslator/media/Warhaven-NOTICE.txt",
    "sha256": "ac892850884959521ab53bbb9d22cc1a8dd53f9c696f56ae75c8bfb0b46ac0d2",
    "size": 130
+  },
+  {
+   "p": "addon/NangmanTranslator/media/friends_px.tga",
+   "sha256": "95a14e6e347a13647ad49f8c3b0724c2089bcd097cc5b7704c43e8b2a9801723",
+   "size": 262188
+  },
+  {
+   "p": "addon/NangmanTranslator/media/gear_px.tga",
+   "sha256": "282c64cb5a1e0fd984448327c1cb3792d6931d25e76fc3dc2541a0977ac891cc",
+   "size": 262188
+  },
+  {
+   "p": "addon/NangmanTranslator/media/lock_on_px.tga",
+   "sha256": "e58a8a3561a0224e5e81de0e6235d9741555f43947d7cf2c994c740c25c65967",
+   "size": 262188
+  },
+  {
+   "p": "addon/NangmanTranslator/media/lock_off_px.tga",
+   "sha256": "477042ff6482b42342b82b276da885a4c5605f1535df3fd24ebc33f2c72f1a37",
+   "size": 262188
   }
  ]
 }
