@@ -4394,6 +4394,8 @@ $SwT.Add_Tick({
     if ($script:inSend) { return }
     $q = $script:swQ[0]
     if ((Dual-On) -and $state.editing) { if (-not $q.waitAt) { $q.waitAt = [DateTime]::Now; Dbg '보내기: 와우 입력창에 쓰는 중 → 다 쓰면 보냄' }; if (([DateTime]::Now - $q.waitAt).TotalSeconds -lt 30) { $q.up = $null; return } }
+    $cmd = $false; foreach ($l0 in @($q.lines)) { if ([string]$l0 -match '^/nt') { $cmd = $true; break } }
+    if ($cmd -and ($state.editing -or [FTR]::SincePacket() -gt 2500)) { if (-not $q.lagAt) { $q.lagAt = [DateTime]::Now }; if (([DateTime]::Now - $q.lagAt).TotalSeconds -lt 300) { $q.up = $null; return }; $script:swQ.RemoveAt(0); Dbg ('보내기: 게임이 멈칫해 명령 버림 · ' + (@($q.lines) -join ' | ')); return }
     $held = ([FTRK.Keys]::GetAsyncKeyState(0x0D) -band 0x8000) -ne 0
     if ($held -and ([DateTime]::Now - $q.at).TotalMilliseconds -lt 900) { $q.up = $null; return }
     if (-not $q.up) { $q.up = [DateTime]::Now; return }
@@ -4446,7 +4448,7 @@ function Tr-Set([bool]$on, [bool]$fromGame = $false) {
   $S.pause = -not $on; Save-Cfg
   if (-not $fromGame) {
     $script:trHold = [DateTime]::Now.AddSeconds(8)
-    if ([FTR]::FindWow() -ne [IntPtr]::Zero -and [FTR]::SincePacket() -lt 40000) { Log ('번역 ' + $(if ($on) { '켬 (/nttr 켜기)' } else { '끔 (/nttr 끄기)' })); Send-Wow @($(if ($on) { '/nttr 켜기' } else { '/nttr 끄기' })) $true $false $true }
+    if ([FTR]::FindWow() -ne [IntPtr]::Zero -and [FTR]::SincePacket() -lt 2500) { Log ('번역 ' + $(if ($on) { '켬 (/nttr 켜기)' } else { '끔 (/nttr 끄기)' })); Send-Wow @($(if ($on) { '/nttr 켜기' } else { '/nttr 끄기' })) $true $false $true }
   }
   Tr-Paint
 }
@@ -4480,7 +4482,7 @@ function Tr-Quit {
   $script:quitting = $true
   try {
     $w = [FTR]::FindWow()
-    if ($w -ne [IntPtr]::Zero -and [FTR]::SincePacket() -lt 40000) {
+    if ($w -ne [IntPtr]::Zero -and [FTR]::SincePacket() -lt 2500) {
       $GcT.Stop()
       $ls = @()
       foreach ($e0 in @($script:gcWait.Values | Sort-Object { $_.line })) { $ls += [string]$e0.line }
@@ -6460,7 +6462,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 276
+$APPV = 277
 $APPVS = '2.' + $(if ($APPV -eq 200) { '0' } else { '{0:00}' -f ($APPV - 200) })
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }

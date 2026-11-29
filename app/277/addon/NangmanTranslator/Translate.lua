@@ -1120,7 +1120,13 @@ do
   local function inner(t)
     if type(t) ~= "string" then return false end
     local c = t:match("^%s*/(%S+)")
-    return c and IN[c:lower()] or false
+    if c and IN[c:lower()] then return true end
+    local l = t:lower()
+    for k in pairs(IN) do
+      local at = l:find("/?" .. k .. "%s")
+      if at then return true, at end
+    end
+    return false
   end
   local function run(t)
     local c, rest = t:match("^%s*/(%S+)%s*(.*)$")
@@ -1181,7 +1187,12 @@ do
     if not eb or not eb.GetText then return end
     local t = eb:GetText()
     if type(t) ~= "string" or t == "" or secret(t) then return end
-    if inner(t) then eb:SetText("") run(t) return end
+    local hit, at = inner(t)
+    if hit then
+      eb:SetText("")
+      if at then local cmd = t:sub(at) if cmd:sub(1, 1) ~= "/" then cmd = "/" .. cmd end run(cmd) else run(t) end
+      return
+    end
     local o = NT.ours and NT.ours[eb]
     if o and GetTime() - o < 8 then return end
     local s = NT.st and NT.st[eb]
