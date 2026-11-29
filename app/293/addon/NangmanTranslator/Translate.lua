@@ -884,6 +884,8 @@ do
       pasted, pastedEb, pastedAt = (type(now) == "string" and not secret(now)) and now or nt, eb, GetTime()
     end
   end
+  local bootSince
+  local function bootNote(on) if NT.chatBootNote then pcall(NT.chatBootNote, on) end end
   local mUntil = 0
   function NT.machBusy() return mUntil > GetTime() end
   local function ebList() local t = {} for i = 1, (NUM_CHAT_WINDOWS or 10) do local e = _G["ChatFrame" .. i .. "EditBox"] if e then t[#t + 1] = e end end return t end
@@ -902,8 +904,6 @@ do
   end
   if ChatEdit_ActivateChat then NT.hsf("ChatEdit_ActivateChat", machAct) end
   if ChatFrameUtil and type(ChatFrameUtil.ActivateChat) == "function" then NT.hsf(ChatFrameUtil, "ActivateChat", machAct) end
-  local bootSince
-  local function bootNote(on) if NT.chatBootNote then pcall(NT.chatBootNote, on) end end
   local function bootAct(eb)
     if eb ~= ChatFrame1EditBox or mUntil > GetTime() then return end
     if (NT.chatDual and NT.chatDual()) or (NT.chatNative and NT.chatNative()) or not db().on then return end

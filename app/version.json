@@ -1,11 +1,11 @@
 {
- "v": 292,
- "ver": "2.92",
+ "v": 293,
+ "ver": "2.93",
  "date": "2026-11-30",
  "files": [
   {
    "p": "app/NangmanTranslator.ps1",
-   "sha256": "73dfdac771c722a22e6b38aa11d3107e674d9db88b97bf2d48343fb4d38bb294",
+   "sha256": "95c57f1e9875d746a4b480f6cdd40342a5994bb8bc258106e6c454eeffc498bf",
    "size": 641312
   },
   {
@@ -110,7 +110,7 @@
   },
   {
    "p": "addon/NangmanTranslator/Translate.lua",
-   "sha256": "92b673a0a6b5b7e113a6749671266318c3f3bbfc6fc666e71b976b1a9d8543e1",
+   "sha256": "dea881660bb81baf87f0e879acd4742ebc349d01388f3c113d58b16e7a3b66b2",
    "size": 59473
   },
   {
