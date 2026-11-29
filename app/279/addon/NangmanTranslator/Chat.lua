@@ -2021,7 +2021,7 @@ do
     cap:SetScript("OnClick", function(self, btn)
       if btn == "RightButton" then lockClick(self, btn) return end
       local open = (ChatFrameUtil and ChatFrameUtil.OpenChat) or ChatFrame_OpenChat
-      if open then pcall(open, "", ChatFrame1) end
+      if open then pcall(open, "") end
     end)
     cap:RegisterForDrag("LeftButton") cap:SetScript("OnDragStart", dragStart) cap:SetScript("OnDragStop", dragStop)
     local ch = CreateFrame("Frame", nil, cap) ch:SetPoint("LEFT", cap, "LEFT", 6, 0) ch:SetHeight(19)
