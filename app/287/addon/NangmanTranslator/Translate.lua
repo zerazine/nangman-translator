@@ -124,7 +124,7 @@ local function pushS(...)
   if nl then pendBytes = pendBytes:sub(1, nl) .. rec .. pendBytes:sub(nl + 1) else pendBytes = pendBytes .. rec end
 end
 function NT.trAck(sq) pushS("B", sq) end
-do local hf = CreateFrame("Frame") hf:RegisterEvent("PLAYER_ENTERING_WORLD") NT.onEvent(hf, function() C_Timer.After(5, function() pushS("B", "hi") end) end) end
+do local hf = CreateFrame("Frame") hf:RegisterEvent("PLAYER_ENTERING_WORLD") NT.onEvent(hf, function(_, _, isLogin) if isLogin then C_Timer.After(5, function() pushS("B", "hi") end) end end) end
 local pendLow = ""
 T.push = push
 NT.push = push
@@ -579,10 +579,11 @@ do
   function NT.alive() return alive and true or false end
   local hf = CreateFrame("Frame")
   hf:RegisterEvent("PLAYER_ENTERING_WORLD")
-  NT.onEvent(hf, function(_, _, isLogin, isReload) if isLogin or isReload then C_Timer.After(4, function() local uh, th = "", "" if NT.chatHello then local ok, a, b = pcall(NT.chatHello) if ok then uh, th = a, b end end push("A", 1, "m", uh, th, 0) end) end end)
+  NT.onEvent(hf, function(_, _, isLogin, isReload) if isLogin or isReload then local d0 = db() if isReload and d0.seenT and time() - d0.seenT < 900 then alive = true end C_Timer.After(4, function() local uh, th = "", "" if NT.chatHello then local ok, a, b = pcall(NT.chatHello) if ok then uh, th = a, b end end push("A", 1, "m", uh, th, 0) end) end end)
   function NT.seen()
     local was = alive
     alive = true
+    db().seenT = time()
     if not was and waited then
       waited = nil
       if RaidNotice_AddMessage and RaidWarningFrame then pcall(RaidNotice_AddMessage, RaidWarningFrame, "번역기 연결됨 · 번역을 시작합니다", { r = 0.55, g = 0.9, b = 0.55 }, 3) end
@@ -1213,6 +1214,18 @@ do
     local c = CAT[ct]
     return (c and st.tr[c]) and true or false
   end
+  local koSeen = {}
+  do
+    local kf = CreateFrame("Frame")
+    for _, e in ipairs({ "CHAT_MSG_WHISPER", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_GUILD", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_CHANNEL" }) do pcall(kf.RegisterEvent, kf, e) end
+    kf:SetScript("OnEvent", function(_, _, msg, who)
+      if type(msg) ~= "string" or type(who) ~= "string" or secret(msg) or secret(who) then return end
+      if not msg:find("[\234-\237][\128-\191][\128-\191]") then return end
+      local l = who:lower()
+      koSeen[l] = true
+      koSeen[(l:gsub("%-.*$", ""))] = true
+    end)
+  end
   local function dualGrab(msg, ct, target)
     if not (NT.chatDual and NT.chatDual()) then return false end
     if not ((db().on or db().bgOff) and NT.alive()) then return false end
@@ -1222,6 +1235,8 @@ do
     if not (plain:find("[\234-\237][\128-\191][\128-\191]") or plain:find("\227[\132-\134][\128-\191]")) then return false end
     if not wantTr(ct, target) then return false end
     if (ct == "WHISPER" or ct == "BN_WHISPER") and type(target) == "string" and not secret(target) then
+      local l0 = target:lower()
+      if koSeen[l0] or koSeen[(l0:gsub("%-.*$", ""))] then return false end
       local kp = NT.koPeers
       if type(kp) == "table" then
         local l = target:lower()

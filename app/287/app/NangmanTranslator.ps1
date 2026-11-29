@@ -131,6 +131,7 @@ if ($VoiceOK -and -not (Test-Path -LiteralPath (Join-Path $env:WINDIR 'System32\
 try { Add-Type -Namespace FTRK -Name Zo -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f);' } catch { Log "창 순서 준비: $_" }
 try { Add-Type -Namespace FTRK -Name Hk -MemberDefinition '[DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int id, uint m, uint vk); [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);' } catch { Log "알트 엔터 준비: $_" }
 try { Add-Type -Namespace FTRK -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern short GetAsyncKeyState(int v);' } catch { Log "키 상태 준비: $_" }
+try { Add-Type -Namespace FTRK -Name Idle -MemberDefinition '[StructLayout(LayoutKind.Sequential)] public struct LII { public uint cb; public uint t; } [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LII p); public static uint Ms() { LII l = new LII(); l.cb = 8; if (!GetLastInputInfo(ref l)) return 99999; return unchecked((uint)Environment.TickCount - l.t); }' } catch { Log "입력 대기 준비: $_" }
 foreach ($nd in @('x64', 'x86')) { try { $np = Join-Path $A $nd; if (Test-Path -LiteralPath (Join-Path $np 'ntcore.dll')) { Remove-Item -LiteralPath $np -Recurse -Force } } catch {} }
 try { Add-Type -Namespace FTRK -Name Cur -MemberDefinition @'
 [StructLayout(LayoutKind.Sequential)] public struct CI { public int cb; public int flags; public IntPtr h; public int x; public int y; }
@@ -542,7 +543,6 @@ function TrSt-Line {
   } while ($true)
 }
 function TrSt-Push([bool]$force) {
-  if ($force) { try { KoP-Push $true } catch {} }
   try { $l = TrSt-Line; if (-not $force -and [string]$script:trstSent -eq $l) { return }; $script:trstSent = $l; Game-Cmd $l } catch { Log "번역 설정 알리기: $_" }
 }
 function Face-Cmd { return ('/ntchat face ' + $(if ($S.chatFont) { [string]$S.chatFont } else { 'maple' }) + ' ' + $(if ([bool]$S.thin) { '1' } else { '0' })) }
@@ -1377,9 +1377,14 @@ $GcT.Add_Tick({
     if ($ls.Count -eq 0) { return }
     if (Mods-Down) { foreach ($l in $ls) { if (-not $GC.lines.Contains($l)) { [void]$GC.lines.Add($l) } }; $GcT.Start(); return }
     if ((Keys-Busy) -and ([DateTime]::Now - $script:gcBusy0).TotalSeconds -lt 20) { foreach ($l in $ls) { if (-not $GC.lines.Contains($l)) { [void]$GC.lines.Add($l) } }; $GcT.Start(); return }
+    $wf0 = [FTR]::FindWow(); if ($wf0 -ne [IntPtr]::Zero -and [FTR]::Foreground() -eq $wf0 -and -not $script:wowFgAt) { $script:wowFgAt = [DateTime]::Now }
+    $idle = 99999; try { $idle = [int][FTRK.Idle]::Ms() } catch {}
+    $autoOnly = (@($ls | Where-Object { [string]$_ -notmatch '^/\w+ (hi|px)( |$)' }).Count -eq 0)
+    if ($autoOnly -and (($script:wowFgAt -and ([DateTime]::Now - $script:wowFgAt).TotalMilliseconds -lt 1500) -or $idle -lt 1200) -and ([DateTime]::Now - $script:gcBusy0).TotalSeconds -lt 20) { foreach ($l in $ls) { if (-not $GC.lines.Contains($l)) { [void]$GC.lines.Add($l) } }; $GcT.Start(); return }
     if ($state.editing -and ([DateTime]::Now - $script:gcBusy0).TotalSeconds -lt 60) { foreach ($l in $ls) { if (-not $GC.lines.Contains($l)) { [void]$GC.lines.Add($l) } }; $GcT.Start(); return }
     if ([FTR]::FindWow() -eq [IntPtr]::Zero) { Set-Prev '게임이 안 켜져 있어요'; $PrevG.Visibility = 'Visible'; return }
     if (-not (Safe-Front ([FTR]::FindWow()))) { foreach ($l in $ls) { if (-not $GC.lines.Contains($l)) { [void]$GC.lines.Add($l) } }; $GcT.Start(); return }
+    if (@($ls | Where-Object { [string]$_ -match '^/\w+ hi$' }).Count -gt 0) { $script:hiAt = [DateTime]::Now }
     $ls = @($ls | ForEach-Object { Gc-Tag ([string]$_) })
     $ls = @(Gc-Pack $ls)
     $script:gcSendAt = $(if (@($ls | Where-Object { [string]$_ -match 'chat tell ' }).Count -gt 0) { $null } else { [DateTime]::Now })
@@ -1463,7 +1468,7 @@ function Keys-Busy {
   return $false
 }
 $script:gcBusy0 = [DateTime]::Now
-function Game-Cmd([string]$line) { if ($line) { $mk = [regex]::Match($line, '^/ntchat (uplace|ulock) \S+ '); if ($mk.Success) { foreach ($o0 in @($GC.lines)) { if (([string]$o0).StartsWith($mk.Value)) { [void]$GC.lines.Remove($o0) } } }; $gk = [regex]::Match($line, '^/ntchat (place|ui|trst|choff|px|hi)( |$)'); if ($gk.Success) { $gp = '/ntchat ' + $gk.Groups[1].Value; foreach ($o0 in @($GC.lines)) { $s0 = [string]$o0; if ($s0 -eq $gp -or $s0.StartsWith($gp + ' ')) { [void]$GC.lines.Remove($o0) } } }; [void]$GC.lines.Add($line) }; if (-not $GcT.IsEnabled) { $script:gcBusy0 = [DateTime]::Now }; $script:feedHold = [DateTime]::Now.AddSeconds(15); $GcT.Stop(); $GcT.Interval = [TimeSpan]::FromMilliseconds($(if ($line -match '^/ntchat (dock|dockw|umove|undock|place|uplace) ') { 150 } else { 900 })); $GcT.Start() }
+function Game-Cmd([string]$line) { if ($line) { $mk = [regex]::Match($line, '^/ntchat (uplace|ulock) \S+ '); if ($mk.Success) { foreach ($o0 in @($GC.lines)) { if (([string]$o0).StartsWith($mk.Value)) { [void]$GC.lines.Remove($o0) } } }; $gk = [regex]::Match($line, '^/ntchat (place|ui|trst|choff|px|hi)( |$)'); if ($gk.Success) { $gp = '/ntchat ' + $gk.Groups[1].Value; foreach ($o0 in @($GC.lines)) { $s0 = [string]$o0; if ($s0 -eq $gp -or $s0.StartsWith($gp + ' ')) { [void]$GC.lines.Remove($o0) } } }; [void]$GC.lines.Add($line) }; if (-not $GcT.IsEnabled) { $script:gcBusy0 = [DateTime]::Now }; $script:feedHold = [DateTime]::Now.AddSeconds(15); $GcT.Stop(); $GcT.Interval = [TimeSpan]::FromMilliseconds($(if ($line -match '^/ntchat (dock|dockw|umove|undock|place|uplace) ') { 150 } elseif ($line -match '^/ntchat (ui|trst|tabs|choff|feed|center|lock) ') { 300 } else { 900 })); $GcT.Start() }
 $script:gcWait = @{}; $script:gcSeq = [int64]0; $script:gcAck = $false
 function Gc-Key([string]$l) {
   $t = ($l -replace ' #\d+$', '') -split ' '
@@ -1559,7 +1564,7 @@ function Sx-Do($t) {
       }
     }
     'cench' { $lst = @(([string]$S.cenChOff -split '\|') | Where-Object { $_ }); $k = [string]$t.k; if ($lst -contains $k) { $lst = @($lst | Where-Object { $_ -ne $k }) } else { $lst += $k }; $S.cenChOff = ($lst -join '|'); Save-Cfg; Cen-SyncGame }
-    'fz' { $S.fz = [int]$t.v; Save-Cfg; Redraw-All; Sync-Game }
+    'fz' { $S.fz = [int]$t.v; Save-Cfg; $RdT.Stop(); $RdT.Start(); Sync-Game }
     'cfont' { $script:fontOpen = $false; Chat-FontSet ([string]$t.v) }
     'fontx' { $script:fontOpen = $(if ($script:fontOpen -eq 'font') { $false } else { 'font' }) }
     'wtx' { $script:fontOpen = $(if ($script:fontOpen -eq 'wt') { $false } else { 'wt' }) }
@@ -1576,7 +1581,7 @@ function Sx-Do($t) {
     'vcen' { $S.voiceCen = -not ($S.voiceCen -ne $false); Save-Cfg }
     'cthin' { $script:fontOpen = $false; $S.thin = [bool]$t.v; Chat-FontSet ([string]$S.chatFont) }
     'dvoice' { if ($VoiceOK) { $S.voice = -not [bool]$S.voice; try { [FTRVoice]::Enabled = [bool]$S.voice } catch {}; Save-Cfg; try { Bar-VPaint } catch {} } }
-    'fzd' { $S.fz = [math]::Max(10, [math]::Min(20, [int]$S.fz + [int]$t.v)); Save-Cfg; Redraw-All; Sync-Game }
+    'fzd' { $S.fz = [math]::Max(10, [math]::Min(20, [int]$S.fz + [int]$t.v)); Save-Cfg; $RdT.Stop(); $RdT.Start(); Sync-Game }
     'cfz' { $Feed.font = [int]$t.v; $GC.cfont = [int]$t.v; Game-Cmd ''; try { Feed-Make; Feed-Place } catch {} }
     'fade' { $S.fade = [int]$t.v; Save-Cfg; Sync-Game }
     'chatnative' { $S.chatNative = ([int]$t.v -eq 1); Save-Cfg; Sync-Game }
@@ -1595,6 +1600,8 @@ function Sx-Do($t) {
   Menu-After ([string]$t.kind)
 }
 $script:sxEl = $null
+$RdT = New-Object Windows.Threading.DispatcherTimer; $RdT.Interval = [TimeSpan]::FromMilliseconds(250)
+$RdT.Add_Tick({ $RdT.Stop(); try { Redraw-All } catch { Log "글자 크기 다시 그리기: $_" } })
 $MenuT = New-Object Windows.Threading.DispatcherTimer; $MenuT.Interval = [TimeSpan]::FromMilliseconds(700)
 $MenuT.Add_Tick({ $MenuT.Stop(); try { if ($Pop.IsOpen -and $script:popMode -in @('tr', 'set')) { Build-Menu } } catch { Log "설정 다시 그리기: $_" } })
 function Sx-FirstTB($e) {
@@ -3316,17 +3323,8 @@ function Ko-Peer([string]$who, [string]$t) {
   if (-not $who) { return }
   $c = (($t -replace '\[(?:[^\[\]]|\[[^\[\]]*\])*\]', '') -replace '[ㄱ-ㆎ]', '')
   $h = ([regex]::Matches($c, '[가-힣]')).Count; $l = ([regex]::Matches($c, '[A-Za-z]')).Count
-  if ($h -ge 4 -and $h -ge 3 * $l) { if ($KoPeer.Count -ge 2000) { $KoPeer.Clear() }; $n = [int]$KoPeer[$who] + 1; $KoPeer[$who] = $n; if ($n -ge 2 -and [string]$LangOf[$who] -ne 'KO') { $LangOf[$who] = 'KO'; KoP-Push $false } }
-  elseif ($l -ge 2 -and $h -eq 0) { $KoPeer.Remove($who); if ([string]$LangOf[$who] -eq 'KO') { $LangOf.Remove($who); KoP-Push $false } }
-}
-$script:kopSent = ''
-function KoP-Line {
-  $ns = @(); foreach ($k in @($LangOf.Keys)) { if ([string]$LangOf[$k] -eq 'KO') { $ns += (([string]$k) -replace '[\s,]', '_') } }
-  $r = ''; for ($i = $ns.Count - 1; $i -ge 0; $i--) { $x = $(if ($r) { $ns[$i] + ',' + $r } else { $ns[$i] }); if ($x.Length -gt 200) { break }; $r = $x }
-  return $r
-}
-function KoP-Push([bool]$force) {
-  try { $l = KoP-Line; if ($l -eq [string]$script:kopSent -and -not ($force -and $l)) { return }; $script:kopSent = $l; Game-Cmd ('/ntchat kop ' + $l).TrimEnd() } catch { Log "한국인 귓말 알리기: $_" }
+  if ($h -ge 4 -and $h -ge 3 * $l) { if ($KoPeer.Count -ge 2000) { $KoPeer.Clear() }; $n = [int]$KoPeer[$who] + 1; $KoPeer[$who] = $n; if ($n -ge 2 -and [string]$LangOf[$who] -ne 'KO') { $LangOf[$who] = 'KO' } }
+  elseif ($l -ge 2 -and $h -eq 0) { $KoPeer.Remove($who); if ([string]$LangOf[$who] -eq 'KO') { $LangOf.Remove($who) } }
 }
 function Ko-Tg($tg) { return [bool]($tg -and [string]$tg.t -match '^(BN_)?WHISPER$' -and [string]$LangOf[[string]$tg.name] -eq 'KO') }
 function Is-Foreign([string]$t) {
@@ -3755,7 +3753,7 @@ function Handle($line) {
       if ($ext) { $script:gcAck = $true; $script:hiN = 99 } else { $script:gcAck = $false; $script:hiN = 0 }
       if (-not $script:helloAt -or ([DateTime]::Now - $script:helloAt).TotalSeconds -gt 20) {
         $script:helloAt = [DateTime]::Now
-        $tl = TrSt-Line; if ($ext -and (Str-Hash ($tl -replace '^/\S+ ', '')) -eq [string]$f[4]) { $script:trstSent = $tl; try { KoP-Push $true } catch {} } else { TrSt-Push $true }
+        $tl = TrSt-Line; if ($ext -and (Str-Hash ($tl -replace '^/\S+ ', '')) -eq [string]$f[4]) { $script:trstSent = $tl } else { TrSt-Push $true }
         if (-not ($ext -and (Str-Hash (UI-Body)) -eq [string]$f[3])) { try { UI-Hello } catch { Log "대화창 설정 맞추기: $_" } }
         if ($ext) { Dbg '리로드 확인: 게임 설정이 그대로라 다시 안 보냄' }
       }
@@ -6512,7 +6510,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 286
+$APPV = 287
 $APPVS = '{0}.{1:00}' -f [math]::Floor($APPV / 100), ($APPV % 100)
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
@@ -7570,6 +7568,7 @@ $Main.Add_Tick({
         if ([FTRVoice]::LastError -and [FTRVoice]::LastError -ne $script:voiceErr) { $script:voiceErr = [FTRVoice]::LastError; Log ("음성: " + $script:voiceErr) }
       }
     }
+    try { $wfx = [FTR]::FindWow(); if ($wfx -eq [IntPtr]::Zero -or [FTR]::Foreground() -ne $wfx) { if ([FTR]::Foreground() -ne $script:hwnd) { $script:wowFgAt = $null } } } catch {}
     try { if (-not $script:syncChk -and [FTR]::SincePacket() -lt 5000 -and -not $state.inputOn -and -not $state.kb) { $script:syncChk = $true; Sync-Game; Game-Cmd '/ntchat hi' } } catch {}
     try { if (-not $script:gcAck -and $script:syncChk -and [int]$script:hiN -lt 8 -and [FTR]::SincePacket() -lt 5000 -and -not $state.inputOn -and -not $state.kb -and (-not $script:hiTry -or ([DateTime]::Now - $script:hiTry).TotalSeconds -gt 8)) { $script:hiTry = [DateTime]::Now; $script:hiN = [int]$script:hiN + 1; Game-Cmd '/ntchat hi' } } catch {}
     try { Ollama-Tick } catch {}

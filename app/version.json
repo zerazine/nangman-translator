@@ -1,12 +1,12 @@
 {
- "v": 286,
- "ver": "2.86",
- "date": "2026-11-29",
+ "v": 287,
+ "ver": "2.87",
+ "date": "2026-11-30",
  "files": [
   {
    "p": "app/NangmanTranslator.ps1",
-   "sha256": "9d5ea28715168e3afbf3a9263f73ff8a9a7102488aaea9955b6525ff0cedb38c",
-   "size": 636619
+   "sha256": "35af75e3c5edd484021c994e6b7856e097d70e50833e071ec7781737a3a4fdcf",
+   "size": 637572
   },
   {
    "p": "app/ModelGet.ps1",
@@ -110,8 +110,8 @@
   },
   {
    "p": "addon/NangmanTranslator/Translate.lua",
-   "sha256": "c4ef0ff8f8d2de5245477e1d4a7c687170476bfebac71e3833a2c9f542e4672f",
-   "size": 58353
+   "sha256": "fb808d6170a31430cdba7198f0e2ca0225174cfb2608f6b10e5315d8145c995a",
+   "size": 59308
   },
   {
    "p": "addon/NangmanTranslator/media/GJ_Binggrae.ttf",
