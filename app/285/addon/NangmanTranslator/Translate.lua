@@ -1122,7 +1122,7 @@ do
         NT.setDual(true)
         if NT.dualPlace then pcall(NT.dualPlace, true) C_Timer.After(2, function() if db().autoDual then pcall(NT.dualPlace, true) end end) end
       end
-      if NT.alive and NT.alive() then push("MD", nm) else NT.say(nm .. " 모드 시작") end
+      if NT.alive and NT.alive() then push("MD", nm) else NT.say(((nm == "전장" or nm == "투기장") and nm or "인던") .. "모드 시작") end
     elseif d.modeNm or d.autoDual then
       local was = d.modeNm
       d.modeNm = nil
@@ -1130,7 +1130,7 @@ do
         d.autoDual = nil
         NT.setDual(false)
       end
-      if was then NT.say(was .. " 모드 끝") end
+      if was then NT.say(((was == "전장" or was == "투기장") and was or "인던") .. "모드 끝") end
     end
   end
   local function check()

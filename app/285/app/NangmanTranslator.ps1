@@ -777,7 +777,7 @@ $script:modeCur = ''; $script:modeH = 0
 function Mode-Paint {
   $nm = [string]$script:modeCur
   $c = $null
-  if ($nm -match '전장|투기장') { $c = @('D64A3A', 'FFB3A8', ($nm + ' 모드'), 'pvp') } elseif ($nm) { $c = @('9A72E6', 'D6C4FF', '인던모드', 'pve') }
+  if ($nm -match '전장|투기장') { $c = @('D64A3A', 'FFB3A8', ($nm + '모드'), 'pvp') } elseif ($nm) { $c = @('9A72E6', 'D6C4FF', '인던모드', 'pve') }
   foreach ($m in @($Medals.Values)) { if ($m.ul) { $m.ul.Fill = $(if ($c) { Br ('#FF' + $c[0]) } else { Br '#FFE0B95A' }) } }
   if ($c) {
     $Edge.BorderBrush = Br ('#C0' + $c[0]); $Edge.BorderThickness = New-Object System.Windows.Thickness(1.5)
@@ -5153,7 +5153,7 @@ function Tip-Mode([string]$m) {
   if ($m -eq 'mdld') { $tipBadge.Visibility = 'Visible'; $tipBt.Text = '안내'; $tipT1.Text = '젬마 V2를 받을 공간이 부족해요'; $tipT2.Text = 'C 드라이브를 9GB 정도 비우면 이어서 받아요 · 지금 번역은 그대로 돼요'; $tipIc.Visibility = 'Collapsed'; return }
   if ($m -eq 'engi') { $tipB.Cursor = [System.Windows.Input.Cursors]::Hand; $tipBadge.Visibility = 'Visible'; $tipBt.Text = 'NEW'; $tipT1.Text = '오늘의 영어 5개가 모였어요'; $tipT2.Text = '오늘 채팅에서 들은 표현이에요 · 눌러서 보기'; $tipIc.Visibility = 'Collapsed'; return }
   if ($m -eq 'eng') { $tipB.Cursor = [System.Windows.Input.Cursors]::Hand; $tipBadge.Visibility = 'Visible'; $tipBt.Text = 'NEW'; $tipT1.Text = ('오늘의 영어 {0}개가 모였어요' -f @($script:engCard.items).Count); $tipT2.Text = '오늘 채팅에서 들은 표현이에요 · 눌러서 보기'; $tipIc.Visibility = 'Collapsed'; return }
-  if ($m -eq 'mode') { $tipB.Cursor = [System.Windows.Input.Cursors]::Hand; $tipBadge.Visibility = 'Visible'; $tipBt.Text = '안내'; $tipT1.Text = ([string]$script:modeNote + ' 모드 시작'); $tipT2.Text = '인던 · 레이드 · 전장에서는 와우 대화창 함께 쓰기 모드가 자동으로 켜져요'; $tipT3.Text = '집중 대화창은 대화창 설정에서 끌 수 있어요 · 눌러서 설정 열기'; $tipT3.Foreground = Br '#FFE0B95A'; $tipT3.Visibility = 'Visible'; $tipIc.Visibility = 'Collapsed'; return }
+  if ($m -eq 'mode') { $tipB.Cursor = [System.Windows.Input.Cursors]::Hand; $tipBadge.Visibility = 'Visible'; $tipBt.Text = '안내'; $tipT1.Text = ($(if ([string]$script:modeNote -match '전장|투기장') { [string]$script:modeNote } else { '인던' }) + '모드 시작'); $tipT2.Text = '인던 · 레이드 · 전장에서는 기본대화창 함께 쓰기 모드가 자동으로 켜져요'; $tipT3.Text = '집중 대화창은 대화창 설정에서 끌 수 있어요 · 눌러서 설정 열기'; $tipT3.Foreground = Br '#FFE0B95A'; $tipT3.Visibility = 'Visible'; $tipIc.Visibility = 'Collapsed'; return }
   if ($m -eq 'rp') {
     $rl = @($script:rpNote); $tipBadge.Visibility = 'Visible'; $tipBt.Text = '제보'; $tipIc.Visibility = 'Collapsed'
     $tipT1.Text = $(if ($rl.Count -eq 1) { '제보하신 번역이 고쳐졌어요' } else { '제보 {0}개가 반영됐어요' -f $rl.Count })
@@ -6501,7 +6501,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 284
+$APPV = 285
 $APPVS = '2.' + $(if ($APPV -eq 200) { '0' } else { '{0:00}' -f ($APPV - 200) })
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
