@@ -914,6 +914,10 @@ do
     elseif cmd == "choff" then
       cfg().cenChOff = rest
       if NT.chatSettingsRefresh then NT.chatSettingsRefresh() end
+    elseif cmd == "kop" then
+      local t = {}
+      for n in (rest or ""):gmatch("[^,%s]+") do t[(n:gsub("_", " ")):lower()] = true end
+      NT.koPeers = t
     elseif cmd == "trst" then
       local st = {}
       for kk, vv in rest:gmatch("(%w+)=(%S*)") do

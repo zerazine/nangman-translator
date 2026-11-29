@@ -1174,6 +1174,14 @@ do
     local plain = msg:gsub("|c[^|]*|H.-|h.-|h|r", ""):gsub("|H.-|h.-|h", "")
     if not (plain:find("[\234-\237][\128-\191][\128-\191]") or plain:find("\227[\132-\134][\128-\191]")) then return false end
     if not wantTr(ct, target) then return false end
+    if (ct == "WHISPER" or ct == "BN_WHISPER") and type(target) == "string" and not secret(target) then
+      local kp = NT.koPeers
+      if type(kp) == "table" then
+        local l = target:lower()
+        if kp[l] or kp[(l:gsub("%-.*$", ""))] then return false end
+        for k in pairs(kp) do if k:gsub("%-.*$", "") == l then return false end end
+      end
+    end
     local okS, sh = pcall(IsShiftKeyDown)
     if okS and not secret(sh) and sh then return false end
     local function tok(l) local id = T.linkSend and T.linkSend(l) return id and ("{L" .. id .. "}") or "" end

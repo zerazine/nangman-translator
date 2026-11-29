@@ -531,7 +531,7 @@ function Sync-Game {
 }
 function TrSt-Line {
   $tr = @(); foreach ($c in $TRCATS) { if ([bool]$S.tr[$c.k]) { $tr += $c.k } }
-  $och = @(); foreach ($j in @($script:Chans.joined)) { $b0 = [string](Cen-ChBase $j.name); if (-not $b0) { continue }; if ((TrCat 'CHANNEL' $b0) -ne 'otherch') { continue }; $nm = ($b0 -replace '[\s.~=]', '_'); if (@($och | Where-Object { $_ -like ($nm + '~*') }).Count -gt 0) { continue }; $och += ($nm + '~' + $(if (Och-On ('och:' + $b0.ToLower()) $b0) { '1' } else { '0' })) }
+  $och = @(); $ochD = @(); $ochS = @{}; foreach ($j in @($script:Chans.joined)) { $b0 = [string](Cen-ChBase $j.name); if (-not $b0) { continue }; if ((TrCat 'CHANNEL' $b0) -ne 'otherch') { continue }; $nm = ($b0 -replace '[\s.~=]', '_'); if ($ochS[$nm]) { continue }; $ochS[$nm] = 1; $e0 = ($nm + '~' + $(if (Och-On ('och:' + $b0.ToLower()) $b0) { '1' } else { '0' })); if ($S.tr.ContainsKey('och:' + $b0.ToLower())) { $och += $e0 } else { $ochD += $e0 } }; $och = @($och) + @($ochD)
   $vs = ''; try { $vs = $(if ($script:useW) { '맥 Whisper' } elseif ([bool]$S.voice -and -not [FTRVoice]::Enabled) { '게임 번역 꺼짐' } else { [string][FTRVoice]::Status }) } catch {}
   $gon = (@($S.sendEngines).Count -gt 0 -and [string]@($S.sendEngines)[0] -eq 'gemini')
   $b = { param($x) if ($x) { '1' } else { '0' } }
@@ -542,6 +542,7 @@ function TrSt-Line {
   } while ($true)
 }
 function TrSt-Push([bool]$force) {
+  if ($force) { try { KoP-Push $true } catch {} }
   try { $l = TrSt-Line; if (-not $force -and [string]$script:trstSent -eq $l) { return }; $script:trstSent = $l; Game-Cmd $l } catch { Log "번역 설정 알리기: $_" }
 }
 function Face-Cmd { return ('/ntchat face ' + $(if ($S.chatFont) { [string]$S.chatFont } else { 'maple' }) + ' ' + $(if ([bool]$S.thin) { '1' } else { '0' })) }
@@ -3306,8 +3307,17 @@ function Ko-Peer([string]$who, [string]$t) {
   if (-not $who) { return }
   $c = (($t -replace '\[(?:[^\[\]]|\[[^\[\]]*\])*\]', '') -replace '[ㄱ-ㆎ]', '')
   $h = ([regex]::Matches($c, '[가-힣]')).Count; $l = ([regex]::Matches($c, '[A-Za-z]')).Count
-  if ($h -ge 4 -and $h -ge 3 * $l) { if ($KoPeer.Count -ge 2000) { $KoPeer.Clear() }; $n = [int]$KoPeer[$who] + 1; $KoPeer[$who] = $n; if ($n -ge 2) { $LangOf[$who] = 'KO' } }
-  elseif ($l -ge 2 -and $h -eq 0) { $KoPeer.Remove($who); if ([string]$LangOf[$who] -eq 'KO') { $LangOf.Remove($who) } }
+  if ($h -ge 4 -and $h -ge 3 * $l) { if ($KoPeer.Count -ge 2000) { $KoPeer.Clear() }; $n = [int]$KoPeer[$who] + 1; $KoPeer[$who] = $n; if ($n -ge 2 -and [string]$LangOf[$who] -ne 'KO') { $LangOf[$who] = 'KO'; KoP-Push $false } }
+  elseif ($l -ge 2 -and $h -eq 0) { $KoPeer.Remove($who); if ([string]$LangOf[$who] -eq 'KO') { $LangOf.Remove($who); KoP-Push $false } }
+}
+$script:kopSent = ''
+function KoP-Line {
+  $ns = @(); foreach ($k in @($LangOf.Keys)) { if ([string]$LangOf[$k] -eq 'KO') { $ns += (([string]$k) -replace '[\s,]', '_') } }
+  $r = ''; for ($i = $ns.Count - 1; $i -ge 0; $i--) { $x = $(if ($r) { $ns[$i] + ',' + $r } else { $ns[$i] }); if ($x.Length -gt 200) { break }; $r = $x }
+  return $r
+}
+function KoP-Push([bool]$force) {
+  try { $l = KoP-Line; if ($l -eq [string]$script:kopSent -and -not ($force -and $l)) { return }; $script:kopSent = $l; Game-Cmd ('/ntchat kop ' + $l).TrimEnd() } catch { Log "한국인 귓말 알리기: $_" }
 }
 function Ko-Tg($tg) { return [bool]($tg -and [string]$tg.t -match '^(BN_)?WHISPER$' -and [string]$LangOf[[string]$tg.name] -eq 'KO') }
 function Is-Foreign([string]$t) {
@@ -3736,7 +3746,7 @@ function Handle($line) {
       if ($ext) { $script:gcAck = $true; $script:hiN = 99 } else { $script:gcAck = $false; $script:hiN = 0 }
       if (-not $script:helloAt -or ([DateTime]::Now - $script:helloAt).TotalSeconds -gt 20) {
         $script:helloAt = [DateTime]::Now
-        $tl = TrSt-Line; if ($ext -and (Str-Hash ($tl -replace '^/\S+ ', '')) -eq [string]$f[4]) { $script:trstSent = $tl } else { TrSt-Push $true }
+        $tl = TrSt-Line; if ($ext -and (Str-Hash ($tl -replace '^/\S+ ', '')) -eq [string]$f[4]) { $script:trstSent = $tl; try { KoP-Push $true } catch {} } else { TrSt-Push $true }
         if (-not ($ext -and (Str-Hash (UI-Body)) -eq [string]$f[3])) { try { UI-Hello } catch { Log "대화창 설정 맞추기: $_" } }
         if ($ext) { Dbg '리로드 확인: 게임 설정이 그대로라 다시 안 보냄' }
       }
@@ -3797,6 +3807,7 @@ function Handle($line) {
       foreach ($p0 in ([string]$f[1]).Split(';')) { if ($p0 -match '^(\d+)=(.+)$') { [void]$jl.Add(@{ n = $Matches[1]; name = $Matches[2] }); $ChanNames[$Matches[1]] = $Matches[2] } }
       $sl = @(); if ($f.Count -gt 2) { $sl = @(([string]$f[2]).Split(';') | Where-Object { $_ }) }
       $script:Chans = @{ joined = $jl; server = $sl }
+      try { TrSt-Push $false } catch {}
       if ($Pop.IsOpen -and $script:popMode -eq 'set') { Build-SetMenu }
     }
     'O' { try { $S.cenChOff = (([string]$f[1]) -replace ',', '|'); Save-Cfg; if ($Pop.IsOpen -and $script:popMode -eq 'set') { Build-SetMenu } } catch { Log "채널별 가운데: $_" } }
@@ -6471,7 +6482,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 279
+$APPV = 280
 $APPVS = '2.' + $(if ($APPV -eq 200) { '0' } else { '{0:00}' -f ($APPV - 200) })
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
