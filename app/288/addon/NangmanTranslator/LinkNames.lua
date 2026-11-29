@@ -42,7 +42,12 @@ function NangmanTranslator_LinkEN(t, force)
     id = tonumber(id)
     local en
     if k == "quest" then en = Q[id] or learn()[id]
-    elseif k == "item" then en = I[id]
+    elseif k == "item" then
+      local f = C_Item and C_Item.GetItemNameByID
+      local ok, b = false, nil
+      if f then ok, b = pcall(f, id) end
+      if not (ok and type(b) == "string" and hasKo(b)) then b = IK[id] end
+      if b == nil or b == nm then en = I[id] end
     elseif k == "spell" then en = S[id]
     elseif k == "enchant" then
       local pf, rest = nm:match("^(.-): (.+)$")
