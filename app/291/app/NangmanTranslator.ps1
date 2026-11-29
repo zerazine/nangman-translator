@@ -6116,6 +6116,7 @@ function Bar-Tick {
   $now = [DateTime]::Now
   if (($now - $Bar.at).TotalMilliseconds -lt 1000) { return }
   $Bar.at = $now
+  if ($script:hubOn) { if ($Bar.win -and $Bar.win.IsVisible) { $Bar.win.Hide() }; return }
   Bar-Make
   $wow = [FTR]::FindWow(); $fg = [FTR]::Foreground()
   try { Hint-Tick $wow } catch {}
@@ -6512,7 +6513,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 290
+$APPV = 291
 $APPVS = '{0}.{1:00}' -f [math]::Floor($APPV / 100), ($APPV % 100)
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
@@ -7793,7 +7794,8 @@ $RlT.Add_Tick({
     [Environment]::Exit(0)
   } catch { Log "다시 켜기: $_" }
 })
-if (Test-Path -LiteralPath (Join-Path $Dir 'hub.link')) {
+$script:hubOn = Test-Path -LiteralPath (Join-Path $Dir 'hub.link')
+if ($script:hubOn) {
   $script:hubSt = $null; $script:hubV = $null
   foreach ($n0 in @('번역끄기.flag', '번역요청.flag', '음성요청.flag')) { try { $p0 = Join-Path $Dir $n0; if (Test-Path -LiteralPath $p0) { Remove-Item -LiteralPath $p0 -Force } } catch {} }
   $HubT = New-Object Windows.Threading.DispatcherTimer
