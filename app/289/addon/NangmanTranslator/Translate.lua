@@ -908,6 +908,7 @@ do
     if eb ~= ChatFrame1EditBox or mUntil > GetTime() then return end
     if (NT.chatDual and NT.chatDual()) or (NT.chatNative and NT.chatNative()) or not db().on then return end
     if NT.trTypingAt and NT.trTypingAt() then return end
+    if NT.alive and NT.alive() then return end
     if bootSince and GetTime() - bootSince > 30 then return end
     C_Timer.After(0.3, function()
       if mUntil > GetTime() or not eb:HasFocus() then return end

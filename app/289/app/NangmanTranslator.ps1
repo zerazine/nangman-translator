@@ -1468,7 +1468,7 @@ function Keys-Busy {
   return $false
 }
 $script:gcBusy0 = [DateTime]::Now
-function Game-Cmd([string]$line) { if ($line) { $mk = [regex]::Match($line, '^/ntchat (uplace|ulock) \S+ '); if ($mk.Success) { foreach ($o0 in @($GC.lines)) { if (([string]$o0).StartsWith($mk.Value)) { [void]$GC.lines.Remove($o0) } } }; $gk = [regex]::Match($line, '^/ntchat (place|ui|trst|choff|px|hi)( |$)'); if ($gk.Success) { $gp = '/ntchat ' + $gk.Groups[1].Value; foreach ($o0 in @($GC.lines)) { $s0 = [string]$o0; if ($s0 -eq $gp -or $s0.StartsWith($gp + ' ')) { [void]$GC.lines.Remove($o0) } } }; [void]$GC.lines.Add($line) }; if (-not $GcT.IsEnabled) { $script:gcBusy0 = [DateTime]::Now }; $script:feedHold = [DateTime]::Now.AddSeconds(15); $GcT.Stop(); $GcT.Interval = [TimeSpan]::FromMilliseconds($(if ($line -match '^/ntchat (dock|dockw|umove|undock|place|uplace) ') { 150 } elseif ($line -match '^/ntchat (ui|trst|tabs|choff|feed|center|lock) ') { 300 } else { 900 })); $GcT.Start() }
+function Game-Cmd([string]$line) { if ($line) { $mk = [regex]::Match($line, '^/ntchat (uplace|ulock) \S+ '); if ($mk.Success) { foreach ($o0 in @($GC.lines)) { if (([string]$o0).StartsWith($mk.Value)) { [void]$GC.lines.Remove($o0) } } }; $gk = [regex]::Match($line, '^/ntchat (place|ui|trst|choff|px|hi)( |$)'); if ($gk.Success) { $gp = '/ntchat ' + $gk.Groups[1].Value; foreach ($o0 in @($GC.lines)) { $s0 = [string]$o0; if ($s0 -eq $gp -or $s0.StartsWith($gp + ' ')) { [void]$GC.lines.Remove($o0) } } }; [void]$GC.lines.Add($line) }; if (-not $GcT.IsEnabled) { $script:gcBusy0 = [DateTime]::Now }; $script:feedHold = [DateTime]::Now.AddSeconds(15); $GcT.Stop(); $GcT.Interval = [TimeSpan]::FromMilliseconds($(if ($line -match '^/ntchat (friends|nudge)$') { 20 } elseif ($line -match '^/ntchat (dock|dockw|umove|undock|place|uplace) ') { 150 } elseif ($line -match '^/ntchat (ui|trst|tabs|choff|feed|center|lock) ') { 300 } else { 900 })); $GcT.Start() }
 $script:gcWait = @{}; $script:gcSeq = [int64]0; $script:gcAck = $false
 function Gc-Key([string]$l) {
   $t = ($l -replace ' #\d+$', '') -split ' '
@@ -4004,10 +4004,12 @@ function Cycle-Target {
 function Boot-Busy {
   if (Dual-On) { return $false }
   if ([FTR]::SincePacket() -gt 2500) { return $true }
+  if ($script:bootDone) { return $false }
   if ($script:helloAt -and ([DateTime]::Now - $script:helloAt).TotalSeconds -lt 2) { return $true }
   if ($GC.lines.Count -gt 0) { return $true }
   foreach ($k in @($script:gcWait.Keys)) { $e = $script:gcWait[$k]; if ($e -and ([DateTime]::Now - $e.at).TotalSeconds -lt 20) { return $true } }
   foreach ($q in @($script:swQ)) { foreach ($l in @($q.lines)) { if ([string]$l -match '^/(fk|nt)chat ') { return $true } } }
+  $script:bootDone = $true
   return $false
 }
 function Dual-On { return ([bool]$S.chatDual -and (-not $state.off -or [bool]$state.bgOcr)) }
@@ -6510,7 +6512,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 288
+$APPV = 289
 $APPVS = '{0}.{1:00}' -f [math]::Floor($APPV / 100), ($APPV % 100)
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
