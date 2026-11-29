@@ -2634,6 +2634,12 @@ function TrCfg-Apply($c) {
   $po = New-Object System.Collections.ArrayList
   foreach ($e in @($c.pre_out)) { if ($null -eq $e) { continue }; $a = @($e); if ($a.Count -lt 2) { continue }; try { [void]$po.Add(@((New-Object Text.RegularExpressions.Regex([string]$a[0])), [string]$a[1])) } catch {} }
   $script:PRE_OUT = $po.ToArray()
+  $cx = New-Object System.Collections.ArrayList
+  foreach ($e in @($c.cx_fix)) { if ($null -eq $e) { continue }; $a = @($e); if ($a.Count -lt 3) { continue }; try { [void]$cx.Add(@((New-Object Text.RegularExpressions.Regex([string]$a[0], 'IgnoreCase')), (New-Object Text.RegularExpressions.Regex([string]$a[1], 'IgnoreCase')), [string]$a[2])) } catch {} }
+  $script:CX_FIX = $cx.ToArray()
+  $cxo = New-Object System.Collections.ArrayList
+  foreach ($e in @($c.cx_out)) { if ($null -eq $e) { continue }; $a = @($e); if ($a.Count -lt 3) { continue }; try { [void]$cxo.Add(@((New-Object Text.RegularExpressions.Regex([string]$a[0], 'IgnoreCase')), (New-Object Text.RegularExpressions.Regex([string]$a[1], 'IgnoreCase')), [string]$a[2])) } catch {} }
+  $script:CX_OUT = $cxo.ToArray()
   $script:VCALLS = $vc.ToArray()
   $script:WHISPER_PROMPT = Cfg-Lines $c.whisper_prompt
   if ($c.gloss_head) { $script:GLOSS_HEAD = [string]$c.gloss_head }
@@ -2752,6 +2758,7 @@ function Ko-Fix([string]$src, $j) {
       }
       $ko = $parts -join ''
     }
+    foreach ($f in @($script:CX_FIX)) { if ($f -and $f[0].IsMatch($src)) { $ko = $f[1].Replace($ko, $f[2]) } }
     $j.ko = (Trade-In $src $ko)
   } catch { try { Log "번역 마무리: $_" } catch {} }
   return $j
@@ -2808,6 +2815,7 @@ $script:RT = $null; $script:BASE = $null; $script:wowPid = 0; $script:OUT_FIX = 
 function Trade-Out([string]$ko, [string]$o) {
   if (-not $o -or -not $ko) { return $o }
   try {
+    foreach ($f in @($script:CX_OUT)) { if ($f -and $f[0].IsMatch($ko)) { $o = $f[1].Replace($o, $f[2]) } }
     $s = $ko -match '(?<![가-힣])(?<!안 )(?:팝니다|팔아요|팔아용|팜(?![가-힣])|판매(?!자)|팔게요?|팔 ?거(?:임|예요|에요)?(?![가-힣]))'; $b = $ko -match '(?<![가-힣])(?<!안 )(?:삽니다|사요(?![가-힣])|살게요?|구매(?!자)|사겠)'
     if (-not $s -and -not $b -and $ko -match '(?:구합니다|구해요|구함|구해용)(?![가-힣])' -and $ko -notmatch '(?:원|분|님|파티|팟|공대|길드|사람|인원|탱|힐|딜|법사|도적|냥꾼|사제|전사|흑마|드루|술사|성기사|마부|광부|명|소환|포탈|순간이동|버프|팀|레이드|던전|팟)') { $b = $true; if ($o -match '(?i)\blfg\b' -and $o -notmatch '(?i)\bwtb\b') { $o = [regex]::Replace($o, '(?i)\blfg\b', 'WTB') } }
     if ($s -and -not $b) {
@@ -2822,6 +2830,7 @@ function Trade-Out([string]$ko, [string]$o) {
     elseif ($g -and -not $r -and $o -match '(?i)\blf\d*m\b' -and $o -notmatch '(?i)\blfg\b') { $o = [regex]::Replace($o, '(?i)\blf\d*m\b', 'LFG') }
     if ($ko -match '\?\s*$' -and $ko -notmatch '(?<![가-힣])(나|내|난|날|제가|저|저는|제|우리|울)(?![가-힣])' -and $ko -notmatch '도\s*(돼|됨|되|될)|까\s*\?+\s*$' -and $o -match '(?i)(?:^|[,.!?;]\s*)(?:(?:but|so|and|then|also|ok|okay|oh|ah|wait|hey|yo|btw|um)[\s,]+)?(?:can|could|should|do|did|will|would) i\b[^?]*\?\s*$') { $o = [regex]::Replace($o, '(?i)((?:^|[,.!?;]\s*)(?:(?:but|so|and|then|also|ok|okay|oh|ah|wait|hey|yo|btw|um)[\s,]+)?(?:can|could|should|do|did|will|would)) i\b', '$1 you') }
     if ($ko -match '(?:줄|주실|주시)\s*(?:수\s*있[가-힣]*|래요?)\s*\?|(?:줄|주실|주시)\s*수\s*있(?:어|음|나요?)\s*$' -and $o -match '(?i)\b(can|could) i\b' -and $o -notmatch '(?i)\b(can|could) (you|u|someone|anyone)\b|\b(can|could) i (get|have|borrow|grab|take)\b' -and $ko -notmatch '(?<![가-힣])(내가|제가)(?![가-힣])') { $o = [regex]::Replace($o, '(?i)\b(can|could) i\b', '$1 you') }
+    if ($o -match '[A-Za-z]' -and $o -match '[ㅋㅎㅠㅜ]{2,}') { $o = [regex]::Replace($o, 'ㅋ{2,}', 'lol'); $o = [regex]::Replace($o, 'ㅎ{2,}', 'haha'); $o = [regex]::Replace($o, '[ㅠㅜ]{2,}', ':(') }
   } catch {}
   return $o
 }
@@ -6503,7 +6512,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 285
+$APPV = 286
 $APPVS = '{0}.{1:00}' -f [math]::Floor($APPV / 100), ($APPV % 100)
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
