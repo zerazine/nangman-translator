@@ -328,6 +328,7 @@ local function chatPanel() return _G.NangmanTrChat end
 local lastEdit, lastVis
 local edT0
 function NT.realTyping()
+  if NT.machBusy and NT.machBusy() then return false end
   local eb = chatEB()
   if not (eb and eb:HasFocus()) then edT0 = nil return false end
   local now = GetTime() edT0 = edT0 or now
@@ -678,6 +679,7 @@ end
 do
   local links, nid, busy = {}, 0, false
   local typingAt, swallowAt = nil, 0
+  function NT.trTypingAt() return typingAt end
   local lastLink, lastAt = nil, 0
   local pendLink, pendAt = nil, 0
   local function trTyping() return typingAt and GetTime() - typingAt < 180 end
@@ -882,14 +884,43 @@ do
     end
   end
   local mUntil = 0
+  function NT.machBusy() return mUntil > GetTime() end
   local function ebList() local t = {} for i = 1, (NUM_CHAT_WINDOWS or 10) do local e = _G["ChatFrame" .. i .. "EditBox"] if e then t[#t + 1] = e end end return t end
   local function machShow() mUntil = 0 for _, e in ipairs(ebList()) do if e.__ntMt then pcall(e.SetAlpha, e, e.__ntMt) e.__ntMt = nil end end end
   local mOn = CreateFrame("Button", "NangmanTrMachOn")
   mOn:SetScript("OnClick", function()
     mUntil = GetTime() + 6
+    bootSince = nil bootNote(false)
     for _, e in ipairs(ebList()) do if e.__ntMt == nil then e.__ntMt = e:GetAlpha() end pcall(e.SetAlpha, e, 0) end
     C_Timer.After(6.2, function() if mUntil > 0 and GetTime() >= mUntil then machShow() end end)
   end)
+  local function machAct(eb)
+    if not (eb and mUntil > GetTime()) then return end
+    if eb.__ntMt == nil then eb.__ntMt = eb:GetAlpha() end
+    pcall(eb.SetAlpha, eb, 0)
+  end
+  if ChatEdit_ActivateChat then NT.hsf("ChatEdit_ActivateChat", machAct) end
+  if ChatFrameUtil and type(ChatFrameUtil.ActivateChat) == "function" then NT.hsf(ChatFrameUtil, "ActivateChat", machAct) end
+  local bootSince
+  local function bootNote(on) if NT.chatBootNote then pcall(NT.chatBootNote, on) end end
+  local function bootAct(eb)
+    if eb ~= ChatFrame1EditBox or mUntil > GetTime() then return end
+    if (NT.chatDual and NT.chatDual()) or (NT.chatNative and NT.chatNative()) or not db().on then return end
+    if NT.trTypingAt and NT.trTypingAt() then return end
+    if bootSince and GetTime() - bootSince > 30 then return end
+    C_Timer.After(0.3, function()
+      if mUntil > GetTime() or not eb:HasFocus() then return end
+      local ok, t = pcall(eb.GetText, eb)
+      if not ok or t ~= "" then return end
+      bootSince = bootSince or GetTime()
+      local off = ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat)
+      if off then pcall(off, eb) else pcall(eb.ClearFocus, eb) end
+      bootNote(true)
+      C_Timer.After(3, function() bootNote(false) end)
+    end)
+  end
+  if ChatEdit_ActivateChat then NT.hsf("ChatEdit_ActivateChat", bootAct) end
+  if ChatFrameUtil and type(ChatFrameUtil.ActivateChat) == "function" then NT.hsf(ChatFrameUtil, "ActivateChat", bootAct) end
   local mOff = CreateFrame("Button", "NangmanTrMachOff")
   mOff:SetScript("OnClick", function() machShow() end)
   local function machBind()
@@ -1017,6 +1048,7 @@ do
   local function check(eb)
     if NT.chatDual and NT.chatDual() then return end
     if not (db().on and NT.alive()) then return end
+    if not (eb and eb.HasFocus and eb:HasFocus()) then eb = chatEB() end
     if not (eb and eb.IsShown and eb:IsShown() and eb:HasFocus()) then return end
     local t = eb:GetText() or ""
     if secret(t) or t:sub(1, 1) == "/" or t:find("{fk", 1, true) then return end
@@ -1034,11 +1066,26 @@ do
     push("M", plain)
     for _, l in ipairs(links) do if T.linkSend then pcall(T.linkSend, l) end end
   end
+  local function grab(eb)
+    if NT.chatDual and NT.chatDual() then return end
+    if not (db().on and NT.alive()) then return end
+    if NT.machBusy and NT.machBusy() then return end
+    if not (NT.trTypingAt and NT.trTypingAt()) then return end
+    if not (eb and eb.HasFocus and eb:HasFocus()) then eb = chatEB() end
+    if not (eb and eb.IsShown and eb:IsShown() and eb:HasFocus()) then return end
+    local t = eb:GetText() or ""
+    if secret(t) or t:find("{fk", 1, true) or t:find("|H", 1, true) or t:find("^/[nf][tk]%a") then return end
+    eb:SetText("")
+    local off = ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat)
+    if off then pcall(off, eb) else pcall(eb.ClearFocus, eb) end
+    push("M", t)
+  end
   local function onAct(eb)
     local now = GetTime()
     if now - lastAct < 0.2 then return end
     lastAct = now
     eb = eb or chatEB()
+    C_Timer.After(0.05, function() pcall(grab, eb) end)
     C_Timer.After(1, function() pcall(check, eb) end)
   end
   if ChatEdit_ActivateChat then NT.hsf("ChatEdit_ActivateChat", onAct) end

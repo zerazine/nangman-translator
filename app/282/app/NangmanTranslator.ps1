@@ -3873,7 +3873,7 @@ function Handle($line) {
       if ($script:echoW -and ($c0 -eq 'ffff00' -or $tx -match '속해 있지 않습니다|찾을 수 없습니다|접속 중이 아닙니다|not in a (party|raid)|No player named|is not online|not currently playing')) { $script:echoW = $null; Dbg ('보낸 글 확인 끝: 게임이 안 보냄 (' + $tx + ')') }
     }
     'B' { if ($f.Count -gt 1) { if ([string]$f[1] -eq 'hi') { $script:gcAck = $true; if (-not $script:hiAt -or ([DateTime]::Now - $script:hiAt).TotalSeconds -gt 10) { $script:hiAt = [DateTime]::Now; Game-Cmd '/ntchat hi' } } else { $e0 = $script:gcWait[[string]$f[1]]; if ($e0 -and [string]$e0.k -eq 'place' -and $script:geoOv -and -not $script:uiDrag) { $script:geoOv = $null; $script:geoTry = 0; try { Place-Win } catch {} }; [void]$script:gcWait.Remove([string]$f[1]) } } }
-    'M' { if ($script:sendEndAt -and ([DateTime]::Now - $script:sendEndAt).TotalSeconds -lt 3) { return }; $mt = $(if ($f.Count -gt 1) { (($f[1..($f.Count - 1)]) -join "`t") } else { '' }); if ($mt) { $Inp.Text = $mt; $Inp.CaretIndex = $mt.Length }; $script:mOpen = [DateTime]::Now; $state.wantInput = [DateTime]::Now }
+    'M' { if ($script:sendEndAt -and ([DateTime]::Now - $script:sendEndAt).TotalSeconds -lt 3) { return }; $mt = $(if ($f.Count -gt 1) { (($f[1..($f.Count - 1)]) -join "`t") } else { '' }); if ($mt) { if ($state.inputOn -and $Inp.Text) { $mAt = [int]$script:enterLen; if ($script:enterAt -and ([DateTime]::Now - $script:enterAt).TotalSeconds -lt 3 -and $mAt -ge 0 -and $mAt -le $Inp.Text.Length) { $Inp.Text = $Inp.Text.Insert($mAt, $mt) } elseif (-not $Inp.Text.EndsWith($mt)) { $Inp.Text = $Inp.Text + $mt } } else { $Inp.Text = $mt }; $Inp.CaretIndex = $Inp.Text.Length }; $script:mOpen = [DateTime]::Now; $state.wantInput = [DateTime]::Now }
     'C' {
       $rec = @{ kind = 'C'; t = $f[1]; cnum = $f[2]; cname = $f[3]; sender = $f[4]; cls = $f[5]; col = $f[6]; msg = $f[7]; me = ($f[8] -eq '1'); test = ($f[9] -eq '1') }
       if ($rec.t -eq 'CHANNEL' -and [string]$rec.msg -match '\|K[a-z]\d+\|k') { $rec.msg = $COMM_HID; if ([string]$rec.sender -match '\|K') { $rec.sender = '' } }
@@ -3893,7 +3893,7 @@ function Handle($line) {
       if ($rec.me -and -not $isReplay) {
         $MyCol[$rec.t] = $rec.col; if ($rec.cls) { $MyCol['cls_' + $rec.t] = $rec.cls }
         $pk = (Plain $rec.msg).Trim(); $LL = $LocalEcho[$pk]; $pkE = $pk
-        if (-not $LL -and $pk.Length -ge 4) { foreach ($k0 in @($LocalEcho.Keys)) { $L0 = $LocalEcho[$k0]; if ($L0 -and [string]$L0.rec.t -eq [string]$rec.t -and ([DateTime]::Now - $L0.at).TotalSeconds -lt 15 -and (([string]$k0).StartsWith($pk) -or $pk.StartsWith([string]$k0))) { $LL = $L0; $pkE = $k0; break } } }
+        if (-not $LL -and $pk.Length -ge 4) { foreach ($k0 in @($LocalEcho.Keys)) { $L0 = $LocalEcho[$k0]; if ($L0 -and [string]$L0.rec.t -eq [string]$rec.t -and ([DateTime]::Now - $L0.at).TotalSeconds -lt 15 -and (([string]$k0).StartsWith($pk) -or $pk.StartsWith([string]$k0) -or (($echK = (($pk -replace '\[[^\]]*\]', '' -replace '\s+', ' ').Trim())) -and $echK -eq ((([string]$k0) -replace '\[[^\]]*\]', '' -replace '\s+', ' ').Trim())))) { $LL = $L0; $pkE = $k0; break } } }
         if ($LL) {
           $LocalEcho.Remove($pkE)
           $LL.rec = $rec; $LL.tab = TabOf $rec.t; $LL.cat = TrCat $rec.t $rec.cname; if ($LL.cat -eq 'other') { $LL.cat = 'sys' }
@@ -3969,6 +3969,7 @@ function Fix-ChanTg($tg) {
 }
 function Paint-Target {
   $tg = $state.target
+  if (-not $tg -and $state.deactTg -and $state.deactTg.tg -and ([DateTime]::Now - $state.deactTg.at).TotalSeconds -lt 30) { $tg = $state.deactTg.tg }
   Fix-ChanTg $tg
   $c = Target-Info $tg
   $chn = @{ say = '일반'; yell = '외침'; emote = '감정'; party = '파티'; raid = '공대'; rw = '경보'; guild = '길드'; officer = '관리'; whisper = '귓말'; bn = '귓말'; channel = '채널' }[[string]$c[1]]; if (-not $chn) { $chn = $c[0] }
@@ -3993,6 +3994,15 @@ function Cycle-Target {
   $state.target = $order[($i + 1) % $order.Count]
   Paint-Target; Kick-Preview
 }
+function Boot-Busy {
+  if (Dual-On) { return $false }
+  if ([FTR]::SincePacket() -gt 2500) { return $true }
+  if ($script:helloAt -and ([DateTime]::Now - $script:helloAt).TotalSeconds -lt 2) { return $true }
+  if ($GC.lines.Count -gt 0) { return $true }
+  foreach ($k in @($script:gcWait.Keys)) { $e = $script:gcWait[$k]; if ($e -and ([DateTime]::Now - $e.at).TotalSeconds -lt 20) { return $true } }
+  foreach ($q in @($script:swQ)) { foreach ($l in @($q.lines)) { if ([string]$l -match '^/(fk|nt)chat ') { return $true } } }
+  return $false
+}
 function Dual-On { return ([bool]$S.chatDual -and (-not $state.off -or [bool]$state.bgOcr)) }
 function Enter-Input {
   if (Dual-On) {
@@ -4010,7 +4020,7 @@ function Enter-Input {
     else { $state.target = @{ t = $(if ($state.solo) { 'SAY' } else { 'PARTY' }) } }
   }
   if ($state.bgOcr -and $state.target -and @('PARTY', 'PARTY_LEADER', 'RAID', 'RAID_LEADER', 'SAY') -contains [string]$state.target.t) { $state.target = @{ t = 'INSTANCE_CHAT' } }
-  $state.inputOn = $true; $script:enterAt = [DateTime]::Now
+  $state.inputOn = $true; $script:enterAt = [DateTime]::Now; $script:enterLen = $Inp.Text.Length
   $ih = $script:hwnd; $iw = $win
   try { if (CIn-Open) { $ih = $CIn.hwnd; $iw = $CIn.win } } catch { Log "가운데 입력칸: $_" }
   [FTR]::NoActivate($ih, $false)
@@ -4185,17 +4195,19 @@ function Dual-AltEnter {
 }
 function Mach-Signal([bool]$on) {
   try {
-    $w = [FTR]::FindWow(); if ($w -eq [IntPtr]::Zero -or [FTR]::Foreground() -ne $w) { return }
+    $w = [FTR]::FindWow(); if ($w -eq [IntPtr]::Zero -or [FTR]::Foreground() -ne $w) { return $false }
     $vk = [byte]$(if ($on) { 0x79 } else { 0x78 })
     $t0 = [Environment]::TickCount
     while ((Other-Mods) -and ([Environment]::TickCount - $t0) -lt 600) { Pw 30 }
-    if (Other-Mods) { return }
+    if (Other-Mods) { Dbg '입력줄 가림: 다른 키가 눌려 있어 건너뜀'; return $false }
     $held = ([FTRK.Keys]::GetAsyncKeyState(0x11) -band 0x8000) -ne 0
     if (-not $held) { [FTRK.Kb]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero); Pw 25 }
     [FTRK.Kb]::keybd_event($vk, 0, 0, [UIntPtr]::Zero); Pw 35; [FTRK.Kb]::keybd_event($vk, 0, 2, [UIntPtr]::Zero)
     if (-not $held) { Pw 30; [FTRK.Kb]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero) }
     Pw 40
+    return $true
   } catch { Log "입력줄 숨김 신호: $_" }
+  return $false
 }
 function Tr-Signal([bool]$on) {
   try {
@@ -4218,10 +4230,12 @@ function Link-Show([string]$t) { foreach ($k in $LinkByName.Keys) { $t = $t.Repl
 function Link-Core([string]$t) { return (Out-Fix ((((Link-Tok $t) -replace '\{L\d+\}', ' ') -replace '\s{2,}', ' ').Trim())) }
 function Link-Game([string]$src, [string]$out) {
   $lead = [regex]::Match($src, '^\s*(?:\{L\d+\}\s*)+').Value
+  $pre = ''
   foreach ($m in [regex]::Matches($src, '\{L(\d+)\}')) {
     if ($out.Contains($m.Value)) { continue }
-    if ($lead.Contains($m.Value)) { $out = $m.Value + ' ' + $out.TrimStart() } else { $out = $out.TrimEnd() + ' ' + $m.Value }
+    if ($lead.Contains($m.Value)) { $pre += $m.Value + ' ' } else { $out = $out.TrimEnd() + ' ' + $m.Value }
   }
+  if ($pre) { $out = $pre + $out.TrimStart() }
   return [regex]::Replace($out, '\{L(\d+)\}', '{fkl$1}')
 }
 function Link-Rule([string]$t) { if ($t -match '\{L\d+\}') { return "`n- {L1}처럼 중괄호로 된 표시는 아이템 링크 자리다. 번역하지 말고 글자 그대로 알맞은 자리에 둔다." }; return '' }
@@ -4361,6 +4375,8 @@ function Send-Fail($p, [string]$msg) {
   Set-Prev $msg; $PrevG.Visibility = 'Visible'
 }
 function Finish-Send($tg, $ko, $out) {
+  $ko = Link-Show ([string]$ko)
+  $out = Link-Tok ([string]$out)
   try { $ck = Ctx-Key @{ t = [string]$tg.t; cname = [string]$tg.cname; sender = [string]$tg.name }; if ($ck) { if (-not $CtxBuf[$ck]) { $CtxBuf[$ck] = New-Object System.Collections.ArrayList }; [void]$CtxBuf[$ck].Add(@{ at = [DateTime]::Now; who = '나'; s = ('나: ' + $ko) }); while ($CtxBuf[$ck].Count -gt 20) { $CtxBuf[$ck].RemoveAt(0) } } } catch {}
   $state.sending = $false
   $Sent[(Link-Show $out).Trim()] = $ko
@@ -4369,7 +4385,7 @@ function Finish-Send($tg, $ko, $out) {
   if (-not $script:dualCur) { Exit-Input $true }
   $parts = Split-Msg $pre $g
   Send-Wow $parts $false $true
-  if (@($parts).Count -eq 1 -and $script:swQ.Count -gt 0) { $script:swQ[$script:swQ.Count - 1].echoLocal = @{ tg = $tg; msg = (Link-Show $out).Trim(); ko = $ko } }
+  if (@($parts).Count -eq 1 -and $script:swQ.Count -gt 0) { $script:swQ[$script:swQ.Count - 1].echoLocal = @{ tg = $tg; msg = (Link-Show ($g -replace '\{fkl(\d+)\}', '{L$1}')).Trim(); ko = $ko } }
 }
 $LocalEcho = @{}; $MyCol = @{}
 $EchoCol = @{ SAY = 'ffffff'; PARTY = 'aaaaff'; PARTY_LEADER = '76c8ff'; RAID = 'ff7f00'; RAID_LEADER = 'ff4809'; GUILD = '40ff40'; OFFICER = '40c040'; YELL = 'ff4040'; WHISPER_INFORM = 'ff80ff'; BN_WHISPER_INFORM = '00faf6'; CHANNEL = 'ffc0c0'; INSTANCE_CHAT = 'ff7f00' }
@@ -4543,6 +4559,7 @@ function Safe-Front($w) {
   try { if ([FTRK.Fg]::Pid() -eq [uint32]$PID) { return $true } } catch { if ($fg -eq $script:hwnd) { return $true } }
   return $false
 }
+function Mods-Up { try { foreach ($vk in @(0x11, 0x10)) { if (([FTRK.Keys]::GetAsyncKeyState($vk) -band 0x8000) -eq 0) { [FTRK.Kb]::keybd_event([byte]$vk, 0, 2, [UIntPtr]::Zero) } } } catch {} }
 function Release-Mods {
   try { Pw 30; foreach ($vk in @(0x11, 0xA2, 0xA3)) { if (([FTRK.Keys]::GetAsyncKeyState($vk) -band 0x8000) -ne 0) { [FTRK.Kb]::keybd_event([byte]$vk, 0, 2, [UIntPtr]::Zero) } } } catch {}
 }
@@ -4601,8 +4618,8 @@ function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
   $state.sentAt = [DateTime]::Now
   if ($state.hkE) { [void][FTR]::HotkeyEnter($script:hwnd, $false); $state.hkE = $false }
   foreach ($l0 in $lines) { Dbg ("보냄 → " + $l0) }
-  $mach = (Dual-On) -and -not $state.combat
-  if ($mach) { Mach-Signal $true }
+  $mach = $true; $machOn = $false
+  if ($mach -and [FTR]::Foreground() -eq $w) { $machOn = [bool](Mach-Signal $true) }
   $pend = $script:clipPend; $script:clipPend = $null
   if ($pend) { $old = $pend.old; $oldImg = $pend.img; $oldFiles = $pend.files } else {
   $old = $null; try { if ('FTRK.Clip' -as [type]) { $old = [FTRK.Clip]::Get($script:hwnd) } elseif ([System.Windows.Clipboard]::ContainsText()) { $old = [System.Windows.Clipboard]::GetText() } } catch {}
@@ -4626,7 +4643,7 @@ function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
             Dbg ('명령 다시 보냄: ' + $tx)
           }
           if (-not (Wait-Move)) { Log '보내기: 키가 눌려 있어 멈춤'; break }
-          $script:lastE = [bool]$state.editing
+          if ($mach -and -not $machOn) { $machOn = [bool](Mach-Signal $true) }; Mods-Up; $script:lastE = [bool]$state.editing
           K-Tap $w 0x0D $way
           if (-not (Wait-Edit $true 700)) { Dbg ('보내기: 게임 입력줄이 안 열림 (' + ($way + 1) + '번 방식)'); if (-not $state.off -and [FTR]::SincePacket() -lt 3000) { $wo++ }; continue }
           K-Good $way
@@ -4643,7 +4660,7 @@ function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
       if (-not (Set-Clip $tx)) {
         if (-not (Wow-Front $w)) { Log '보내기: 와우가 앞으로 안 와서 멈춤 (다른 창에 글이 들어가지 않게)'; break }
         if (-not (Wait-Move)) { Log '보내기: 키가 눌려 있어 멈춤'; break }
-        K-Tap $w 0x0D $script:keyWay; Pw 110
+        if ($mach -and -not $machOn) { $machOn = [bool](Mach-Signal $true) }; Mods-Up; K-Tap $w 0x0D $script:keyWay; Pw 110
         if ([FTR]::Foreground() -ne $w) { Log '보내기: 입력 직전에 와우가 앞에서 사라져 멈춤'; break }
         $sent = 0; try { $sent = K-Text $w $tx $script:keyWay } catch {}
         Pw (70 + 4 * $tx.Length)
@@ -4654,7 +4671,7 @@ function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
       }
       if (-not (Wow-Front $w)) { Log '보내기: 와우가 앞으로 안 와서 멈춤 (다른 창에 글이 들어가지 않게)'; break }
       if (-not (Wait-Move)) { Log '보내기: 키가 눌려 있어 멈춤'; break }
-      $script:lastE = [bool]$state.editing
+      if ($mach -and -not $machOn) { $machOn = [bool](Mach-Signal $true) }; Mods-Up; $script:lastE = [bool]$state.editing
       $way = $script:keyWay
       K-Tap $w 0x0D $way
       if (Wait-Edit $true 700) { Pw 30 } else { Pw 40 }
@@ -4671,7 +4688,8 @@ function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
   if ($usedClip) { $script:clipPend = @{ old = $old; img = $oldImg; files = $oldFiles; ours = $lastTx; at = [DateTime]::Now.AddMilliseconds(1500) }; $ClipT.Start() }
   elseif ($pend) { $script:clipPend = $pend }
   if ($usedClip) { Release-Mods }
-  if ($mach) { Pw 120; Mach-Signal $false }
+  Dbg ('입력줄 가림: ' + $machOn)
+  if ($machOn) { Pw 120; [void](Mach-Signal $false) }
   $script:sendEndAt = [DateTime]::Now
 }
 $script:clipPend = $null
@@ -6360,7 +6378,7 @@ $OnDeact = {
     [FTR]::NoActivate($script:hwnd, $true)
     if (-not $Inp.Text) { $PrevG.Visibility = 'Collapsed' }
     try { CIn-Close } catch {}
-    if (-not $Inp.Text) { $state.deactTg = @{ tg = $state.target; at = [DateTime]::Now }; $state.target = $null; try { Paint-Target } catch {} }
+    if (-not $Inp.Text) { $state.deactTg = @{ tg = $state.target; at = [DateTime]::Now }; $state.target = $null }
   }
   try { [System.Windows.Input.FocusManager]::SetFocusedElement($win, $null); [System.Windows.Input.Keyboard]::ClearFocus() } catch {}
 }
@@ -6369,7 +6387,7 @@ $win.Add_SourceInitialized({
   $script:hwnd = (New-Object System.Windows.Interop.WindowInteropHelper($win)).Handle
   [FTR]::ClickThrough($script:hwnd, $true)
   [FTR]::NoActivate($script:hwnd, $true)
-  [FTR]::OnHotKey = [Action[int]] { param($id) if ($id -eq 7 -or $id -eq 8) { Enter-Input } elseif ($id -eq 9) { Dual-AltEnter } }
+  [FTR]::OnHotKey = [Action[int]] { param($id) if ($id -eq 7 -or $id -eq 8) { if (-not $script:inSend) { Enter-Input } } elseif ($id -eq 9) { Dual-AltEnter } }
   [FTR]::Start()
 })
 $DictBase = 'https://zerazine.github.io/nangman-translator/dict2/'
@@ -6483,7 +6501,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 281
+$APPV = 282
 $APPVS = '2.' + $(if ($APPV -eq 200) { '0' } else { '{0:00}' -f ($APPV - 200) })
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
@@ -7658,6 +7676,7 @@ $Main.Add_Tick({
     $capWant = $(if (Dual-On) { 'Collapsed' } else { 'Visible' })
     if (-not $CIn.on -and $Cap.Visibility -ne $capWant) { $Cap.Visibility = $capWant; try { Dock-Fit } catch {}; try { Place-Win } catch {} }
     if (-not $CIn.on -and $CapSep.Visibility -ne $capWant) { $CapSep.Visibility = $capWant }
+    try { $bb = (Boot-Busy) -and -not $state.inputOn; if ($bb -ne [bool]$script:bootShown) { $script:bootShown = $bb; if ($bb) { $PhT.Text = '번역창 시동 중… 잠시 후 입력해 주세요'; $PhT.Foreground = $GOLD } else { $PhT.Text = '메시지 입력…'; $PhT.Foreground = $MUTED } } } catch {}
     $wantHk = ($fg -eq $wow -and $wow -ne [IntPtr]::Zero -and $live -and (-not $state.off -or [bool]$state.bgOcr) -and -not (Dual-On))
     if ($wantHk -ne $state.hk) { [void][FTR]::Hotkey($script:hwnd, $wantHk); $state.hk = $wantHk }
     $wantA = ((Dual-On) -and $fg -eq $wow -and $wow -ne [IntPtr]::Zero -and [bool]$state.editing)
@@ -7665,7 +7684,7 @@ $Main.Add_Tick({
       try { if (-not $script:hkHook) { [void][FTR]::Hotkey($script:hwnd, [bool]$state.hk); $script:hkHook = $true }; if ($wantA) { [void][FTRK.Hk]::RegisterHotKey($script:hwnd, 9, 0x4001, 0x0D) } else { [void][FTRK.Hk]::UnregisterHotKey($script:hwnd, 9) } } catch { Log "알트 엔터 키: $_" }
       $state.hkA = $wantA
     }
-    $wantE = ($wantHk -and -not $state.kb -and -not $state.editing -and -not $state.sending)
+    $wantE = ($wantHk -and -not $state.kb -and -not $state.editing -and -not $state.sending -and -not $script:inSend)
     if ($wantE -ne $state.hkE) { [void][FTR]::HotkeyEnter($script:hwnd, $wantE); $state.hkE = $wantE }
     $c = [FTR]::Cursor()
     $hov = $false

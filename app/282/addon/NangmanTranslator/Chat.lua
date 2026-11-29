@@ -2021,6 +2021,11 @@ do
     cap:SetFrameLevel(P:GetFrameLevel() + 4)
     for _, t in ipairs(plate(cap, "BACKGROUND", 6, R_BOT)) do t:SetVertexColor(1, 1, 1, 10 / 255) end
     cap.ph = cap:CreateFontString(nil, "OVERLAY") cap.ph:SetFont(UIFONT, 11.5, "") cap.ph:SetTextColor(MUTED, MUTED, MUTED) cap.ph:SetText("메시지 입력…")
+    function NT.chatBootNote(on)
+      if on then cap.ph:SetText("번역창 시동 중… 잠시 후 입력해 주세요") cap.ph:SetTextColor(0.91, 0.75, 0.44) cap.ph:Show()
+      else cap.ph:SetText("메시지 입력…") cap.ph:SetTextColor(MUTED, MUTED, MUTED) end
+      if cap.ch then cap.ch:SetAlpha(on and 0.45 or 1) end
+    end
     cap:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     cap:SetScript("OnClick", function(self, btn)
       if btn == "RightButton" then lockClick(self, btn) return end
@@ -2029,6 +2034,7 @@ do
     end)
     cap:RegisterForDrag("LeftButton") cap:SetScript("OnDragStart", dragStart) cap:SetScript("OnDragStop", dragStop)
     local ch = CreateFrame("Frame", nil, cap) ch:SetPoint("LEFT", cap, "LEFT", 6, 0) ch:SetHeight(19)
+    cap.ch = ch
     ch.bgp = plate(ch, "BACKGROUND", 3, R_ALL)
     ch.t = ch:CreateFontString(nil, "OVERLAY") ch.t:SetFont(UIFONT, 11, "") ch.t:SetPoint("LEFT", 8, 0)
     ch.ar = ch:CreateTexture(nil, "OVERLAY") ch.ar:SetTexture(MEDIA .. "tri_down", "CLAMP", "CLAMP", "TRILINEAR") ch.ar:SetSize(7, 7) ch.ar:SetPoint("LEFT", ch.t, "RIGHT", 3, -0.5)
@@ -2203,6 +2209,30 @@ do
       ebSkin(true)
       placeEB()
       P.placeEB = placeEB
+      local redir = false
+      local function oneBox(src)
+        if redir or not src or src == eb or NT.chatNative() then return end
+        local okT, txt = pcall(src.GetText, src)
+        if not okT or type(txt) ~= "string" or secret(txt) then return end
+        if src.setText == 1 and type(src.text) == "string" and not secret(src.text) then txt = src.text src.setText = 0 end
+        local at = {}
+        for _, k in ipairs({ "chatType", "tellTarget", "channelTarget", "stickyType" }) do local ok, v = pcall(src.GetAttribute, src, k) if ok and not secret(v) then at[k] = v end end
+        redir = true
+        local off = ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat)
+        if off then pcall(off, src) end
+        pcall(src.SetText, src, "")
+        for k, v in pairs(at) do pcall(eb.SetAttribute, eb, k, v) end
+        local act = ChatEdit_ActivateChat or (ChatFrameUtil and ChatFrameUtil.ActivateChat)
+        if act then pcall(act, eb) end
+        pcall(eb.SetText, eb, txt)
+        local upd = ChatEdit_UpdateHeader or (ChatFrameUtil and ChatFrameUtil.UpdateHeader)
+        if upd then pcall(upd, eb) end
+        local sl = ChatEdit_SetLastActiveWindow or (ChatFrameUtil and ChatFrameUtil.SetLastActiveWindow)
+        if sl then pcall(sl, eb) end
+        redir = false
+      end
+      if ChatEdit_ActivateChat then NT.hsf("ChatEdit_ActivateChat", oneBox) end
+      if ChatFrameUtil and type(ChatFrameUtil.ActivateChat) == "function" then NT.hsf(ChatFrameUtil, "ActivateChat", oneBox) end
       C_Timer.NewTicker(1, function()
         if NT.chatNative() or eb:HasFocus() then return end
         local par = eb:GetParent()
@@ -2245,7 +2275,7 @@ do
           self:SetSize(math.max(260, math.min(math.max(1000, UIParent:GetWidth()), sizing.w + (x - sizing.x) / es)), math.max(120, math.min(math.max(700, UIParent:GetHeight()), sizing.h + (y - sizing.y) / es)))
         end
       end
-      local typing = eb and eb:HasFocus()
+      local typing = eb and eb:HasFocus() and not (NT.machBusy and NT.machBusy())
       local want = (typing or self:IsMouseOver(6, -4, -4, 4) or (settings and settings:IsShown()) or (fpop and fpop:IsShown()) or sizing or self.gripping or UD.tdrag or UD.mv) and 1 or nil
       if want then idle = 0 else idle = idle + el end
       local target = want or ((cfg().keep or idle <= 4 or NT.tr().bgOff) and 1 or 0)
