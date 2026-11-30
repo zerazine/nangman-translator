@@ -873,7 +873,7 @@ do
     end
     local nt = t
     local mark = nt:find("{fks}", 1, true)
-    if mark then NT.ours[eb] = GetTime() end
+    if mark then NT.ours[eb] = GetTime() pushS("B", "px") end
     if mark then nt = nt:match("{fks}(.*)$") or "" end
     if not nt:find("{fkl", 1, true) and nt == t then return end
     nt = nt:gsub("{fkl(%d+)}", function(i) return links[tonumber(i)] or "" end)

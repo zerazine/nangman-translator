@@ -4675,7 +4675,7 @@ function Set-Clip([string]$t) {
   if ('FTRK.Clip' -as [type]) { try { return [FTRK.Clip]::Set($script:hwnd, $t) } catch { return $false } }
   try { [System.Windows.Clipboard]::SetDataObject($t, $true); return $true } catch { return $false }
 }
-$script:heldRecs = New-Object System.Collections.ArrayList; $script:lastE = $false; $script:acks = New-Object 'System.Collections.Generic.HashSet[string]'
+$script:heldRecs = New-Object System.Collections.ArrayList; $script:lastE = $false; $script:pxOk = $false; $script:acks = New-Object 'System.Collections.Generic.HashSet[string]'
 function Rec-Peek([string]$ln) {
   if ($ln.StartsWith("E`t")) { $script:lastE = ($ln.Length -gt 2 -and $ln[2] -eq [char]'1') }
   elseif ($ln.StartsWith("B`t")) { if ($script:acks.Count -gt 300) { $script:acks.Clear() }; [void]$script:acks.Add($ln.Substring(2)) }
@@ -4705,7 +4705,7 @@ function Wait-Move {
   $t0 = [Environment]::TickCount
   while (([Environment]::TickCount - $t0) -lt 5000) {
     $dn = $false
-    foreach ($k in 0x57, 0x41, 0x53, 0x44, 0x51, 0x45, 0x20, 0x25, 0x26, 0x27, 0x28, 0x10, 0x11, 0x12, 0x5B, 0x5C) { if (([FTRK.Keys]::GetAsyncKeyState($k) -band 0x8000) -ne 0) { $dn = $true; break } }
+    foreach ($k in 0x10, 0x11, 0x12, 0x5B, 0x5C) { if (([FTRK.Keys]::GetAsyncKeyState($k) -band 0x8000) -ne 0) { $dn = $true; break } }
     if (-not $dn) { return $true }
     Pw 30
   }
@@ -4784,9 +4784,28 @@ function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
       K-Tap $w 0x0D $way
       if (Wait-Edit $true 700) { Pw 30 } else { Pw 40 }
       if ([FTR]::Foreground() -ne $w) { Log '보내기: 붙여넣기 직전에 와우가 앞에서 사라져 멈춤'; break }
-      if ($way -eq 2) { [void](K-Text $w $tx 2) } elseif ($way -eq 1) { [FTRK.Way]::CtrlV() } else { [FTR]::CtrlV() }
-      Pw 70
+      $in = $false
+      for ($pt = 0; $pt -lt 2; $pt++) {
+        if ($pt -gt 0) {
+          Dbg ('보내기: 붙여넣기가 안 들어가서 다시 (' + $tx + ')')
+          [void](Wait-Edit $false 1); if ($script:lastE) { K-Tap $w 0x1B $way; [void](Wait-Edit $false 500); Pw 60 }
+          if ([FTR]::Foreground() -ne $w) { break }
+          K-Tap $w 0x0D $way
+          if (Wait-Edit $true 700) { Pw 50 } else { Pw 60 }
+          if ([FTR]::Foreground() -ne $w) { break }
+        }
+        [void]$script:acks.Remove('px')
+        if ($way -eq 2) { [void](K-Text $w $tx 2) } elseif ($way -eq 1) { [FTRK.Way]::CtrlV() } else { [FTR]::CtrlV() }
+        Pw 70
+        if (Wait-Ack 'px' $(if ($script:pxOk) { 450 } else { 250 })) { $script:pxOk = $true; $in = $true; break }
+        if (-not $script:pxOk) { $in = $true; break }
+      }
       if ([FTR]::Foreground() -ne $w) { Log '보내기: 붙여넣기 뒤 와우가 앞에서 사라져 멈춤'; break }
+      if (-not $in) {
+        [void](Wait-Edit $false 1); if ($script:lastE) { K-Tap $w 0x1B $way; [void](Wait-Edit $false 500) }
+        Log ('보내기: 게임 입력줄에 글이 안 들어가서 못 보냄 → ' + $tx)
+        continue
+      }
       K-Tap $w 0x0D $way
       [void](Wait-Edit $false 500)
       $usedClip = $true; $lastTx = $tx
@@ -6609,7 +6628,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 297
+$APPV = 298
 $APPVS = '{0}.{1:00}' -f [math]::Floor($APPV / 100), ($APPV % 100)
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
