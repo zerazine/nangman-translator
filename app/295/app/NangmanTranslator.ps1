@@ -4177,6 +4177,11 @@ $PrevTimer.Add_Tick({
   if ($task) { [void]$Pending.Add(@{ kind = 'prev'; task = $task; src = $txt; lang = $lg }) }
 })
 $Inp.Add_PreviewKeyDown({ param($snd, $e)
+  if ($e.Key -eq 'ImeProcessed' -and ($e.ImeProcessedKey -eq 'Return' -or $e.ImeProcessedKey -eq 'Enter')) {
+    $sh = (([System.Windows.Input.Keyboard]::Modifiers -band ([System.Windows.Input.ModifierKeys]::Shift -bor [System.Windows.Input.ModifierKeys]::Alt)) -ne 0) -or (([FTRK.Keys]::GetAsyncKeyState(0x10) -band 0x8000) -ne 0) -or (([FTRK.Keys]::GetAsyncKeyState(0x12) -band 0x8000) -ne 0)
+    if ($sh) { $script:noTr = $true; try { Nt-Paint } catch {} }
+    return
+  }
   if ($e.Key -eq 'Escape') { Exit-Input $true; $e.Handled = $true; return }
   if ($e.Key -eq 'Tab') { Cycle-Target; $e.Handled = $true; return }
   if ($e.Key -eq 'System' -and ($e.SystemKey -eq 'Return' -or $e.SystemKey -eq 'Enter')) {
@@ -6560,7 +6565,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 294
+$APPV = 295
 $APPVS = '{0}.{1:00}' -f [math]::Floor($APPV / 100), ($APPV % 100)
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
