@@ -1431,7 +1431,7 @@ $GcT.Add_Tick({
     $idle = 99999; try { $idle = [int][FTRK.Idle]::Ms() } catch {}
     $autoOnly = (@($ls | Where-Object { [string]$_ -notmatch '^/\w+ (hi|px)( |$)' }).Count -eq 0)
     if ($autoOnly -and (($script:wowFgAt -and ([DateTime]::Now - $script:wowFgAt).TotalMilliseconds -lt 1500) -or $idle -lt 1200) -and ([DateTime]::Now - $script:gcBusy0).TotalSeconds -lt 20) { foreach ($l in $ls) { if (-not $GC.lines.Contains($l)) { [void]$GC.lines.Add($l) } }; $GcT.Start(); return }
-    if ($state.editing -and ([DateTime]::Now - $script:gcBusy0).TotalSeconds -lt 60) { foreach ($l in $ls) { if (-not $GC.lines.Contains($l)) { [void]$GC.lines.Add($l) } }; $GcT.Start(); return }
+    if ((($state.editing -and ([DateTime]::Now - $script:gcBusy0).TotalSeconds -lt 60) -or ($state.kb -and -not $state.editing -and ([DateTime]::Now - $script:gcBusy0).TotalSeconds -lt 600))) { foreach ($l in $ls) { if (-not $GC.lines.Contains($l)) { [void]$GC.lines.Add($l) } }; $GcT.Start(); return }
     if ([FTR]::FindWow() -eq [IntPtr]::Zero) { Set-Prev '게임이 안 켜져 있어요'; $PrevG.Visibility = 'Visible'; return }
     if (-not (Safe-Front ([FTR]::FindWow()))) { foreach ($l in $ls) { if (-not $GC.lines.Contains($l)) { [void]$GC.lines.Add($l) } }; $GcT.Start(); return }
     if (@($ls | Where-Object { [string]$_ -match '^/\w+ hi$' }).Count -gt 0) { $script:hiAt = [DateTime]::Now }
@@ -4480,7 +4480,7 @@ function Dual-Next {
 }
 function Game-Prefill([string]$t) {
   try {
-    if (-not $t -or $state.combat -or $state.editing -or (Mods-Down)) { return $false }
+    if (-not $t -or $state.combat -or $state.editing -or $state.kb -or (Mods-Down)) { return $false }
     $w = [FTR]::FindWow(); if ($w -eq [IntPtr]::Zero -or [FTR]::Foreground() -ne $w) { return $false }
     $old = $null; try { if ('FTRK.Clip' -as [type]) { $old = [FTRK.Clip]::Get($script:hwnd) } elseif ([System.Windows.Clipboard]::ContainsText()) { $old = [System.Windows.Clipboard]::GetText() } } catch {}
     $way = $script:keyWay
@@ -4586,8 +4586,10 @@ $SwT.Add_Tick({
     if ($script:inSend) { return }
     $q = $script:swQ[0]
     if ((Dual-On) -and $state.editing) { if (-not $q.waitAt) { $q.waitAt = [DateTime]::Now; Dbg '보내기: 와우 입력창에 쓰는 중 → 다 쓰면 보냄' }; if (([DateTime]::Now - $q.waitAt).TotalSeconds -lt 30) { $q.up = $null; return } }
+    $other = ($state.kb -and -not $state.editing)
     $cmd = $false; foreach ($l0 in @($q.lines)) { if ([string]$l0 -match '^/nt') { $cmd = $true; break } }
-    if ($cmd -and ($state.editing -or [FTR]::SincePacket() -gt 2500)) { if (-not $q.lagAt) { $q.lagAt = [DateTime]::Now }; if (([DateTime]::Now - $q.lagAt).TotalSeconds -lt 300) { $q.up = $null; return }; $script:swQ.RemoveAt(0); Dbg ('보내기: 게임이 멈칫해 명령 버림 · ' + (@($q.lines) -join ' | ')); return }
+    if (-not $cmd -and $other) { if (-not $q.kbAt) { $q.kbAt = [DateTime]::Now; Dbg '보내기: 다른 입력칸에 글자 입력 중 → 끝나면 보냄' }; if (([DateTime]::Now - $q.kbAt).TotalSeconds -lt 120) { $q.up = $null; return } }
+    if ($cmd -and ($state.editing -or $other -or [FTR]::SincePacket() -gt 2500)) { if (-not $q.lagAt) { $q.lagAt = [DateTime]::Now }; if (([DateTime]::Now - $q.lagAt).TotalSeconds -lt 300) { $q.up = $null; return }; $script:swQ.RemoveAt(0); Dbg ('보내기: 게임이 멈칫해 명령 버림 · ' + (@($q.lines) -join ' | ')); return }
     $held = ([FTRK.Keys]::GetAsyncKeyState(0x0D) -band 0x8000) -ne 0
     if ($held -and ([DateTime]::Now - $q.at).TotalMilliseconds -lt 900) { $q.up = $null; return }
     if ($q.notBefore -and [DateTime]::Now -lt $q.notBefore) { return }
@@ -4829,7 +4831,9 @@ function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
       if (-not (Set-Clip $tx)) {
         if (-not (Wow-Front $w)) { Log '보내기: 와우가 앞으로 안 와서 멈춤 (다른 창에 글이 들어가지 않게)'; break }
         if (-not (Wait-Move)) { Log '보내기: 키가 눌려 있어 멈춤'; break }
-        if ($mach -and -not $machOn) { $machOn = [bool](Mach-Signal $true) }; Mods-Up; K-Tap $w 0x0D $script:keyWay; Pw 110
+        if ($mach -and -not $machOn) { $machOn = [bool](Mach-Signal $true) }; Mods-Up; $script:lastE = [bool]$state.editing; K-Tap $w 0x0D $script:keyWay
+        if (-not (Wait-Edit $true 1000)) { Dbg '보내기: 게임 입력줄이 안 열려서 이번 줄은 나중에'; continue }
+        Pw 30
         if ([FTR]::Foreground() -ne $w) { Log '보내기: 입력 직전에 와우가 앞에서 사라져 멈춤'; break }
         $sent = 0; try { $sent = K-Text $w $tx $script:keyWay } catch {}
         Pw (70 + 4 * $tx.Length)
@@ -4843,7 +4847,8 @@ function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
       if ($mach -and -not $machOn) { $machOn = [bool](Mach-Signal $true) }; Mods-Up; $script:lastE = [bool]$state.editing
       $way = $script:keyWay
       K-Tap $w 0x0D $way
-      if (Wait-Edit $true 700) { Pw 30 } else { Pw 40 }
+      if (-not (Wait-Edit $true 1000)) { Dbg '보내기: 게임 입력줄이 안 열려서 이번 줄은 나중에'; continue }
+      Pw 30
       if ([FTR]::Foreground() -ne $w) { Log '보내기: 붙여넣기 직전에 와우가 앞에서 사라져 멈춤'; break }
       $in = $false
       for ($pt = 0; $pt -lt 2; $pt++) {
@@ -6690,7 +6695,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 301
+$APPV = 302
 $APPVS = '{0}.{1:00}' -f [math]::Floor($APPV / 100), ($APPV % 100)
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
