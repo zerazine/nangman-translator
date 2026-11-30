@@ -1227,6 +1227,7 @@ do
       koSeen[(l:gsub("%-.*$", ""))] = true
     end)
   end
+  local ksN = 0
   local function dualGrab(msg, ct, target)
     if not (NT.chatDual and NT.chatDual()) then return false end
     if not ((db().on or db().bgOff) and NT.alive()) then return false end
@@ -1257,7 +1258,10 @@ do
       if not okB or not id or secret(id) then return false end
       tg = tostring(id)
     end
-    push("KS", ct, tg, text)
+    ksN = ksN + 1
+    local id = tostring(math.floor(GetTime() * 1000)) .. "." .. ksN
+    push("KT", id, ct, tg, text)
+    C_Timer.After(0.5, function() push("KT", id, ct, tg, text) end)
     return true
   end
   local function preSend(eb)

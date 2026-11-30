@@ -2991,7 +2991,7 @@ function Retail-Load {
 function Retail-Detect {
   $p = [FTRK.Fg]::Pid(); if (-not $p -or $p -eq $script:wowPid) { return }
   $script:wowPid = $p
-  $rt = $false; try { $rt = ([string](Get-Process -Id $p -ErrorAction Stop).Path) -match '\\_retail_\\' } catch {}
+  $rt = $false; try { $xp = [string](Get-Process -Id $p -ErrorAction Stop).Path; $rt = $xp -match '\\_retail_\\'; if ($rt) { $r0 = Split-Path (Split-Path $xp -Parent) -Parent; if ($r0 -ne $script:rtRoot) { $script:rtRoot = $r0; Retail-Sync } } } catch {}
   if ($rt -ne [bool]$state.retail) { $state.retail = $rt; Log ($(if ($rt) { '본섭 와우 → 본섭 사전 같이 씀' } else { '포에버 와우 → 포에버 사전만 씀' })); if ($rt -and -not $script:RT) { Retail-Load } elseif (-not $rt) { $script:RT = $null; Retail-Mix } else { Retail-Mix } }
 }
 $script:healDone = @{}
@@ -3217,9 +3217,13 @@ function Eng-Read($job) {
     $tt = [string]$j.text
     $hn = ([regex]::Matches($src, '[가-힣]')).Count
     if ($hn -ge 10 -and $tt.Length -lt $hn * 0.9) { return @{ err = ("{0} 뜻이 빠진 짧은 답" -f $b.short); raw = $out } }
-    if ($tt -match "(?i)\b(i('|’)?ll translate|i will translate|translat(e|ed|ion|ing) (the|this|it|your)|chat line|from korean|in korean|into english|to english|here('|’)?s the|as an ai|natural and concise)\b" -or $tt.Length -gt ($src.Length * 4 + 40)) { return @{ err = ("{0} 번역 대신 대답한 답" -f $b.short); raw = $out } }
+    $mt = $tt
+    if ($src -match '번역|translat') { $mt = $mt -replace "(?i)\b(i('|’)?ll translate|i will translate|translat(e|ed|ion|ing) (the|this|it|your))\b", '' }
+    if ($src -match '한국어|한국말|한글|한국 말|korean') { $mt = $mt -replace '(?i)\b(from|in) korean\b', '' }
+    if ($src -match '영어|영문|english') { $mt = $mt -replace '(?i)\b(in|into|to) english\b', '' }
+    if ($mt -match "(?i)\b(i('|’)?ll translate|i will translate|translat(e|ed|ion|ing) (the|this|it|your)|chat line|from korean|in korean|into english|to english|here('|’)?s the|as an ai|natural and concise)\b" -or $tt.Length -gt ($src.Length * 4 + 40)) { return @{ err = ("{0} 번역 대신 대답한 답" -f $b.short); raw = $out } }
   }
-  if ($names -contains 'ko' -and ([string]$j.ko) -match '번역(해|하겠|된 |문|입니다|했)' -and $src -notmatch '(?i)translat') { return @{ err = ("{0} 번역 대신 대답한 답" -f $b.short); raw = $out } }
+  if ($names -contains 'ko' -and ([string]$j.ko) -match '번역(해|하겠|된 |문|입니다|했)' -and $src -notmatch '(?i)translat|번역') { return @{ err = ("{0} 번역 대신 대답한 답" -f $b.short); raw = $out } }
   $odd = '[\p{L}-[\p{IsHangulSyllables}\p{IsHangulJamo}\p{IsHangulCompatibilityJamo}\p{IsBasicLatin}\p{IsLatin-1Supplement}\p{IsLatinExtended-A}]]'
   if ($names -contains 'ko' -and ([string]$j.ko) -match $odd -and $src -notmatch $odd) { return @{ err = ("{0} 깨진 글자 섞인 답" -f $b.short); raw = $out } }
   $outTxt = [string]$j.ko + [string]$j.text
@@ -3940,6 +3944,7 @@ function Handle($line) {
     }
     'H' { if ($f.Count -gt 2) { Link-Add $f[1] (($f[2..($f.Count - 1)]) -join "`t") } }
     'EB' { if (-not $script:ebWarn) { $script:ebWarn = $true; Log '와우 키 설정: 대화 입력창 열기에 Enter 없음'; [void](Add-Line @{ kind = 'S'; col = 'ff8a6a'; text = "와우 키 설정에서 '대화 입력창 열기'에 Enter를 지정해 주세요. 지정돼 있지 않으면 번역기에서 보낸 글이 게임에 들어가지 않아요. (ESC → 키 설정 → 대화)" }) } }
+    'KT' { try { $kid = [string]$f[1]; if (-not $script:ksSeen) { $script:ksSeen = New-Object 'System.Collections.Generic.HashSet[string]' }; if ($script:ksSeen.Count -gt 200) { $script:ksSeen.Clear() }; if ($script:ksSeen.Add($kid)) { Dual-Send ([string]$f[2]) ([string]$f[3]) $(if ($f.Count -gt 4) { (($f[4..($f.Count - 1)]) -join ' ') } else { '' }) } } catch { Log "기본창 보내기: $_" } }
     'KS' { try { Dual-Send ([string]$f[1]) ([string]$f[2]) $(if ($f.Count -gt 3) { (($f[3..($f.Count - 1)]) -join ' ') } else { '' }) } catch { Log "기본창 보내기: $_" } }
     'K' { $state.kb = ($f[1] -eq '1'); if ($state.kb -and $state.hkE) { [void][FTR]::HotkeyEnter($script:hwnd, $false); $state.hkE = $false } }
     'V' {
@@ -4463,7 +4468,7 @@ function Dual-Send([string]$t, [string]$who, [string]$txt) {
     $lg = Out-Lang $tg
     if ($lg -eq 'EN') { $wq = Word-Out $txt; if ($wq) { Finish-Send $tg $txt $wq; return } }
     $core = Link-Core $txt; $task = Gem-Send ((Sys-Out $lg $core) + (Slang-Out $core) + (Out-Ctx $tg $txt)) $core $false 'out'
-    if (-not $task) { Dual-Fail $txt '번역 엔진 연결 안 됨'; return }
+    if (-not $task) { Dual-Fail $txt '번역 엔진 연결 안 됨' $tg; return }
     $state.sending = $true
     [void]$Pending.Add(@{ kind = 'send'; task = $task; src = $txt; lang = $lg; tg = $tg; dual = $true })
   } finally { $script:dualCur = $false; if (-not $state.sending) { Dual-Next } }
@@ -4473,12 +4478,53 @@ function Dual-Next {
   $q = $script:dualQ[0]; $script:dualQ.RemoveAt(0)
   Dual-Send $q[0] $q[1] $q[2]
 }
-function Dual-Fail([string]$src, [string]$why) {
+function Game-Prefill([string]$t) {
+  try {
+    if (-not $t -or $state.combat -or $state.editing -or (Mods-Down)) { return $false }
+    $w = [FTR]::FindWow(); if ($w -eq [IntPtr]::Zero -or [FTR]::Foreground() -ne $w) { return $false }
+    $old = $null; try { if ('FTRK.Clip' -as [type]) { $old = [FTRK.Clip]::Get($script:hwnd) } elseif ([System.Windows.Clipboard]::ContainsText()) { $old = [System.Windows.Clipboard]::GetText() } } catch {}
+    $way = $script:keyWay
+    if ($way -ne 2 -and -not (Set-Clip $t)) { return $false }
+    Mods-Up; $script:lastE = [bool]$state.editing
+    K-Tap $w 0x0D $way
+    if (-not (Wait-Edit $true 700)) { return $false }
+    Pw 30
+    if ($way -eq 2) { [void](K-Text $w $t 2) } elseif ($way -eq 1) { [FTRK.Way]::CtrlV() } else { [FTR]::CtrlV() }
+    Pw 70
+    if ($way -ne 2) { $script:clipPend = @{ old = $old; img = $null; files = $null; ours = $t; at = [DateTime]::Now.AddMilliseconds(1500) }; $ClipT.Start() }
+    return $true
+  } catch { Log "되돌려 넣기: $_" }
+  return $false
+}
+function Send-Lost([string]$line, [string]$ko, [string]$why, $tg = $null) {
+  Log ('보내기 실패: ' + $why + ' · ' + $(if ($ko) { $ko } else { $line }))
+  if ($tg -and [string]$tg.t -eq 'BN_WHISPER') { $line = '' }
+  $t = $(if ((Dual-On) -and $ko -and $tg -and [string]$tg.t -ne 'BN_WHISPER') { (Prefix-For $tg) + $ko } else { $line })
+  $k = $(if ($ko) { $ko } else { $line })
+  if ($script:pfLast -and $script:pfLast.k -eq $k -and ([DateTime]::Now - $script:pfLast.at).TotalSeconds -lt 60) { Dbg '못 보낸 글 되돌려 놓기: 같은 글이 또 실패해서 그만'; return }
+  $script:pfLast = @{ k = $k; at = [DateTime]::Now }
+  $script:pf = @{ t = $t; ko = $ko; tg = $tg; n = 0 }
+  $PfT.Start()
+}
+$PfT = New-Object Windows.Threading.DispatcherTimer; $PfT.Interval = [TimeSpan]::FromMilliseconds(400)
+$PfT.Add_Tick({
+  $p = $script:pf; if (-not $p) { $PfT.Stop(); return }
+  $p.n++
+  $done = $false
+  if ($p.t -and -not $state.editing -and -not $script:inSend) { $done = Game-Prefill $p.t }
+  if (-not $done -and $p.n -lt 8) { return }
+  $script:pf = $null; $PfT.Stop()
+  if (-not $done -and $p.ko -and $p.tg -and -not (Dual-On) -and -not ($state.inputOn -and $Inp.Text.Trim())) {
+    try { $state.target = $p.tg; if (-not $state.inputOn) { Enter-Input }; $Inp.Text = $p.ko; $Inp.CaretIndex = $Inp.Text.Length; $done = $true } catch {}
+  }
+  Dbg ('못 보낸 글 되돌려 놓기: ' + $done)
+})
+function Dual-Fail([string]$src, [string]$why, $tg = $null) {
   $state.sending = $false
-  try { [void](Add-Line @{ kind = 'S'; col = 'ff8a6a'; text = ('번역 못 해서 안 보냈어요 (' + $why + ') · ' + $src) }) } catch {}
+  Send-Lost '' $src ('번역 못 함 · ' + $why) $tg
 }
 function Send-Fail($p, [string]$msg) {
-  if ($p.dual) { Dual-Fail ([string]$p.src) ($msg -replace '^→\s*', '' -replace '\s*\(Enter = 다시\)', ''); Dual-Next; return }
+  if ($p.dual) { Dual-Fail ([string]$p.src) ($msg -replace '^→\s*', '' -replace '\s*\(Enter = 다시\)', '') $p.tg; Dual-Next; return }
   $state.sending = $false
   if (-not $state.inputOn) { $state.target = $p.tg; Enter-Input; $Inp.Text = [string]$p.src; $Inp.CaretIndex = $Inp.Text.Length }
   Set-Prev $msg; $PrevG.Visibility = 'Visible'
@@ -4544,6 +4590,7 @@ $SwT.Add_Tick({
     if ($cmd -and ($state.editing -or [FTR]::SincePacket() -gt 2500)) { if (-not $q.lagAt) { $q.lagAt = [DateTime]::Now }; if (([DateTime]::Now - $q.lagAt).TotalSeconds -lt 300) { $q.up = $null; return }; $script:swQ.RemoveAt(0); Dbg ('보내기: 게임이 멈칫해 명령 버림 · ' + (@($q.lines) -join ' | ')); return }
     $held = ([FTRK.Keys]::GetAsyncKeyState(0x0D) -band 0x8000) -ne 0
     if ($held -and ([DateTime]::Now - $q.at).TotalMilliseconds -lt 900) { $q.up = $null; return }
+    if ($q.notBefore -and [DateTime]::Now -lt $q.notBefore) { return }
     if (-not $q.up) { $q.up = [DateTime]::Now; return }
     if (([DateTime]::Now - $q.up).TotalMilliseconds -lt 60) { return }
     $script:swQ.RemoveAt(0)
@@ -4551,8 +4598,18 @@ $SwT.Add_Tick({
     $script:echoL = $null
     if ($q.echoLocal) { try { Local-Echo $q.echoLocal.tg $q.echoLocal.msg $q.echoLocal.ko } catch { Log "바로 보이기: $_" } }
     $t1 = [DateTime]::Now
+    $script:swLeft = $null
     Send-WowNow $q.lines $q.keep ([bool]$q.raw)
-    if ($q.echo) { Await-Echo $q.lines $script:echoL }
+    $left = @(@($script:swLeft) | Where-Object { $_ -and [string]$_ -notmatch '^/(fk|nt)' })
+    if ($left.Count -gt 0) {
+      if ([int]$q.tries -lt 3) {
+        Dbg ('보내기: 못 보낸 줄 다시 보냄 (' + ([int]$q.tries + 1) + '번째) · ' + ($left -join ' | '))
+        $script:swQ.Insert(0, @{ lines = $left; keep = $q.keep; echo = $q.echo; raw = $q.raw; at = [DateTime]::Now; up = $null; tries = [int]$q.tries + 1; notBefore = [DateTime]::Now.AddMilliseconds(1200); echoL = $(if ($q.echoL) { $q.echoL } else { $script:echoL }); ko = $(if ($q.echoLocal) { [string]$q.echoLocal.ko } else { [string]$q.ko }); tg = $(if ($q.echoLocal) { $q.echoLocal.tg } else { $q.tg }) })
+        return
+      }
+      Send-Lost ([string]$left[0]) $(if ($q.echoLocal) { [string]$q.echoLocal.ko } else { [string]$q.ko }) '게임에 글을 넣지 못함' $(if ($q.echoLocal) { $q.echoLocal.tg } else { $q.tg })
+    }
+    if ($q.echo) { Await-Echo $q.lines $(if ($q.echoL) { $q.echoL } else { $script:echoL }) }
     if ($q.echoLocal) { Dbg ("보내기 시간: Enter→표시 {0}ms · 바로 표시 {1}ms · 게임 입력 {2}ms" -f [int]($t0 - $q.at).TotalMilliseconds, [int]($t1 - $t0).TotalMilliseconds, [int]([DateTime]::Now - $t1).TotalMilliseconds) }
   } catch { Log "보내기 대기: $_" }
 })
@@ -4721,6 +4778,8 @@ function Send-WowNow($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
   if ($script:quitWant) { $script:quitWant = $false; Tr-Quit }
 }
 function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
+  $todo = New-Object System.Collections.ArrayList; foreach ($l0 in @($lines)) { [void]$todo.Add($l0) }
+  $script:swLeft = $todo
   $w = [FTR]::FindWow(); if ($w -eq [IntPtr]::Zero) { Dbg '보내기: 와우 창 없음'; return }
   $t0 = [Environment]::TickCount; while ((Mods-Down) -and ([Environment]::TickCount - $t0) -lt 3000) { Pw 30 }
   if (Mods-Down) { Log '보내기: Ctrl·Alt·Shift·Win·Tab이 눌려 있어 보내지 않음'; return }
@@ -4764,6 +4823,7 @@ function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
           [void](Wait-Edit $false 700)
           if (-not $sq -or (Wait-Ack $sq 900)) { break }
         }
+        [void]$todo.Remove($l)
         continue
       }
       if (-not (Set-Clip $tx)) {
@@ -4775,7 +4835,7 @@ function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
         Pw (70 + 4 * $tx.Length)
         if ([FTR]::Foreground() -ne $w) { Log '보내기: 입력 중에 와우가 앞에서 사라져 멈춤'; break }
         K-Tap $w 0x0D $script:keyWay; Pw 160
-        if (-not $sent) { Log '보내기: 클립보드도 글자 입력도 안 됨' }
+        if (-not $sent) { Log '보내기: 클립보드도 글자 입력도 안 됨' } else { [void]$todo.Remove($l) }
         continue
       }
       if (-not (Wow-Front $w)) { Log '보내기: 와우가 앞으로 안 와서 멈춤 (다른 창에 글이 들어가지 않게)'; break }
@@ -4809,6 +4869,7 @@ function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
       }
       K-Tap $w 0x0D $way
       [void](Wait-Edit $false 500)
+      [void]$todo.Remove($l)
       $usedClip = $true; $lastTx = $tx
       if ($iL -lt $nL) { Pw 250 }
     } catch { Log "보내기: $_" }
@@ -6629,7 +6690,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 300
+$APPV = 301
 $APPVS = '{0}.{1:00}' -f [math]::Floor($APPV / 100), ($APPV % 100)
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
@@ -6639,16 +6700,17 @@ function Upd-AddonDir {
 }
 if ([string]$S.chatFont -eq 'malgun') { Malgun-Copy }
 function Retail-Dir {
-  $ad = Upd-AddonDir; if (-not $ad) { return $null }
-  $root = Split-Path (Split-Path (Split-Path (Split-Path $ad -Parent) -Parent) -Parent) -Parent
+  $root = $script:rtRoot
+  if (-not $root) { $ad = Upd-AddonDir; if (-not $ad) { return $null }; $root = Split-Path (Split-Path (Split-Path (Split-Path $ad -Parent) -Parent) -Parent) -Parent }
   $r = Join-Path $root '_retail_'
   if (-not (Test-Path -LiteralPath (Join-Path $r 'Wow.exe'))) { return $null }
   return (Join-Path $r 'Interface\AddOns\NangmanTranslator')
 }
 function Retail-Iface {
   try {
-    $ad = Upd-AddonDir; if (-not $ad) { return $null }
-    $bi = Join-Path (Split-Path (Split-Path (Split-Path (Split-Path $ad -Parent) -Parent) -Parent) -Parent) '.build.info'
+    $root = $script:rtRoot
+    if (-not $root) { $ad = Upd-AddonDir; if (-not $ad) { return $null }; $root = Split-Path (Split-Path (Split-Path (Split-Path $ad -Parent) -Parent) -Parent) -Parent }
+    $bi = Join-Path $root '.build.info'
     if (-not (Test-Path -LiteralPath $bi)) { return $null }
     $ls = [IO.File]::ReadAllLines($bi); if ($ls.Count -lt 2) { return $null }
     $h = $ls[0].Split('|'); $vi = -1; $pi = -1
@@ -6661,7 +6723,7 @@ function Retail-Iface {
 function Retail-Sync {
   try {
     $src = Upd-AddonDir; $dst = Retail-Dir; if (-not $src -or -not $dst) { return }
-    $n = 0
+    $n = 0; $new = -not (Test-Path -LiteralPath (Join-Path $dst 'NangmanTranslator_Mainline.toc'))
     $iv = Retail-Iface
     foreach ($f in @(Get-ChildItem -LiteralPath $src -Recurse -File)) {
       $d = Join-Path $dst ($f.FullName.Substring($src.Length).TrimStart('\'))
@@ -6676,6 +6738,7 @@ function Retail-Sync {
       Copy-Item -LiteralPath $f.FullName -Destination $d -Force; $n++
     }
     if ($n -gt 0) { Log ('본섭 애드온 맞춤: 파일 ' + $n + '개 (' + $dst + ')') }
+    if ($new -and $n -gt 0) { try { [void][System.Windows.MessageBox]::Show("본섭 와우에 번역기 애드온을 넣어 드렸어요.`n와우를 한 번 껐다 켜 주세요.", '낭만타우렌 번역기') } catch {} }
   } catch { Log "본섭 애드온 맞춤: $_" }
 }
 $RtT = New-Object Windows.Threading.DispatcherTimer; $RtT.Interval = [TimeSpan]::FromSeconds(20)
