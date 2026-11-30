@@ -3843,6 +3843,7 @@ function Handle($line) {
         if (-not ($ext -and (Str-Hash (UI-Body)) -eq [string]$f[3])) { try { UI-Hello } catch { Log "대화창 설정 맞추기: $_" } }
         if ($ext) { Dbg '리로드 확인: 게임 설정이 그대로라 다시 안 보냄' }
       }
+      if ($ext -and $f.Count -gt 5 -and [string]$f[5] -ne '1' -and (-not $script:hiAt -or ([DateTime]::Now - $script:hiAt).TotalSeconds -gt 10)) { $script:hiAt = [DateTime]::Now; Game-Cmd '/ntchat hi' }
     }
     'D' {
       try {
@@ -6628,7 +6629,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 299
+$APPV = 300
 $APPVS = '{0}.{1:00}' -f [math]::Floor($APPV / 100), ($APPV % 100)
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }

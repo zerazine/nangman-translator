@@ -579,7 +579,7 @@ do
   function NT.alive() return alive and true or false end
   local hf = CreateFrame("Frame")
   hf:RegisterEvent("PLAYER_ENTERING_WORLD")
-  NT.onEvent(hf, function(_, _, isLogin, isReload) if isLogin or isReload then local d0 = db() if isReload and d0.seenT and time() - d0.seenT < 900 then alive = true end C_Timer.After(4, function() local uh, th = "", "" if NT.chatHello then local ok, a, b = pcall(NT.chatHello) if ok then uh, th = a, b end end push("A", 1, "m", uh, th, 0) end) end end)
+  NT.onEvent(hf, function(_, _, isLogin, isReload) if isLogin or isReload then local d0 = db() if isReload and d0.seenT and time() - d0.seenT < 900 then alive = true end C_Timer.After(4, function() local uh, th = "", "" if NT.chatHello then local ok, a, b = pcall(NT.chatHello) if ok then uh, th = a, b end end push("A", 1, "m", uh, th, alive and 1 or 0) end) end end)
   function NT.seen()
     local was = alive
     alive = true
