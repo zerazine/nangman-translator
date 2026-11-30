@@ -1348,7 +1348,7 @@ $NtP.root.VerticalAlignment = 'Center'; $NtP.root.Margin = New-Object System.Win
 $ntSl = New-Object System.Windows.Shapes.Line; $ntSl.X1 = 8; $ntSl.Y1 = 14; $ntSl.X2 = 26; $ntSl.Y2 = 6; $ntSl.Stroke = Br '#FF8A6A5A'; $ntSl.StrokeThickness = 1.3; $ntSl.IsHitTestVisible = $false; $ntSl.Visibility = 'Collapsed'
 [void]$NtP.root.Children.Add($ntSl)
 function Nt-Tip([bool]$off) {
-  $lg = ''; try { if ($state.target) { $c = Out-Lang $state.target; $lg = $LANGSHORT[$c]; if (-not $lg) { $lg = $c } } } catch {}
+  $lg = ''; try { $pt = Pick-Target; if ($pt) { $c = Out-Lang $pt; $lg = $LANGSHORT[$c]; if (-not $lg) { $lg = $c } } } catch {}
   $a = $(if ($off) { '지금: 이번 한 마디는 번역 없이 그대로 보냄 · 다시 누르면 번역해서 보내기' } else { '왼쪽 클릭 또는 Shift + 엔터 = 이번 한 마디만 번역 없이 그대로 보내기 (보내면 다시 켜짐)' })
   return $a + "`n오른쪽 클릭 = 보낼 언어 고르기" + $(if ($lg) { ' (지금: 한 → ' + $lg + ')' } else { '' })
 }
@@ -2994,6 +2994,42 @@ function Retail-Detect {
   $rt = $false; try { $rt = ([string](Get-Process -Id $p -ErrorAction Stop).Path) -match '\\_retail_\\' } catch {}
   if ($rt -ne [bool]$state.retail) { $state.retail = $rt; Log ($(if ($rt) { '본섭 와우 → 본섭 사전 같이 씀' } else { '포에버 와우 → 포에버 사전만 씀' })); if ($rt -and -not $script:RT) { Retail-Load } elseif (-not $rt) { $script:RT = $null; Retail-Mix } else { Retail-Mix } }
 }
+$script:healDone = @{}
+function Addon-Heal {
+  $p = [FTRK.Fg]::Pid(); if (-not $p -or $script:healDone[$p]) { return }
+  if ([FTR]::SincePacket() -lt 30000) { return }
+  if (-not $script:healSeen -or $script:healSeen.pid -ne $p) { $script:healSeen = @{ pid = $p; at = [DateTime]::Now }; return }
+  if (([DateTime]::Now - $script:healSeen.at).TotalSeconds -lt 30) { return }
+  $script:healDone[$p] = $true
+  $exe = $null; try { $exe = [string](Get-Process -Id $p -ErrorAction Stop).Path } catch {}
+  if (-not $exe) { return }
+  $game = Split-Path -Parent $exe
+  $dst = Join-Path $game 'Interface\AddOns\NangmanTranslator'
+  if (Test-Path -LiteralPath (Join-Path $dst 'NangmanTranslator.toc')) { return }
+  $src = Upd-AddonDir
+  if (-not $src -or -not (Test-Path -LiteralPath (Join-Path $src 'NangmanTranslator.toc'))) {
+    Log ('게임 애드온 없음 · 원본도 없음 (' + $game + ')')
+    try { [void][System.Windows.MessageBox]::Show("게임 폴더에 번역기 애드온이 없어요.`n설치 파일을 한 번 더 실행해 주세요.", '낭만타우렌 번역기') } catch {}
+    return
+  }
+  try {
+    foreach ($f in @(Get-ChildItem -LiteralPath $src -Recurse -File)) {
+      $d = Join-Path $dst ($f.FullName.Substring($src.Length).TrimStart('\'))
+      $dd = Split-Path -Parent $d; if (-not (Test-Path -LiteralPath $dd)) { [void](New-Item -ItemType Directory -Path $dd -Force) }
+      Copy-Item -LiteralPath $f.FullName -Destination $d -Force
+    }
+  } catch { Log "게임 애드온 넣기: $_"; return }
+  $srcGame = Split-Path (Split-Path (Split-Path $src -Parent) -Parent) -Parent
+  if (-not @(Get-ChildItem -LiteralPath $srcGame -Filter 'Wow*.exe' -File -ErrorAction SilentlyContinue).Count) {
+    try {
+      $rf = Join-Path $env:LOCALAPPDATA 'NangmanTranslator\installed.txt'
+      $ls = @([IO.File]::ReadAllLines($rf) | ForEach-Object { if ($_ -match '^\W*addon=') { 'addon=' + $dst } else { $_ } })
+      [IO.File]::WriteAllLines($rf, [string[]]$ls, (New-Object Text.UTF8Encoding($true)))
+    } catch { Log "설치 기록 고치기: $_" }
+  }
+  Log ('게임 애드온 없음 → 넣음 (' + $dst + ')')
+  try { [void][System.Windows.MessageBox]::Show("게임에 번역기 애드온이 빠져 있어서 넣어 드렸어요.`n와우를 한 번 껐다 켜 주세요.", '낭만타우렌 번역기') } catch {}
+}
 function Cfg-Stamp {
   $s = 'none'; try { $s = [string](Get-Item -LiteralPath $TrCfgFile -ErrorAction Stop).LastWriteTimeUtc.Ticks } catch {}
   try { if (Test-Path -LiteralPath $RetailFile) { $s += '|' + [string](Get-Item -LiteralPath $RetailFile).LastWriteTimeUtc.Ticks } } catch {}
@@ -4024,9 +4060,19 @@ function Fix-ChanTg($tg) {
   }
   if ($tg.cnum) { $n = Chan-Name ([string]$tg.cnum); if ($n -and $n -ne '채널') { $tg.cname = $n } }
 }
+function Pick-Target {
+  if ($state.target) { return $state.target }
+  $t = $null
+  if ($state.deactTg -and $state.deactTg.tg -and ([DateTime]::Now - $state.deactTg.at).TotalSeconds -lt 30) { $t = $state.deactTg.tg }
+  elseif ($state.lastTarget) { $t = $state.lastTarget }
+  elseif ($S.lastTarget -is [hashtable] -and $S.lastTarget.t) { $t = $S.lastTarget }
+  elseif ($state.lastForeign -and ([DateTime]::Now - $state.lastForeignAt).TotalMinutes -lt 3) { $t = $state.lastForeign }
+  else { $t = @{ t = $(if ($state.solo) { 'SAY' } else { 'PARTY' }) } }
+  if ($state.bgOcr -and @('PARTY', 'PARTY_LEADER', 'RAID', 'RAID_LEADER', 'SAY') -contains [string]$t.t) { $t = @{ t = 'INSTANCE_CHAT' } }
+  return $t
+}
 function Paint-Target {
-  $tg = $state.target
-  if (-not $tg -and $state.deactTg -and $state.deactTg.tg -and ([DateTime]::Now - $state.deactTg.at).TotalSeconds -lt 30) { $tg = $state.deactTg.tg }
+  $tg = Pick-Target
   Fix-ChanTg $tg
   $c = Target-Info $tg
   $chn = @{ say = '일반'; yell = '외침'; emote = '감정'; party = '파티'; raid = '공대'; rw = '경보'; guild = '길드'; officer = '관리'; whisper = '귓말'; bn = '귓말'; channel = '채널' }[[string]$c[1]]; if (-not $chn) { $chn = $c[0] }
@@ -4071,13 +4117,7 @@ function Enter-Input {
   }
   $fg = [FTR]::Foreground(); if ($fg -ne $script:hwnd) { $state.prevFg = $fg }
   if (-not $state.inputOn) { Tr-Signal $true }
-  if (-not $state.target) {
-    if ($state.deactTg -and $state.deactTg.tg -and ([DateTime]::Now - $state.deactTg.at).TotalSeconds -lt 30) { $state.target = $state.deactTg.tg }
-    elseif ($state.lastTarget) { $state.target = $state.lastTarget }
-    elseif ($S.lastTarget -is [hashtable] -and $S.lastTarget.t) { $state.target = $S.lastTarget }
-    elseif ($state.lastForeign -and ([DateTime]::Now - $state.lastForeignAt).TotalMinutes -lt 3) { $state.target = $state.lastForeign }
-    else { $state.target = @{ t = $(if ($state.solo) { 'SAY' } else { 'PARTY' }) } }
-  }
+  if (-not $state.target) { $state.target = Pick-Target }
   if ($state.bgOcr -and $state.target -and @('PARTY', 'PARTY_LEADER', 'RAID', 'RAID_LEADER', 'SAY') -contains [string]$state.target.t) { $state.target = @{ t = 'INSTANCE_CHAT' } }
   $state.inputOn = $true; $script:enterAt = [DateTime]::Now; $script:enterLen = $Inp.Text.Length
   $ih = $script:hwnd; $iw = $win
@@ -4167,7 +4207,7 @@ $PrevTimer.Interval = [TimeSpan]::FromMilliseconds(650)
 function Kick-Preview { $PrevTimer.Stop(); if ($Inp.Text.Trim() -and -not $Inp.Text.StartsWith('/') -and -not $script:noTr) { $PrevTimer.Start() } else { $PrevG.Visibility = 'Collapsed' } }
 $PrevTimer.Add_Tick({
   $PrevTimer.Stop()
-  $txt = Jamo-Fix $Inp.Text.Trim(); $tg = $state.target
+  $txt = Jamo-Fix $Inp.Text.Trim(); $tg = Pick-Target
   if ($txt -and $tg -and (Tr-Out $tg)) { $lq = Laugh-Out $txt; if ($lq) { Set-Prev ('→  ' + $lq); $PrevG.Visibility = 'Visible'; return } }
   if (-not $txt -or -not $tg -or -not (Tr-Out $tg) -or (((Link-Tok $txt) -replace '\{L\d+\}', '') -notmatch '[가-힣]')) { $PrevG.Visibility = 'Collapsed'; return }
   $lg = Out-Lang $tg
@@ -4377,6 +4417,7 @@ namespace FTRK { public static class Jamo {
 '@ } catch { Log "한글 조합 준비: $_" }
 function Jamo-Fix([string]$t) { if ('FTRK.Jamo' -as [type]) { try { return [FTRK.Jamo]::Join($t) } catch {} }; return $t }
 function Do-Send {
+  if (-not $state.target) { $state.target = Pick-Target }
   $txt = Jamo-Fix $Inp.Text.Trim(); $tg = $state.target
   Fix-ChanTg $tg
   if ($script:chanGone -and $txt -and -not $txt.StartsWith('/')) { Paint-Target; Set-Prev ("이 캐릭은 '{0}' 채널에 안 들어가 있어서 일반 대화로 바꿨어요 · Enter = 일반 대화로 보내기" -f $script:chanGone); $PrevG.Visibility = 'Visible'; $script:chanGone = $null; return }
@@ -6568,7 +6609,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 296
+$APPV = 297
 $APPVS = '{0}.{1:00}' -f [math]::Floor($APPV / 100), ($APPV % 100)
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
@@ -7726,7 +7767,7 @@ $Main.Add_Tick({
       } catch {}
     }
     $wow = [FTR]::FindWow(); $fg = [FTR]::Foreground()
-    if ($wow -ne [IntPtr]::Zero -and $fg -eq $wow) { try { Retail-Detect } catch {} }
+    if ($wow -ne [IntPtr]::Zero -and $fg -eq $wow) { try { Retail-Detect } catch {}; try { Addon-Heal } catch { Log "게임 애드온 확인: $_" } }
    
     $mineFg = $false; if ($fg -ne $wow -and $fg -ne [IntPtr]::Zero) { try { $mineFg = ($null -ne [System.Windows.Interop.HwndSource]::FromHwnd($fg)) } catch {} }
     if ($fg -eq $wow -or $mineFg) { if ($script:awayAt -and ([DateTime]::Now - $script:awayAt).TotalSeconds -ge 2) { $script:catchUntil = [DateTime]::Now.AddSeconds(10) }; $script:awayAt = $null } elseif (-not $script:awayAt) { $script:awayAt = [DateTime]::Now }
@@ -7796,7 +7837,7 @@ $Main.Add_Tick({
     $want = ($hov -or $inUse -or $Pop.IsOpen)
     if ($want) { $state.idle = 0 } else { $state.idle += 0.05 }
     $target = $(if ($want -or $S.chromeKeep) { 1.0 } elseif ($state.idle -gt 4) { 0.0 } else { 1.0 })
-    if ($state.editing -and -not $state.inputOn) { $target = 0.0; $want = $true }
+    if ($state.editing -and -not $state.inputOn -and -not $S.chromeKeep -and -not (Dual-On)) { $target = 0.0; $want = $true }
     if ($state.chromeA -ne $target) {
       $state.chromeA = $(if ($target -gt $state.chromeA) { [math]::Min($target, $state.chromeA + 0.3) } else { [math]::Max($target, $state.chromeA - 0.075) })
       $Chrome.Opacity = $state.chromeA
