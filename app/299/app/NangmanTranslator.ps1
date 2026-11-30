@@ -4797,8 +4797,8 @@ function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
         [void]$script:acks.Remove('px')
         if ($way -eq 2) { [void](K-Text $w $tx 2) } elseif ($way -eq 1) { [FTRK.Way]::CtrlV() } else { [FTR]::CtrlV() }
         Pw 70
-        if (Wait-Ack 'px' $(if ($script:pxOk) { 450 } else { 250 })) { $script:pxOk = $true; $in = $true; break }
-        if (-not $script:pxOk) { $in = $true; break }
+        if ($tx.Contains('{fks}') -and (Wait-Ack 'px' $(if ($script:pxOk) { 450 } else { 250 }))) { $script:pxOk = $true; $in = $true; break }
+        if (-not $script:pxOk -or -not $tx.Contains('{fks}')) { $in = $true; break }
       }
       if ([FTR]::Foreground() -ne $w) { Log '보내기: 붙여넣기 뒤 와우가 앞에서 사라져 멈춤'; break }
       if (-not $in) {
@@ -6628,7 +6628,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 298
+$APPV = 299
 $APPVS = '{0}.{1:00}' -f [math]::Floor($APPV / 100), ($APPV % 100)
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
