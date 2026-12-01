@@ -802,8 +802,8 @@ $ModeTipH = TB '' 12 (Br '#FFD6C4FF'); $ModeTipH.FontWeight = 'Bold'; $ModeTipH.
 foreach ($mt in @('와우는 인던 보스전·레이드·전장·투기장에서 채팅을 암호화해서 보내요. 그래서 평소 방식으로는 번역할 수 없고, 기본대화창을 함께 쓰는 모드에서만 번역돼요.', '기본대화창을 가리거나 낭만대화창 단독 모드로 바꾸면 번역이 안 돼요. 인던·전장·투기장을 나오면 원래 모드로 돌아가요.')) { $tb0 = TB $mt 11.5 (Br '#FFD8D2C2'); $tb0.TextWrapping = 'Wrap'; $tb0.LineHeight = 18; $tb0.Margin = New-Object System.Windows.Thickness(0, 0, 0, 6); [void]$ModeTipS.Children.Add($tb0) }
 $ModeTipR = New-Object System.Windows.Controls.Grid; $ModeTipR.LayoutTransform = $Scale; [void]$ModeTipR.Children.Add($ModeTipB); $ModeTip.Child = $ModeTipR
 $ModeTip.Add_Opened({ try { $ModeTip.HorizontalOffset = $ModeInf.ActualWidth - $ModeTipR.ActualWidth } catch {} })
-$ModeInf.Add_MouseEnter({ try { $ModeInf.Opacity = 1; $ModeTip.IsOpen = $true } catch {} })
-$ModeInf.Add_MouseLeave({ try { $ModeInf.Opacity = 0.55; $ModeTip.IsOpen = $false } catch {} })
+$ModeB.Add_MouseEnter({ try { $ModeInf.Opacity = 1; $ModeTip.IsOpen = $true } catch {} })
+$ModeB.Add_MouseLeave({ try { $ModeInf.Opacity = 0.55; $ModeTip.IsOpen = $false } catch {} })
 [void]$Chrome.Children.Add($ModeB)
 $script:modeCur = ''; $script:modeH = 0
 function Mode-Paint {
@@ -827,6 +827,7 @@ function Mode-Paint {
     $ModeB.Visibility = 'Collapsed'; $script:modeH = 0; $ModeTip.IsOpen = $false
   }
   try { Place-Win } catch {}
+  try { if ($Pop.IsOpen -and $script:popMode -in @('set', 'tr')) { Build-Menu } } catch {}
 }
 
 $Sv = New-Object System.Windows.Controls.ScrollViewer
@@ -1776,7 +1777,31 @@ function Sx-Step([string]$label, [int]$val, [string]$kind, [string]$suf = '') {
   }
   [void]$d.Children.Add($sp); $b.Child = $d; [void]$popS.Children.Add($b)
 }
-function Sx-Seg($items, $cur, [string]$kind) {
+function Sx-ModeNote {
+  $nm = [string]$script:modeCur; if (-not $nm) { return }
+  $pvp = ($nm -match '전장|투기장')
+  $c = $(if ($pvp) { @('D64A3A', 'FFB3A8', ($nm + '모드')) } else { @('9A72E6', 'D6C4FF', '인던모드') })
+  $ib = Br ('#FF' + $c[1])
+  $bd = New-Object System.Windows.Controls.Border; $bd.CornerRadius = New-Object System.Windows.CornerRadius(7); $bd.BorderThickness = New-Object System.Windows.Thickness(1); $bd.BorderBrush = Br ('#70' + $c[0])
+  $gb = New-Object System.Windows.Media.LinearGradientBrush(([System.Windows.Media.ColorConverter]::ConvertFromString('#59' + $c[0])), ([System.Windows.Media.ColorConverter]::ConvertFromString('#14' + $c[0])), 0.0); $gb.Freeze(); $bd.Background = $gb
+  $bd.Padding = New-Object System.Windows.Thickness(10, 7, 10, 8); $bd.Margin = New-Object System.Windows.Thickness(0, 0, 0, 6)
+  $g = New-Object System.Windows.Controls.Grid
+  [void]$g.ColumnDefinitions.Add((New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = [System.Windows.GridLength]::Auto }))
+  [void]$g.ColumnDefinitions.Add((New-Object System.Windows.Controls.ColumnDefinition))
+  $ic = New-Object System.Windows.Shapes.Path; $ic.Width = 12; $ic.Height = 13; $ic.Stretch = 'Uniform'; $ic.VerticalAlignment = 'Top'; $ic.Margin = New-Object System.Windows.Thickness(0, 2, 8, 0)
+  if ($pvp) { $ic.Data = [System.Windows.Media.Geometry]::Parse('M1.5,1.5 L10.5,10.5 M10.5,1.5 L1.5,10.5 M1,8 L4,11 M8,11 L11,8'); $ic.Stroke = $ib; $ic.StrokeThickness = 1.6 }
+  else { $ic.Data = [System.Windows.Media.Geometry]::Parse('M6,0.5 L11.2,2.4 L11.2,6.2 C11.2,9.3 9,11.4 6,12.5 C3,11.4 0.8,9.3 0.8,6.2 L0.8,2.4 Z'); $ic.Fill = $ib }
+  [void]$g.Children.Add($ic)
+  $sp = New-Object System.Windows.Controls.StackPanel; [System.Windows.Controls.Grid]::SetColumn($sp, 1); [void]$g.Children.Add($sp)
+  $t1 = TB ($c[2] + ' · 지금은 기본 대화창 같이 쓰기로 바뀌었어요') 11.5 $ib; $t1.TextWrapping = 'Wrap'; [void]$sp.Children.Add($t1)
+  $t2 = TB '인던/전장/투기장 모드가 종료되면 자동으로 원래 설정으로 돌아가요' 10.5 (Br '#D9CFCFCF'); $t2.TextWrapping = 'Wrap'; $t2.Margin = New-Object System.Windows.Thickness(0, 3, 0, 0); [void]$sp.Children.Add($t2)
+  $ln = New-Object System.Windows.Controls.Border; $ln.Height = 1; $ln.Background = Br '#1AFFFFFF'; $ln.Margin = New-Object System.Windows.Thickness(0, 7, 0, 7); [void]$sp.Children.Add($ln)
+  $eh = TB ($c[2] + '에서는 왜 함께 쓰나요?') 11.5 $ib; $eh.Margin = New-Object System.Windows.Thickness(0, 0, 0, 4); [void]$sp.Children.Add($eh)
+  foreach ($mt in @('와우는 인던 보스전·레이드·전장·투기장에서 채팅을 암호화해서 보내요. 그래서 평소 방식으로는 번역할 수 없고, 기본대화창을 함께 쓰는 모드에서만 번역돼요.', '기본대화창을 가리면 번역이 안 돼요.')) { $p0 = TB $mt 10.8 (Br '#FFD8D2C2'); $p0.TextWrapping = 'Wrap'; $p0.LineHeight = 17; $p0.Margin = New-Object System.Windows.Thickness(0, 0, 0, 5); [void]$sp.Children.Add($p0) }
+  $bd.Child = $g
+  [void]$popS.Children.Add($bd)
+}
+function Sx-Seg($items, $cur, [string]$kind, [bool]$lock = $false) {
   $ug = New-Object System.Windows.Controls.Primitives.UniformGrid; $ug.Columns = @($items).Count; $ug.Rows = 1
   $best = $null; $bd = 1e9; foreach ($it in $items) { $dd = [math]::Abs([double]$it[0] - [double]$cur); if ($it[0] -eq 0 -and $cur -ne 0) { $dd = 1e8 }; if ($dd -lt $bd) { $bd = $dd; $best = $it[0] } }
   foreach ($it in $items) {
@@ -1784,17 +1809,25 @@ function Sx-Seg($items, $cur, [string]$kind) {
     $b = New-Object System.Windows.Controls.Border; $b.Height = 30; $b.CornerRadius = New-Object System.Windows.CornerRadius(6); $b.Margin = New-Object System.Windows.Thickness(0, 0, 5, 0)
     $b.Background = $(if ($on) { Br '#E6B98E5F' } else { Br '#0DFFFFFF' })
     $l = TB $it[1] 11.5 $(if ($on) { Br '#FF141414' } else { Br '#FFB8B8B8' }); $l.FontWeight = 'Bold'; $l.HorizontalAlignment = 'Center'; $l.VerticalAlignment = 'Center'
-    if (@($it).Count -gt 2 -and [string]$it[2] -eq 'new') {
+    if ($lock) { $b.Opacity = 0.32 }
+    if (@($it).Count -gt 2 -and [string]$it[2] -eq 'new' -and -not $lock) {
       $gd = New-Object System.Windows.Controls.Grid; [void]$gd.Children.Add($l)
       $nb = New-Object System.Windows.Controls.Border; $nb.Background = Br '#FFE0B95A'; $nb.CornerRadius = New-Object System.Windows.CornerRadius(3); $nb.Height = 12; $nb.Padding = New-Object System.Windows.Thickness(4, 0, 4, 0)
       $nb.HorizontalAlignment = 'Right'; $nb.VerticalAlignment = 'Top'; $nb.Margin = New-Object System.Windows.Thickness(0, -6, -4, 0); $nb.IsHitTestVisible = $false
       $nt = TB 'NEW' 7.5 (Br '#FF141518'); $nt.FontWeight = 'Bold'; $nt.VerticalAlignment = 'Center'; $nb.Child = $nt
       [void]$gd.Children.Add($nb); $b.Child = $gd
     } else { $b.Child = $l }
-    Sx-Click $b @{ kind = $kind; v = $it[0] }
+    if (-not $lock) { Sx-Click $b @{ kind = $kind; v = $it[0] } }
     [void]$ug.Children.Add($b)
   }
-  [void]$popS.Children.Add($ug)
+  if ($lock) {
+    $lg = New-Object System.Windows.Controls.Grid; [void]$lg.Children.Add($ug)
+    $lc = $(if ([string]$script:modeCur -match '전장|투기장') { 'FFB3A8' } else { 'D6C4FF' })
+    $lk = New-Object System.Windows.Shapes.Path; $lk.Data = [System.Windows.Media.Geometry]::Parse('M1,6 L11,6 L11,13.5 L1,13.5 Z M3.3,6 L3.3,4.2 A2.7,2.7 0 0 1 8.7,4.2 L8.7,6'); $lk.Fill = Br ('#FF' + $lc); $lk.Stroke = Br ('#FF' + $lc); $lk.StrokeThickness = 1.6
+    $lk.Width = 11; $lk.Height = 13; $lk.Stretch = 'Uniform'; $lk.HorizontalAlignment = 'Center'; $lk.VerticalAlignment = 'Center'; $lk.IsHitTestVisible = $false
+    [void]$lg.Children.Add($lk)
+    [void]$popS.Children.Add($lg)
+  } else { [void]$popS.Children.Add($ug) }
 }
 function Sx-Slider([double]$v01) {
   $g = New-Object System.Windows.Controls.Grid; $g.Height = 22; $g.Background = Br '#01000000'; $g.Cursor = [System.Windows.Input.Cursors]::Hand; $g.Margin = New-Object System.Windows.Thickness(0, 0, 0, 2)
@@ -1837,7 +1870,8 @@ function Build-Menu {
   [void]$popS.Children.Add($ug)
   if (LC-Note) { $lcn = TB '디스코드 음성(영어)이 시작되면 캡션창은 잠시 후 사라집니다' 10.5 (Br '#FFFFB36B'); $lcn.TextWrapping = 'Wrap'; $lcn.Margin = New-Object System.Windows.Thickness(2, -2, 0, 4); [void]$popS.Children.Add($lcn) }
   Sx-Head '대화창 기본설정'
-  Sx-Seg @(@(0, '낭만 대화창'), @(1, '와우 기본 대화창 같이 쓰기', 'new')) $(if ([bool]$S.chatDual) { 1 } else { 0 }) 'chatdual'
+  if ($script:modeCur) { Sx-ModeNote; Sx-Seg @(@(0, '낭만 대화창'), @(1, '와우 기본 대화창 같이 쓰기', 'new')) 1 'chatdual' $true }
+  else { Sx-Seg @(@(0, '낭만 대화창'), @(1, '와우 기본 대화창 같이 쓰기', 'new')) $(if ([bool]$S.chatDual) { 1 } else { 0 }) 'chatdual' }
   Sx-Head '번역할 대화' '모든 탭 공통' '' $false
   $wp = New-Object System.Windows.Controls.WrapPanel
   $och = @(); foreach ($j in @($script:Chans.joined)) { $b0 = [string](Cen-ChBase $j.name); if (-not $b0) { continue }; if ((TrCat 'CHANNEL' $b0) -ne 'otherch') { continue }; if (@($och | Where-Object { $_.b -eq $b0 }).Count -gt 0) { continue }; $och += @{ n = $j.n; b = $b0 } }
@@ -3783,6 +3817,18 @@ function Build-Eng {
   for ($j = 0; $j -lt $n; $j++) { $dot = New-Object System.Windows.Controls.Border; $dot.Height = 5; $dot.Width = $(if ($j -eq $i) { 14 } else { 5 }); $dot.CornerRadius = New-Object System.Windows.CornerRadius(2.5); $dot.Margin = New-Object System.Windows.Thickness(2, 0, 2, 0); $dot.Background = $(if ($j -eq $i) { $GOLD } else { Br '#40FFFFFF' }); [void]$dp.Children.Add($dot) }
   [void]$popS.Children.Add($dp)
 }
+$script:noteDir = ''
+try { $nf = Join-Path $Dir 'note.dir'; if (Test-Path -LiteralPath $nf) { $script:noteDir = ([IO.File]::ReadAllText($nf)).Trim() } } catch {}
+function Note-Log([string]$k, [string]$who, [string]$en, [string]$ko) {
+  if (-not $script:noteDir -or -not $en -or -not $ko) { return }
+  try {
+    if (-not [IO.Directory]::Exists($script:noteDir)) { return }
+    $now = [DateTime]::Now
+    $f = Join-Path $script:noteDir ($now.ToString('yyyy-MM-dd') + '.jsonl')
+    $j = [ordered]@{ at = $now.ToString('HH:mm:ss'); k = $k; who = $who; en = $en; ko = $ko } | ConvertTo-Json -Compress
+    [IO.File]::AppendAllText($f, $j + "`n", (New-Object Text.UTF8Encoding $false))
+  } catch {}
+}
 function Done-In($L, $res) {
   $lang = [string]$res.lang; $ko = [string]$res.ko
   if (-not $ko -or $lang -eq 'KO') { return }
@@ -3795,6 +3841,7 @@ function Done-In($L, $res) {
   Set-Sub $L $lang (Plain $r.msg)
   if ($L.feed) { Feed-Tr $L.feed $ko (Plain $r.msg) }
   try { Eng-Note $L $lang $ko } catch { Log "영어 카드 모으기: $_" }
+  if ($script:noteDir -and -not $r.me -and -not $r.test) { Note-Log 'in' ([string]$r.sender) (Plain $r.msg) $ko }
 }
 function Out-Lang($tg) {
   $k = Out-Key $tg
@@ -4537,6 +4584,7 @@ function Finish-Send($tg, $ko, $out) {
   try { $ck = Ctx-Key @{ t = [string]$tg.t; cname = [string]$tg.cname; sender = [string]$tg.name }; if ($ck) { if (-not $CtxBuf[$ck]) { $CtxBuf[$ck] = New-Object System.Collections.ArrayList }; [void]$CtxBuf[$ck].Add(@{ at = [DateTime]::Now; who = '나'; s = ('나: ' + $ko) }); while ($CtxBuf[$ck].Count -gt 20) { $CtxBuf[$ck].RemoveAt(0) } } } catch {}
   $state.sending = $false
   $Sent[(Link-Show $out).Trim()] = $ko
+  if ($script:noteDir) { Note-Log 'out' ([string]$tg.name) ((Link-Show $out).Trim()) $ko }
   $pre = Prefix-For $tg
   $g = Link-Game (Link-Tok $ko) $out
   if (-not $script:dualCur) { Exit-Input $true }
@@ -6697,7 +6745,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 303
+$APPV = 304
 $APPVS = '{0}.{1:00}' -f [math]::Floor($APPV / 100), ($APPV % 100)
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
@@ -7273,6 +7321,7 @@ function Voice-Show([string]$ko, [string]$en) {
   $ko = ([string]$ko -replace '\s*/(no_?think|노_?\S*)\s*', ' ').Trim()
   if ($ko -match '아래는 번역할|번역할 채팅 원문|원문이 |ko를|군말|너에게 하는 말') { Log ("음성 번역에 지시문이 섞여 나와 원문으로 보여 줌: " + $en); $ko = [string]$en }
   if (-not $ko) { return }
+  if ($script:noteDir) { Note-Log 'voice' '' $en $ko }
   try { $VL = Add-Line @{ kind = 'S'; col = 'ffe9b8'; text = ('[음성] ' + $ko) }; Set-Sub $VL $null $en } catch { Log "음성 목록: $_" }
   if (($state.off -and -not [bool]$state.bgOcr) -or $S.voiceCen -eq $false -or -not $Feed.geo -or $Feed.geo.edit) { return }
   Feed-Make

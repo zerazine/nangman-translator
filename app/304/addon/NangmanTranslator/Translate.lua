@@ -1264,8 +1264,16 @@ do
     C_Timer.After(0.5, function() push("KT", id, ct, tg, text) end)
     return true
   end
+  local function closeAfter(eb)
+    C_Timer.After(0, function()
+      if not eb:HasFocus() or (eb:GetText() or "") ~= "" then return end
+      local f = ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat)
+      if f then pcall(f, eb) else pcall(eb.ClearFocus, eb) end
+    end)
+  end
   local function preSend(eb)
     if not eb or not eb.GetText then return end
+    closeAfter(eb)
     local t = eb:GetText()
     if type(t) ~= "string" or t == "" or secret(t) then return end
     local hit, at = inner(t)
