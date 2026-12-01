@@ -1243,10 +1243,16 @@ do
   local koSeen = {}
   do
     local kf = CreateFrame("Frame")
-    for _, e in ipairs({ "CHAT_MSG_WHISPER", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_GUILD", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_CHANNEL" }) do pcall(kf.RegisterEvent, kf, e) end
-    kf:SetScript("OnEvent", function(_, _, msg, who)
-      if type(msg) ~= "string" or type(who) ~= "string" or secret(msg) or secret(who) then return end
+    for _, e in ipairs({ "CHAT_MSG_WHISPER", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_GUILD", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_CHANNEL" }) do pcall(kf.RegisterEvent, kf, e) end
+    kf:SetScript("OnEvent", function(_, e, msg, who, ...)
+      if type(msg) ~= "string" or secret(msg) then return end
       if not msg:find("[\234-\237][\128-\191][\128-\191]") then return end
+      if e == "CHAT_MSG_BN_WHISPER" then
+        local bid = select(11, ...)
+        if type(bid) == "number" and not secret(bid) then koSeen["bn:" .. bid] = true end
+        return
+      end
+      if type(who) ~= "string" or secret(who) then return end
       local l = who:lower()
       koSeen[l] = true
       koSeen[(l:gsub("%-.*$", ""))] = true
@@ -1281,6 +1287,7 @@ do
       if secret(target) or target == nil or not BNet_GetBNetIDAccount then return false end
       local okB, id = pcall(BNet_GetBNetIDAccount, target)
       if not okB or not id or secret(id) then return false end
+      if koSeen["bn:" .. tostring(id)] then return false end
       tg = tostring(id)
     end
     ksN = ksN + 1
