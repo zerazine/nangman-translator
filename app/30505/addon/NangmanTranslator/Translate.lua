@@ -168,7 +168,7 @@ local function chanDisp(n)
   if n:find("^Community:") then
     local r
     local res = ChatFrame_ResolveChannelName or (ChatFrameUtil and ChatFrameUtil.ResolveChannelName)
-    if res then local ok, v = pcall(res, n) if ok and type(v) == "string" and v ~= "" and not secret(v) then r = v end end
+    if res then local ok, v = pcall(res, n) if ok and type(v) == "string" and not secret(v) and v ~= "" then r = v end end
     if (not r or r == n) and C_Club and C_Club.GetClubInfo then
       local cid, sid = n:match("^Community:(%d+):(%d+)")
       if cid then
@@ -291,7 +291,7 @@ do
   local cf = CreateFrame("Frame")
   for e in pairs(CAT) do pcall(cf.RegisterEvent, cf, e) end
   NT.onEvent(cf, function(_, e, msg)
-    if type(msg) == "string" and msg ~= "" and not secret(msg) then catOf[#catOf + 1] = { msg, CAT[e], GetTime() } end
+    if type(msg) == "string" and not secret(msg) and msg ~= "" then catOf[#catOf + 1] = { msg, CAT[e], GetTime() } end
   end)
 end
 local function catFor(text, now)
@@ -1065,7 +1065,7 @@ do
     local off = ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat)
     if off then pcall(off, eb) else pcall(eb.ClearFocus, eb) end
     if ct == "BN_WHISPER" and tell and tell ~= "" and NT.bnTell and NT.bnTell(tell) then
-    elseif (ct == "WHISPER" or ct == "BN_WHISPER") and type(tell) == "string" and tell ~= "" and not secret(tell) then push("R", tell) end
+    elseif (ct == "WHISPER" or ct == "BN_WHISPER") and type(tell) == "string" and not secret(tell) and tell ~= "" then push("R", tell) end
     push("M", plain)
     for _, l in ipairs(links) do if T.linkSend then pcall(T.linkSend, l) end end
   end
@@ -1267,9 +1267,9 @@ do
     local function tok(l) local id = T.linkSend and T.linkSend(l) return id and ("{L" .. id .. "}") or "" end
     local text = msg:gsub("(|c[^|]*|H.-|h.-|h|r)", tok):gsub("(|H.-|h.-|h)", tok)
     local tg = ""
-    if (ct == "WHISPER" or ct == "CHANNEL") and target ~= nil and not secret(target) then tg = tostring(target) end
+    if (ct == "WHISPER" or ct == "CHANNEL") and not secret(target) and target ~= nil then tg = tostring(target) end
     if ct == "BN_WHISPER" then
-      if target == nil or secret(target) or not BNet_GetBNetIDAccount then return false end
+      if secret(target) or target == nil or not BNet_GetBNetIDAccount then return false end
       local okB, id = pcall(BNet_GetBNetIDAccount, target)
       if not okB or not id or secret(id) then return false end
       tg = tostring(id)
