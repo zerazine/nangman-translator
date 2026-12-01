@@ -1,12 +1,12 @@
 {
- "v": 304,
- "ver": "3.04",
+ "v": 305,
+ "ver": "3.05",
  "date": "2026-12-01",
  "files": [
   {
    "p": "app/NangmanTranslator.ps1",
-   "sha256": "36c90e48e33553306c048032f17e665277cae4ee6042634ce031e4882ea8cec3",
-   "size": 661907
+   "sha256": "5d0c23dbc42177089b437865c052cacb93d2b3173b5775a4ccbb289fd962a81f",
+   "size": 663604
   },
   {
    "p": "app/ModelGet.ps1",
@@ -70,8 +70,8 @@
   },
   {
    "p": "addon/NangmanTranslator/Chat.lua",
-   "sha256": "54e153983748522631f4fe7690ce935bce74e60baff0f9126490f35e50d2c8e5",
-   "size": 149875
+   "sha256": "4bbb2984cb7ebfab7447fbdd727028be9179f772cbd216bcfab5410b3da2a9f6",
+   "size": 150033
   },
   {
    "p": "addon/NangmanTranslator/Core.lua",
@@ -110,8 +110,8 @@
   },
   {
    "p": "addon/NangmanTranslator/Translate.lua",
-   "sha256": "f6d54f69fee89a8d08886298b081b45f6bf6f04cc31078f51709e19c9a3ae184",
-   "size": 60005
+   "sha256": "b21261ad90b8cfd5e9b9542e90f0e15007c014a3923624064490377f7d478a6f",
+   "size": 60514
   },
   {
    "p": "addon/NangmanTranslator/media/GJ_Binggrae.ttf",

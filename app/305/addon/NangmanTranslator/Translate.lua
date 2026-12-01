@@ -1117,14 +1117,16 @@ do
     local nm = MODE[typ]
     if not (NT.setDual and NT.chatDualOn) then return end
     if nm then
-      if d.modeNm == nm then return end
+      local fresh = d.modeNm ~= nm
       d.modeNm = nm
       if not d.autoDual and not NT.chatDualOn() and (d.on or d.bgOff) then
         d.autoDual = true
         NT.setDual(true)
         if NT.dualPlace then pcall(NT.dualPlace, true) C_Timer.After(2, function() if db().autoDual then pcall(NT.dualPlace, true) end end) end
       end
-      if NT.alive and NT.alive() then push("MD", nm) else NT.say(((nm == "전장" or nm == "투기장") and nm or "인던") .. "모드 시작") end
+      if fresh then
+        if NT.alive and NT.alive() then push("MD", nm) else NT.say(((nm == "전장" or nm == "투기장") and nm or "인던") .. "모드 시작") end
+      end
     elseif d.modeNm or d.autoDual then
       local was = d.modeNm
       d.modeNm = nil
@@ -1161,6 +1163,19 @@ do
     if d.lockOff and GetTime() - lockAt > 15 then leave() end
   end
   NT.onEvent(bf, function() C_Timer.After(1, function() pcall(check) end) end)
+  local dsN = 0
+  C_Timer.NewTicker(2, function()
+    if not InCombatLockdown() then
+      local _, typ = IsInInstance()
+      local ok, err = pcall(auto, typ)
+      if not ok and err ~= T.autoErr then T.autoErr = err push("ER", "auto " .. tostring(err)) end
+    end
+    if NT.chatDualOn and NT.alive and NT.alive() then
+      dsN = dsN + 1
+      local dv = NT.chatDualOn() and "1" or "0"
+      if dv ~= T.dsSent or dsN % 8 == 0 then T.dsSent = dv push("DS", dv) end
+    end
+  end)
 end
 
 do

@@ -990,6 +990,7 @@ function Rp-Act([string]$a) {
     default { $RpPop.IsOpen = $false }
   }
 }
+function Rp-Raise { try { if ($RpPop.IsOpen -and $RpPop.Child) { $hs = [System.Windows.PresentationSource]::FromVisual($RpPop.Child); if ($hs) { [void][FTRK.Zo]::SetWindowPos($hs.Handle, [IntPtr](-1), 0, 0, 0, 0, 0x13) } } } catch {} }
 function Rp-FixBox($L) {
   if (-not (Rp-Can $L)) { $RpPop.IsOpen = $false; return }
   $RpS.Children.Clear(); $RpB.Width = 330; $RpB.Padding = New-Object System.Windows.Thickness(14, 10, 14, 10)
@@ -1020,7 +1021,8 @@ function Rp-FixBox($L) {
   $RpPop.StaysOpen = $true
   if (-not $RpPop.IsOpen) { $RpPop.IsOpen = $true }
   try { [FTR]::NoActivate($script:hwnd, $false); [FTR]::Focus($script:hwnd); $win.Activate() | Out-Null } catch {}
-  $win.Dispatcher.BeginInvoke([Action]{ try { $script:rpBox.Focus() | Out-Null; [System.Windows.Input.Keyboard]::Focus($script:rpBox) | Out-Null } catch {} }, [System.Windows.Threading.DispatcherPriority]::Input) | Out-Null
+  Rp-Raise
+  $win.Dispatcher.BeginInvoke([Action]{ try { Rp-Raise; $script:rpBox.Focus() | Out-Null; [System.Windows.Input.Keyboard]::Focus($script:rpBox) | Out-Null } catch {} }, [System.Windows.Threading.DispatcherPriority]::Input) | Out-Null
 }
 $script:rpWasOpen = $false
 [void]$Outer.Children.Add($Sv)
@@ -4002,6 +4004,7 @@ function Handle($line) {
       else { $state.vis = $v; $state.visHeld = $false }
     }
     'Z' { try { UW-Parse $(if ($f.Count -gt 1) { (($f[1..($f.Count - 1)]) -join ' ') } else { '' }) } catch { Log "떨어진 창: $_" } }
+    'DS' { $dw = ([string]$f[1] -eq '1'); if ([bool]$S.chatDual -ne $dw) { Dbg ('대화창 모드 맞춤: 게임은 ' + $(if ($dw) { '함께 쓰기' } else { '낭만' })); $script:fromGame = $true; try { $S.chatDual = $dw; $S.uiVer = [int64][DateTimeOffset]::UtcNow.ToUnixTimeSeconds(); Sync-Game; Save-Cfg; try { if ($Pop.IsOpen -and $script:popMode -in @('set', 'tr')) { Build-Menu } } catch {} } finally { $script:fromGame = $false } } }
     'MD' { $script:modeNote = [string]$f[1]; $script:modeAt = [DateTime]::Now; $script:tipMode = '' }
     'MM' { $nm = $(if ($f.Count -gt 1) { (($f[1..($f.Count - 1)]) -join ' ').Trim() } else { '' }); if ($nm -ne [string]$script:modeCur) { $script:modeCur = $nm; try { Mode-Paint } catch { Log "모드 표시: $_" } } }
     'CR' { Comm-Read $f }
@@ -4499,8 +4502,11 @@ $script:dualQ = New-Object System.Collections.ArrayList
 $script:dualCur = $false
 function Dual-Send([string]$t, [string]$who, [string]$txt) {
   $txt = (Jamo-Fix $txt).Trim()
-  if (-not $txt -or -not $t) { return }
-  if ($state.sending) { [void]$script:dualQ.Add(@($t, $who, $txt)); return }
+  if (-not $txt -or -not $t) { Dbg ('기본창 보내기: 빈 글이라 건너뜀 · ' + $t); return }
+  if ($state.sending) {
+    if ($script:sendingAt -and ([DateTime]::Now - $script:sendingAt).TotalSeconds -gt 20) { Dbg '기본창 보내기: 앞 번역이 20초 넘게 안 끝나서 풀고 진행'; $state.sending = $false }
+    else { [void]$script:dualQ.Add(@($t, $who, $txt)); Dbg ('기본창 보내기: 앞 글 번역 중이라 줄 세움 · ' + $script:dualQ.Count); return }
+  }
   $tg = $null
   switch -Regex ($t) {
     '^WHISPER$' { $tg = Tell-Tg $who }
@@ -4518,7 +4524,7 @@ function Dual-Send([string]$t, [string]$who, [string]$txt) {
     if ($lg -eq 'EN') { $wq = Word-Out $txt; if ($wq) { Finish-Send $tg $txt $wq; return } }
     $core = Link-Core $txt; $task = Gem-Send ((Sys-Out $lg $core) + (Slang-Out $core) + (Out-Ctx $tg $txt)) $core $false 'out'
     if (-not $task) { Dual-Fail $txt '번역 엔진 연결 안 됨' $tg; return }
-    $state.sending = $true
+    $state.sending = $true; $script:sendingAt = [DateTime]::Now
     [void]$Pending.Add(@{ kind = 'send'; task = $task; src = $txt; lang = $lg; tg = $tg; dual = $true })
   } finally { $script:dualCur = $false; if (-not $state.sending) { Dual-Next } }
 }
@@ -4633,7 +4639,8 @@ $SwT.Interval = [TimeSpan]::FromMilliseconds(30)
 $SwT.Add_Tick({
   try {
     if ($script:swQ.Count -eq 0) { $SwT.Stop(); return }
-    if ($script:inSend) { return }
+    if ($script:inSend) { if (-not $script:inSendAt) { $script:inSendAt = [DateTime]::Now } elseif (([DateTime]::Now - $script:inSendAt).TotalSeconds -gt 20) { Log '보내기: 앞 보내기가 20초 넘게 안 끝나서 풀고 진행'; $script:inSend = $false; $script:inSendAt = $null }; return }
+    $script:inSendAt = $null
     $q = $script:swQ[0]
     if ((Dual-On) -and $state.editing) { if (-not $q.waitAt) { $q.waitAt = [DateTime]::Now; Dbg '보내기: 와우 입력창에 쓰는 중 → 다 쓰면 보냄' }; if (([DateTime]::Now - $q.waitAt).TotalSeconds -lt 30) { $q.up = $null; return } }
     $other = ($state.kb -and -not $state.editing)
@@ -4979,6 +4986,7 @@ function Place-Win {
   if ($script:placed -ne $key) {
     $script:placed = $key
     [FTR]::Place($script:hwnd, $cr[0] + $g.x, $cr[1] + $g.y - $topPx, $g.w + 2, $g.h + $topPx + 2)
+    if ($RpPop.IsOpen) { Rp-Raise }
   }
 }
 
@@ -6745,7 +6753,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 304
+$APPV = 305
 $APPVS = '{0}.{1:00}' -f [math]::Floor($APPV / 100), ($APPV % 100)
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
@@ -8001,7 +8009,10 @@ $SaveT.Interval = [TimeSpan]::FromMinutes(2)
 $SaveT.Add_Tick({ Save-Cfg })
 $StT = New-Object Windows.Threading.DispatcherTimer
 $StT.Interval = [TimeSpan]::FromSeconds(20)
-$StT.Add_Tick({ Dbg ("상태: 신호 {0} · 놓침 {1} · {2} · 입력중 {3} · 보내는중 {4} · 대기 {5}" -f [FTR]::Packets, [FTR]::Drops, [FTR]::Status, $state.inputOn, $state.sending, $Pending.Count) })
+$StT.Add_Tick({
+  Dbg ("상태: 신호 {0} · 놓침 {1} · {2} · 입력중 {3} · 보내는중 {4} · 대기 {5} · 보낼줄 {6} · 기본창줄 {7}" -f [FTR]::Packets, [FTR]::Drops, [FTR]::Status, $state.inputOn, $state.sending, $Pending.Count, $script:swQ.Count, $script:dualQ.Count)
+  try { if (-not $state.sending -and $script:dualQ.Count -gt 0) { Dbg '기본창 보내기: 줄 선 글 이어서 보냄'; Dual-Next } } catch { Log "기본창 이어 보내기: $_" }
+})
 
 Select-Tab ([string]$S.tab)
 Paint-Status

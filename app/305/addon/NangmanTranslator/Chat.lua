@@ -1133,10 +1133,11 @@ do
     v = v and true or false
     if (cc.dual and true or false) == v then return end
     cc.dual = v
-    if NT.syncNative then NT.syncNative() end
-    uiVer() lookSave()
+    if NT.syncNative then pcall(NT.syncNative) end
+    uiVer() pcall(lookSave)
     pcall(NT.dualPlace, v)
     toPC("ui", "dual", v and "1" or "0")
+    for _, d in ipairs({ 0.3, 1, 2.5 }) do C_Timer.After(d, function() if NT.push then pcall(NT.push, "DS", cfg().dual and "1" or "0") end end) end
   end
   local function udSwap(on)
     for _, w in ipairs(UD.list()) do
