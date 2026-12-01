@@ -261,6 +261,7 @@ local function onChatEv(_, ev, msg, sender, lang, chanStr, target, flags, zoneId
   local f = { "C", t, cnum, cname, sender or "", classHex(guid), col and hexOf(col.r, col.g, col.b) or "ffffff", msg or "", me, 0, lineNo }
   ((me ~= 1 and (t == "CHANNEL" or t == "SAY" or t == "YELL" or t == "EMOTE")) and pushMid or push)(f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], SID, "0")
   remember(f)
+  if t ~= "CHANNEL" then C_Timer.After(1.2, function() pushMid(f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], SID, "2") end) end
 end
 local function pkv(...) return select("#", ...), { ... } end
 NT.onEvent(evf, function(self, ev, ...)

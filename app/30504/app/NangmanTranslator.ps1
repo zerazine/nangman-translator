@@ -3872,7 +3872,8 @@ function Clear-CharChat {
 function Handle($line) {
   $f = $line.Split("`t")
   $isReplay = ($f[0] -eq 'C' -and $f.Count -gt 12 -and $f[12] -eq '1')
-  if ($f[0] -ne 'P' -and $f[0] -ne 'G' -and -not $isReplay) { Dbg ($line.Substring(0, [math]::Min(160, $line.Length))) }
+  $isRetry = ($f[0] -eq 'C' -and $f.Count -gt 12 -and $f[12] -eq '2')
+  if ($f[0] -ne 'P' -and $f[0] -ne 'G' -and -not $isReplay -and -not $isRetry) { Dbg ($line.Substring(0, [math]::Min(160, $line.Length))) }
   switch ($f[0]) {
     'P' {
       $state.off = $false; $state.bgOcr = $false
@@ -4037,8 +4038,8 @@ function Handle($line) {
         if ($SeenC.Contains($key)) { return }
         if ($SeenC.Count -gt 5000) { $SeenC.Clear() }
         [void]$SeenC.Add($key)
-        if ($isReplay) {
-          Dbg ('다시 받음(놓쳤던 대화): ' + $line.Substring(0, [math]::Min(140, $line.Length)))
+        if ($isReplay -or $isRetry) {
+          Dbg ($(if ($isRetry) { '다시 받음(바로): ' } else { '다시 받음(놓쳤던 대화): ' }) + $line.Substring(0, [math]::Min(140, $line.Length)))
           foreach ($o in $LineList) { if ($o.rec.sid -eq $rec.sid -and $o.rec.no -gt $rec.no) { $before = $o; break } }
         }
       }
@@ -6206,7 +6207,7 @@ function Bar-Make {
   $miHide.Add_Click({ param($snd, $ev) try { $S.barAuto = [bool]$snd.IsChecked; Save-Cfg; $Bar.hovAt = [DateTime]::Now } catch { Log "자동 숨기기 메뉴: $_" } })
   $miLock = New-Object System.Windows.Controls.MenuItem; $lkRow = Menu-Row '도우미 바 위치 고정'; $miLock.Header = $lkRow.g; $miLock.IsCheckable = $true; $miLock.ToolTip = '끄면 끌어서 옮길 수 있어요'
   $miLock.Add_Click({ param($snd, $ev) try { $S.barFree = -not [bool]$snd.IsChecked; Save-Cfg; Bar-LockLook } catch { Log "위치 고정 메뉴: $_" } })
-  $lkHome = Menu-Btn '처음 자리로' 'line' { try { $S.Remove('barDx'); $S.Remove('barDy'); Save-Cfg; $Bar.at = [DateTime]::MinValue; Bar-Tick; $Bar.lkHome.Visibility = 'Collapsed' } catch { Log "처음 자리 메뉴: $_" } }
+  $lkHome = Menu-Btn '처음 자리로' 'line' { try { if ($script:hubOn) { [IO.File]::WriteAllText((Join-Path $Dir '도우미자리.flag'), '1'); return }; $S.Remove('barDx'); $S.Remove('barDy'); Save-Cfg; $Bar.at = [DateTime]::MinValue; Bar-Tick; $Bar.lkHome.Visibility = 'Collapsed' } catch { Log "처음 자리 메뉴: $_" } }
   [void]$lkRow.r.Children.Add($lkHome)
   $miObs = New-Object System.Windows.Controls.MenuItem; $miObs.IsCheckable = $true; $miObs.StaysOpenOnClick = $true
   $obRow = Menu-Row '방송 화면 내보내기 (OBS)'; $miObs.Header = $obRow.g; $miObs.ToolTip = 'OBS 브라우저 소스로 번역창과 설정창이 방송 화면에 같이 나와요'
@@ -6257,7 +6258,7 @@ function Bar-Make {
     return ($d -replace '-', '.')
   }
   [void]$cm.Items.Add($miV); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miA); [void]$cm.Items.Add($miU); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miHide); [void]$cm.Items.Add($miLock); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miObs); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miH); [void]$cm.Items.Add($miR); [void]$cm.Items.Add($miDon)
-  $cm.Add_Opened({ try { $Bar.miVi.Child = (Menu-Info '낭만타우렌 번역기' ('버전 ' + $(if ($Tier -eq 'high') { $(if ([string]$S.localModel -match 'v2' -or (Mdl-HaveSha) -ne $MdlV1Sha) { 'V2 ' } else { 'V1 ' }) } else { '' }) + $APPVS + $(if ($script:noteDir) { '.{0:00}' -f $APPVP } else { '' })) $false) } catch {}; try { $na = $false; try { $na = (([DateTime]::Now - [DateTime]::Parse([string]$S.dictAt)).TotalHours -lt 24) } catch {}; } catch {}; try { Upd-Paint } catch {}; try { $Bar.miA.IsChecked = (Auto-IsOn) } catch {}; try { $Bar.miU.IsChecked = ($S.dictAuto -ne $false) } catch {}; try { $Bar.miHide.IsChecked = [bool]$S.barAuto; $Bar.miLock.IsChecked = -not [bool]$S.barFree; $Bar.lkHome.Visibility = $(if ($null -ne $S.barDx -or $null -ne $S.barDy) { 'Visible' } else { 'Collapsed' }) } catch {}; try { $Bar.miObs.IsChecked = [bool]$S.obsOut; Menu-ObsLook } catch {} })
+  $cm.Add_Opened({ try { $Bar.miVi.Child = (Menu-Info '낭만타우렌 번역기' ('버전 ' + $(if ($Tier -eq 'high') { $(if ([string]$S.localModel -match 'v2' -or (Mdl-HaveSha) -ne $MdlV1Sha) { 'V2 ' } else { 'V1 ' }) } else { '' }) + $APPVS + $(if ($script:noteDir) { '.{0:00}' -f $APPVP } else { '' })) $false) } catch {}; try { $na = $false; try { $na = (([DateTime]::Now - [DateTime]::Parse([string]$S.dictAt)).TotalHours -lt 24) } catch {}; } catch {}; try { Upd-Paint } catch {}; try { $Bar.miA.IsChecked = (Auto-IsOn) } catch {}; try { $Bar.miU.IsChecked = ($S.dictAuto -ne $false) } catch {}; try { $Bar.miHide.IsChecked = [bool]$S.barAuto; $Bar.miLock.IsChecked = -not [bool]$S.barFree; $Bar.lkHome.Visibility = $(if ($script:hubOn -or $null -ne $S.barDx -or $null -ne $S.barDy) { 'Visible' } else { 'Collapsed' }) } catch {}; try { $Bar.miObs.IsChecked = [bool]$S.obsOut; Menu-ObsLook } catch {} })
   $root.ContextMenu = $cm; $Bar.miA = $miA; $Bar.miU = $miU; $Bar.cm = $cm; $Bar.miHide = $miHide; $Bar.miLock = $miLock; $Bar.lkHome = $lkHome; $Bar.miObs = $miObs; $Bar.obCopy = $obCopy; $Bar.obNew = $obNew; $Bar.miVi = $vi0; $Bar.miV = $miV; $Bar.miDV = $miDV; $Bar.updS = $us0; $Bar.updR = $ur0
   $Bar.root = $root
   Drag-Arm $root { [bool]$S.barFree } { try { Bar-SavePos } catch { Log "도우미 바 자리 저장: $_" } } $true
@@ -6915,7 +6916,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30503
+$APPV = 30504
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
