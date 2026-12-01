@@ -3157,6 +3157,14 @@ function Out-List {
   foreach ($b in $script:BE) { if ($b.kind -eq 'ollama') { $L += $b } }
   return ,$L
 }
+function Out-Ext {
+  $L = Out-List
+  foreach ($b in $L) {
+    if ($b.kind -eq 'ollama') { if (-not ($b.st -eq 'down' -or $b.noModel -or $b.full -or $b.broken)) { return $false } }
+    elseif ($b.kind -eq 'gemini' -and (Api-Key)) { return $true }
+  }
+  return $false
+}
 function In-List {
   $L = @(); foreach ($b in $script:BE) { if ($b.kind -eq $(if ($Tier -eq 'low') { 'gemini' } else { 'ollama' })) { $L += $b } }
   return ,$L
@@ -4272,6 +4280,7 @@ $PrevTimer.Add_Tick({
   if (-not $txt -or -not $tg -or -not (Tr-Out $tg) -or (((Link-Tok $txt) -replace '\{L\d+\}', '') -notmatch '[가-힣]')) { $PrevG.Visibility = 'Collapsed'; return }
   $lg = Out-Lang $tg
   if ($lg -eq 'EN') { $wq = Word-Out $txt; if ($wq) { Set-Prev ('→  ' + $wq); $PrevG.Visibility = 'Visible'; return } }
+  if (Out-Ext) { $PrevG.Visibility = 'Collapsed'; return }
   if ($state.prevText -eq $txt -and $state.prevLang -eq $lg -and $state.prevOut) { return }
   $core = Link-Core $txt; $task = Gem-Send ((Sys-Out $lg $core) + (Slang-Out $core) + (Out-Ctx $tg $txt)) $core $false 'out'
   if ($task) { [void]$Pending.Add(@{ kind = 'prev'; task = $task; src = $txt; lang = $lg }) }
@@ -6916,7 +6925,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30507
+$APPV = 30508
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
