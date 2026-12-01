@@ -7,6 +7,8 @@ using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Net;
+using System.Net.Sockets;
 using System.Windows.Interop;
 
 [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("a5cd92ff-29be-454c-8d04-d82879fb3f1b")]
@@ -339,5 +341,54 @@ public static class FTRText {
     var p = new System.Drawing.Drawing2D.GraphicsPath(); float d = rad * 2;
     p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90); p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure();
     return p;
+  }
+}
+
+public static class FTRWeb {
+  static TcpListener lis;
+  static readonly ConcurrentDictionary<string, KeyValuePair<byte[], string>> map = new ConcurrentDictionary<string, KeyValuePair<byte[], string>>();
+  public static int Port = 0;
+  public static void Put(string p, byte[] b, string ct) { map[p] = new KeyValuePair<byte[], string>(b, ct); }
+  public static void Drop(string p) { KeyValuePair<byte[], string> x; map.TryRemove(p, out x); }
+  public static int Start(int basePort) {
+    if (lis != null) return Port;
+    for (int i = 0; i < 10 && lis == null; i++) {
+      try { var l = new TcpListener(IPAddress.Loopback, basePort + i); l.Start(); lis = l; Port = basePort + i; } catch { }
+    }
+    if (lis == null) return 0;
+    var l0 = lis;
+    var th = new Thread(() => {
+      while (true) {
+        TcpClient c;
+        try { c = l0.AcceptTcpClient(); } catch { return; }
+        ThreadPool.QueueUserWorkItem(_ => Serve(c));
+      }
+    });
+    th.IsBackground = true; th.Start();
+    return Port;
+  }
+  public static void Stop() { try { if (lis != null) lis.Stop(); } catch { } lis = null; Port = 0; }
+  static void Serve(TcpClient c) {
+    try {
+      using (c) {
+        c.ReceiveTimeout = 3000; c.SendTimeout = 3000;
+        var s = c.GetStream();
+        var buf = new byte[4096]; int n = 0;
+        while (n < buf.Length) {
+          int r = s.Read(buf, n, buf.Length - n); if (r <= 0) break; n += r;
+          if (Encoding.ASCII.GetString(buf, 0, n).Contains("\r\n\r\n")) break;
+        }
+        string head = Encoding.ASCII.GetString(buf, 0, n);
+        string path = "/";
+        int a = head.IndexOf(' '); if (a > 0) { int b = head.IndexOf(' ', a + 1); if (b > a) path = head.Substring(a + 1, b - a - 1); }
+        int q = path.IndexOf('?'); if (q >= 0) path = path.Substring(0, q);
+        KeyValuePair<byte[], string> x;
+        byte[] body; string ct; string st = "200 OK";
+        if (map.TryGetValue(path, out x)) { body = x.Key; ct = x.Value; }
+        else { body = Encoding.ASCII.GetBytes("not found"); ct = "text/plain"; st = "404 Not Found"; }
+        var hd = Encoding.ASCII.GetBytes("HTTP/1.1 " + st + "\r\nContent-Type: " + ct + "\r\nContent-Length: " + body.Length + "\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n");
+        s.Write(hd, 0, hd.Length); s.Write(body, 0, body.Length);
+      }
+    } catch { }
   }
 }

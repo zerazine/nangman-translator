@@ -201,6 +201,7 @@ public static class FTRVoice {
 
   static AutomationElement lcWin = null, lcText = null;
   static IntPtr lcHwnd = IntPtr.Zero;
+  public static IntPtr LcHandle { get { return lcHwnd; } }
   static int findAt = -100000;
   static bool FindLC() {
     if (lcText != null) return true;

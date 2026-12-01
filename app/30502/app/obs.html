@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>낭만타우렌 번역기 · 방송 화면</title>
+<style>
+@font-face{font-family:FMaple;src:url('/font.ttf') format('truetype');font-weight:700}
+html,body{margin:0;background:transparent;overflow:hidden}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;font-family:FMaple,"Malgun Gothic",sans-serif;font-weight:700}
+.abs{position:absolute}
+#feed{display:flex;flex-direction:column;justify-content:flex-end;text-align:center}
+.fl{white-space:pre-wrap;word-break:break-word;text-shadow:1px 1px 1.5px rgba(51,24,4,.9)}
+.fs{color:#c9c2b0;opacity:.85;text-shadow:1px 1px 1.5px rgba(51,24,4,.9)}
+#lfg{text-shadow:0 0 3px #000,0 0 2px #000,0 0 1px #000;white-space:pre-wrap}
+</style></head><body>
+<div id="stage"><img id="win" class="abs" style="display:none" alt=""><div id="pops"></div><div id="ov"><div id="feed" class="abs"></div><div id="lfg" class="abs"></div></div></div>
+<script>
+const $=id=>document.getElementById(id);
+let S=null, off=0, cw=0, ch=0, winT=0, winBusy=false, winOk=false;
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MIC='<svg viewBox="0 0 11 13" style="height:.95em;width:auto;vertical-align:-.1em;margin-right:.4em;filter:drop-shadow(1px 1px 1px rgba(51,24,4,.9))"><rect x="3" y="0" width="5" height="8" rx="2.5" fill="#FFE09A"/><path d="M1,6.5 A4.5,4.5 0 0 0 10,6.5 M5.5,11 L5.5,13" stroke="#FFE09A" stroke-width="1.3" fill="none"/></svg>';
+const runs=r=>(r||[]).map(x=>x[1]==='mic'?MIC:`<span style="color:#${x[1]}">${esc(x[0])}</span>`).join('');
+const age=at=>(Date.now()+off-at)/1000;
+function fit(){
+  if(!cw||!ch) return;
+  $('stage').style.width=cw+'px'; $('stage').style.height=ch+'px';
+  $('stage').style.transform=`scale(${innerWidth/cw},${innerHeight/ch})`;
+}
+function setH(el,h){ if(el.__h!==h){ el.__h=h; el.innerHTML=h; } }
+function draw(){
+  if(S&&S.cw&&(S.cw!==cw||S.ch!==ch)){ cw=S.cw; ch=S.ch; fit(); }
+  const ov=$('ov');
+  if(!S||!S.on){ ov.style.display='none'; $('win').style.display='none'; winOk=false; drawPops([]); return; }
+  ov.style.display='block';
+  const W=S.win, we=$('win');
+  if(W){
+    const g={display:'block',left:W.x+'px',top:W.y+'px',width:W.w+'px',height:W.h+'px'};
+    if(winOk) Object.assign(we.style,g);
+    if(W.t!==winT&&!winBusy){ const t=W.t; winBusy=true; const pre=new Image(); pre.onload=()=>{ winBusy=false; winT=t; winOk=true; we.src=pre.src; Object.assign(we.style,g); }; pre.onerror=()=>{ winBusy=false; }; pre.src='/trwin.png?'+t; }
+  } else { we.style.display='none'; winOk=false; }
+  drawPops(S.pops||[]);
+  const f=S.feed, fe=$('feed');
+  if(f){
+    const s=f.s;
+    Object.assign(fe.style,{display:'flex',left:f.x+'px',top:(f.y-520*s)+'px',width:f.w+'px',height:(520*s)+'px'});
+    setH(fe,(f.lines||[]).map(L=>{
+      const a=age(L.at), o=a<0.2?a/0.2:a>10?1-(a-10)/0.6:1; if(o<=0) return '';
+      return `<div style="opacity:${Math.max(0,o)};margin-bottom:${10*s}px"><div class="fl" style="font-size:${15*s}px">${runs(L.runs)}</div>`+
+        (L.sub?`<div class="fs" style="font-size:${11.5*s}px;margin-top:${3*s}px">${esc(L.sub)}</div>`:'')+'</div>';
+    }).join(''));
+  } else fe.style.display='none';
+  const g=S.lfg, ge=$('lfg');
+  if(g){
+    const s=g.s, a=age(g.at), o=a>11?0:a>10?11-a:1;
+    if(o<=0){ ge.style.display='none'; }
+    else{
+      ge.style.display='block'; ge.style.opacity=o;
+      setH(ge,`<div style="font-size:${15*s}px;max-width:${440*s}px">${runs(g.head)}</div>`+
+        `<div style="font-size:${14*s}px;color:#dfe6f0;margin-top:${10*s}px;max-width:${440*s}px">${esc(g.body)}</div>`+
+        (g.orig?`<div style="font-size:${11.5*s}px;color:#a8a294;margin-top:${7*s}px;max-width:${440*s}px">${esc(g.orig)}</div>`:''));
+      ge.style.padding=`${6*s}px ${10*s}px ${8*s}px`;
+      ge.style.top=(g.y-6*s)+'px';
+      ge.style.left=(g.x-ge.offsetWidth/2)+'px';
+    }
+  } else ge.style.display='none';
+}
+const popM={};
+function drawPops(P){
+  const box=$('pops'), live={};
+  P.forEach(p=>{
+    live[p.k]=1;
+    let m=popM[p.k];
+    if(!m){ const im=document.createElement('img'); im.className='abs'; im.alt=''; im.style.display='none'; box.appendChild(im); m=popM[p.k]={im,t:0}; }
+    const g={left:p.x+'px',top:p.y+'px',width:p.w+'px',height:p.h+'px'};
+    if(m.ok) Object.assign(m.im.style,g);
+    if(m.t!==p.t&&!m.busy){ const t=p.t; m.busy=true; const pre=new Image();
+      pre.onload=()=>{ m.busy=false; if(!popM[p.k]) return; m.t=t; m.ok=true; m.im.src=pre.src; Object.assign(m.im.style,g,{display:'block'}); };
+      pre.onerror=()=>{ m.busy=false; }; pre.src='/trpop'+p.k+'.png?'+t; }
+  });
+  for(const k in popM){ if(!live[k]){ popM[k].im.remove(); delete popM[k]; } }
+}
+let busy=false;
+async function poll(){
+  if(busy) return; busy=true;
+  try{ const r=await fetch('/trstate?'+Date.now(),{cache:'no-store'}); if(r.ok){ const j=await r.json(); if(j&&j.t){ S=j; } } }catch(e){}
+  finally{ busy=false; }
+}
+setInterval(poll,120); setInterval(draw,100);
+addEventListener('resize',fit);
+</script></body></html>

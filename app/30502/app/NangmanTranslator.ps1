@@ -6156,13 +6156,35 @@ function Bar-Make {
     [void]$osp.Children.Add($vh); [void]$osp.Children.Add((Bar-ISep))
     $Bar.vh = $vh; $Bar.vIt = $vit; $Bar.vDot = $vdot; $Bar.vT = $vt
   }
+  function script:Menu-Row([string]$text) {
+    $g = New-Object System.Windows.Controls.Grid; $g.MinWidth = 280
+    foreach ($cw in @('*', 'Auto')) { $cd = New-Object System.Windows.Controls.ColumnDefinition; $cd.Width = $(if ($cw -eq '*') { New-Object System.Windows.GridLength(1, 'Star') } else { [System.Windows.GridLength]::Auto }); [void]$g.ColumnDefinitions.Add($cd) }
+    $t = New-Object System.Windows.Controls.TextBlock; $t.Text = $text; $t.VerticalAlignment = 'Center'; [void]$g.Children.Add($t)
+    $r = New-Object System.Windows.Controls.StackPanel; $r.Orientation = 'Horizontal'; $r.VerticalAlignment = 'Center'; [System.Windows.Controls.Grid]::SetColumn($r, 1); [void]$g.Children.Add($r)
+    return @{ g = $g; t = $t; r = $r }
+  }
+  function script:Menu-Btn([string]$label, [string]$kind, [scriptblock]$act) {
+    $b = New-Object System.Windows.Controls.Border; $b.Cursor = [System.Windows.Input.Cursors]::Hand; $b.Margin = New-Object System.Windows.Thickness(6, 0, 0, 0); $b.VerticalAlignment = 'Center'
+    $t = New-Object System.Windows.Controls.TextBlock; $t.Text = $label; $t.FontSize = 11; $t.VerticalAlignment = 'Center'
+    switch ($kind) {
+      'warm' { $b.CornerRadius = New-Object System.Windows.CornerRadius(4); $b.Padding = New-Object System.Windows.Thickness(9, 2, 9, 3); $b.Background = Br '#FFE0B95A'; $t.Foreground = Br '#FF141414'; $t.FontWeight = 'Bold'; $b.Tag = @{ a = $act; n = '#FFE0B95A'; h = '#FFEFCB72' } }
+      'line' { $b.CornerRadius = New-Object System.Windows.CornerRadius(4); $b.Padding = New-Object System.Windows.Thickness(8, 1, 8, 2); $b.Background = Br '#1FC8A55A'; $b.BorderBrush = Br '#59E1BE6E'; $b.BorderThickness = New-Object System.Windows.Thickness(1); $t.Foreground = Br '#FFC9B27A'; $b.Tag = @{ a = $act; n = '#1FC8A55A'; h = '#38C8A55A' } }
+      default { $b.CornerRadius = New-Object System.Windows.CornerRadius(5); $b.Padding = New-Object System.Windows.Thickness(10, 3, 10, 4); $b.Background = Br '#0FFFFFFF'; $t.FontSize = 11.5; $t.Foreground = Br '#FFF3E2B3'; $b.Tag = @{ a = $act; n = '#0FFFFFFF'; h = '#24FFFFFF' } }
+    }
+    $b.Child = $t
+    $b.Add_MouseEnter({ param($snd, $ev) try { $snd.Background = Br $snd.Tag.h } catch {} })
+    $b.Add_MouseLeave({ param($snd, $ev) try { $snd.Background = Br $snd.Tag.n } catch {} })
+    $b.Add_MouseLeftButtonDown({ param($snd, $ev) $ev.Handled = $true })
+    $b.Add_MouseLeftButtonUp({ param($snd, $ev) $ev.Handled = $true; try { & $snd.Tag.a } catch { Log "메뉴 버튼: $_" } })
+    return $b
+  }
   $cm = New-Object System.Windows.Controls.ContextMenu
-  $miA = New-Object System.Windows.Controls.MenuItem; $miA.Header = '윈도우 시작 시 자동 실행'; $miA.IsCheckable = $true
+  $miA = New-Object System.Windows.Controls.MenuItem; $miA.Header = '윈도우 켤 때 같이 실행'; $miA.IsCheckable = $true
   $miA.Add_Click({ param($snd, $ev) try { Auto-Set ([bool]$snd.IsChecked) } catch { Log "자동 실행 메뉴: $_" } })
   $miU = New-Object System.Windows.Controls.MenuItem; $miU.IsCheckable = $true
   $ug0 = New-Object System.Windows.Controls.Grid; $ug0.MinWidth = 280
   foreach ($cw in @('*', 'Auto', 'Auto')) { $cd = New-Object System.Windows.Controls.ColumnDefinition; $cd.Width = $(if ($cw -eq '*') { New-Object System.Windows.GridLength(1, 'Star') } else { [System.Windows.GridLength]::Auto }); [void]$ug0.ColumnDefinitions.Add($cd) }
-  $ut0 = New-Object System.Windows.Controls.TextBlock; $ut0.Text = '번역기/사전 자동 업데이트'; $ut0.VerticalAlignment = 'Center'; [void]$ug0.Children.Add($ut0)
+  $ut0 = New-Object System.Windows.Controls.TextBlock; $ut0.Text = '자동 업데이트'; $ut0.VerticalAlignment = 'Center'; [void]$ug0.Children.Add($ut0)
   $us0 = New-Object System.Windows.Controls.TextBlock; $us0.Text = '최신 버전'; $us0.FontSize = 11; $us0.VerticalAlignment = 'Center'; $us0.Margin = New-Object System.Windows.Thickness(16, 0, 0, 0); [System.Windows.Controls.Grid]::SetColumn($us0, 1); [void]$ug0.Children.Add($us0)
   $ur0 = New-Object System.Windows.Controls.Border; $ur0.Width = 22; $ur0.Height = 20; $ur0.CornerRadius = New-Object System.Windows.CornerRadius(4); $ur0.Margin = New-Object System.Windows.Thickness(4, 0, 0, 0); $ur0.Background = Br '#01000000'; $ur0.Cursor = [System.Windows.Input.Cursors]::Hand; $ur0.Visibility = 'Collapsed'
   $ui0 = New-Object System.Windows.Controls.TextBlock; $ui0.Text = [string][char]0xE72C; $ui0.FontFamily = 'Segoe MDL2 Assets, Segoe UI Symbol'; $ui0.FontSize = 11; $ui0.HorizontalAlignment = 'Center'; $ui0.VerticalAlignment = 'Center'; $ui0.Foreground = Br '#FFF0B060'; $ur0.Child = $ui0
@@ -6171,23 +6193,45 @@ function Bar-Make {
   $ur0.Add_MouseLeave({ try { $Bar.updR.Background = Br '#01000000' } catch {} })
   $ur0.Add_MouseLeftButtonDown({ param($snd, $ev) $ev.Handled = $true })
   $ur0.Add_MouseLeftButtonUp({ param($snd, $ev) $ev.Handled = $true; try { Upd-Now } catch { Log "업데이트 아이콘: $_" } })
-  $miU.Header = $ug0; $miU.StaysOpenOnClick = $true
+  $miU.Header = $ug0; $miU.StaysOpenOnClick = $true; $miU.ToolTip = '번역기와 번역 사전을 새로 나오면 알아서 받아요'
+  [void]$ug0.Children.Remove($us0); [void]$ug0.Children.Remove($ur0); $us0.Margin = New-Object System.Windows.Thickness(16, 0, 6, 0)
+  $vg0 = New-Object System.Windows.Controls.Grid
+  foreach ($cw in @('*', 'Auto', 'Auto')) { $cd = New-Object System.Windows.Controls.ColumnDefinition; $cd.Width = $(if ($cw -eq '*') { New-Object System.Windows.GridLength(1, 'Star') } else { [System.Windows.GridLength]::Auto }); [void]$vg0.ColumnDefinitions.Add($cd) }
+  $vi0 = New-Object System.Windows.Controls.Border; $vi0.VerticalAlignment = 'Center'; [void]$vg0.Children.Add($vi0)
+  [System.Windows.Controls.Grid]::SetColumn($us0, 1); [void]$vg0.Children.Add($us0); [System.Windows.Controls.Grid]::SetColumn($ur0, 2); [void]$vg0.Children.Add($ur0)
   $miU.Add_Click({ param($snd, $ev) try { $S.dictAuto = [bool]$snd.IsChecked; Save-Cfg; if ($S.dictAuto) { Dict-Check; try { $Upd.checkAt = [DateTime]::MinValue } catch {} } } catch { Log "자동 업데이트 메뉴: $_" } })
-  $miH = New-Object System.Windows.Controls.MenuItem; $miH.Header = '설명서 열기 (사용법·자주 묻는 질문)'
+  $miH = New-Object System.Windows.Controls.MenuItem; $miH.Header = '설명서 · 자주 묻는 질문'
   $miH.Add_Click({ try { Start-Process 'https://zerazine.github.io/nangman-translator/' } catch { Log "설명서 열기: $_" } })
-  $miHide = New-Object System.Windows.Controls.MenuItem; $miHide.Header = '도우미 바 자동 숨기기 (마우스 올리면 나타남)'; $miHide.IsCheckable = $true
+  $miHide = New-Object System.Windows.Controls.MenuItem; $miHide.Header = '도우미 바 자동 숨기기'; $miHide.IsCheckable = $true; $miHide.ToolTip = '마우스를 올리면 나타나요'
   $miHide.Add_Click({ param($snd, $ev) try { $S.barAuto = [bool]$snd.IsChecked; Save-Cfg; $Bar.hovAt = [DateTime]::Now } catch { Log "자동 숨기기 메뉴: $_" } })
-  $miLock = New-Object System.Windows.Controls.MenuItem; $miLock.Header = '도우미 바 위치 고정 (끄면 끌어서 옮기기)'; $miLock.IsCheckable = $true
+  $miLock = New-Object System.Windows.Controls.MenuItem; $lkRow = Menu-Row '도우미 바 위치 고정'; $miLock.Header = $lkRow.g; $miLock.IsCheckable = $true; $miLock.ToolTip = '끄면 끌어서 옮길 수 있어요'
   $miLock.Add_Click({ param($snd, $ev) try { $S.barFree = -not [bool]$snd.IsChecked; Save-Cfg; Bar-LockLook } catch { Log "위치 고정 메뉴: $_" } })
-  $miHome = New-Object System.Windows.Controls.MenuItem; $miHome.Header = '도우미 바 처음 자리로'
-  $miHome.Add_Click({ try { $S.Remove('barDx'); $S.Remove('barDy'); Save-Cfg; $Bar.at = [DateTime]::MinValue; Bar-Tick } catch { Log "처음 자리 메뉴: $_" } })
-  $miR = New-Object System.Windows.Controls.MenuItem; $miR.Header = '도우미 재시작'
-  $miR.Add_Click({ try { Self-Restart } catch { Log "도우미 재시작 메뉴: $_" } })
-  $miQ = New-Object System.Windows.Controls.MenuItem; $miQ.Header = '번역기 끄기'
-  $miQ.Add_Click({ try { Tr-Quit } catch { Log "번역기 끄기 메뉴: $_" } })
+  $lkHome = Menu-Btn '처음 자리로' 'line' { try { $S.Remove('barDx'); $S.Remove('barDy'); Save-Cfg; $Bar.at = [DateTime]::MinValue; Bar-Tick; $Bar.lkHome.Visibility = 'Collapsed' } catch { Log "처음 자리 메뉴: $_" } }
+  [void]$lkRow.r.Children.Add($lkHome)
+  $miObs = New-Object System.Windows.Controls.MenuItem; $miObs.IsCheckable = $true; $miObs.StaysOpenOnClick = $true
+  $obRow = Menu-Row '방송 화면 내보내기 (OBS)'; $miObs.Header = $obRow.g; $miObs.ToolTip = 'OBS 브라우저 소스로 번역창과 설정창이 방송 화면에 같이 나와요'
+  $obNew = New-Object System.Windows.Controls.Border; $obNew.Background = Br '#FFE0B95A'; $obNew.CornerRadius = New-Object System.Windows.CornerRadius(3); $obNew.Padding = New-Object System.Windows.Thickness(4, 0, 4, 1); $obNew.Margin = New-Object System.Windows.Thickness(6, 0, 0, 0); $obNew.VerticalAlignment = 'Center'
+  $obNt = New-Object System.Windows.Controls.TextBlock; $obNt.Text = 'NEW'; $obNt.FontFamily = 'Segoe UI'; $obNt.FontWeight = 'Bold'; $obNt.FontSize = 8.5; $obNt.Foreground = Br '#FF141518'; $obNew.Child = $obNt
+  $obT = $obRow.t; [void]$obRow.g.Children.Remove($obT); $obL = New-Object System.Windows.Controls.StackPanel; $obL.Orientation = 'Horizontal'; [void]$obL.Children.Add($obT); [void]$obL.Children.Add($obNew); [void]$obRow.g.Children.Insert(0, $obL)
+  $obCopy = Menu-Btn '주소 복사' 'warm' { try { if ([FTRWeb]::Port -gt 0) { [void](Set-Clip (Obs-Url)); [void](Add-Line @{ kind = 'S'; col = 'ffd27a'; text = '방송 화면 주소를 복사했어요 · OBS 소스 목록 [+] → 브라우저 → URL에 붙여넣기' }) } } catch { Log "방송 주소 복사: $_" } }
+  $obCopy.ToolTip = "OBS에서 이렇게 넣어요`n1. 소스 목록 아래 [+] → 브라우저`n2. URL 칸에 붙여넣기`n3. 너비·높이를 게임 화면 크기로 (예: 2560 × 1440)`n4. 게임 화면 소스 위에 놓으면 끝"
+  [void]$obRow.r.Children.Add($obCopy)
+  $miObs.Add_Click({ param($snd, $ev) try {
+      $on = [bool]$snd.IsChecked; $S.obsOut = $on; $S.obsSeen = $true; Save-Cfg
+      if ($on) {
+        if (Obs-Web $true) { [void](Set-Clip (Obs-Url)); [void](Add-Line @{ kind = 'S'; col = 'ffd27a'; text = '방송 화면 주소를 복사했어요 · OBS 소스 목록 [+] → 브라우저 → URL에 붙여넣기 (너비·높이는 게임 화면 크기로)' }) }
+        else { $S.obsOut = $false; $snd.IsChecked = $false; Save-Cfg; [void](Add-Line @{ kind = 'S'; col = 'ff7a5c'; text = '방송 화면 주소를 열지 못했어요 · 도우미를 다시 시작해 주세요' }) }
+      } else { [void](Obs-Web $false) }
+      Menu-ObsLook
+    } catch { Log "방송 화면 메뉴: $_" } })
+  function script:Menu-ObsLook { try { $Bar.obCopy.Visibility = $(if ($S.obsOut) { 'Visible' } else { 'Collapsed' }); $Bar.obNew.Visibility = $(if ($S.obsSeen) { 'Collapsed' } else { 'Visible' }) } catch {} }
+  $miR = New-Object System.Windows.Controls.MenuItem; $miR.StaysOpenOnClick = $true; $miR.Cursor = [System.Windows.Input.Cursors]::Arrow
+  $rRow = Menu-Row '번역기'; $miR.Header = $rRow.g
+  [void]$rRow.r.Children.Add((Menu-Btn '다시 시작' '' { $Bar.cm.IsOpen = $false; try { Self-Restart } catch { Log "도우미 재시작 메뉴: $_" } }))
+  [void]$rRow.r.Children.Add((Menu-Btn '끄기' '' { $Bar.cm.IsOpen = $false; try { Tr-Quit } catch { Log "번역기 끄기 메뉴: $_" } }))
   $miDon = New-Object System.Windows.Controls.MenuItem; $miDon.Header = '제작자 후원'; $miDon.Foreground = Br '#FFE0B95A'
   $miDon.Add_Click({ try { Start-Process 'https://nangman-translator.tistory.com/7' } catch { Log "후원 열기: $_" } })
-  $miV = New-Object System.Windows.Controls.MenuItem; $miV.StaysOpenOnClick = $true; $miV.Header = '버전'
+  $miV = New-Object System.Windows.Controls.MenuItem; $miV.StaysOpenOnClick = $true; $miV.Header = $vg0
   $miV.Add_PreviewMouseDoubleClick({ param($snd, $e) $e.Handled = $true; try { $id0 = My-Id; if ($id0) { [void](Set-Clip $id0); [void](Add-Line @{ kind = 'S'; col = 'ffd27a'; text = '문의용 ID를 복사했어요 (Ctrl+V로 붙여넣기)' }) } } catch { Log "ID 복사: $_" } })
   $miDV = New-Object System.Windows.Controls.MenuItem; $miDV.IsEnabled = $false; $miDV.Header = '번역 사전'
   foreach ($m in @($miV, $miDV)) { $m.Cursor = [System.Windows.Input.Cursors]::Arrow; $m.Padding = New-Object System.Windows.Thickness(0) }
@@ -6212,9 +6256,9 @@ function Bar-Make {
     if (-not $d) { try { $d = (Get-Item -LiteralPath $TrCfgFile).LastWriteTime.ToString('yyyy-MM-dd') } catch { $d = '' } }
     return ($d -replace '-', '.')
   }
-  [void]$cm.Items.Add($miV); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miA); [void]$cm.Items.Add($miU); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miHide); [void]$cm.Items.Add($miLock); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miH); [void]$cm.Items.Add($miR); [void]$cm.Items.Add($miQ); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miDon)
-  $cm.Add_Opened({ try { $Bar.miV.Header = (Menu-Info '낭만타우렌 번역기' ('버전 ' + $(if ($Tier -eq 'high') { $(if ([string]$S.localModel -match 'v2' -or (Mdl-HaveSha) -ne $MdlV1Sha) { 'V2 ' } else { 'V1 ' }) } else { '' }) + $APPVS + $(if ($script:noteDir) { '.{0:00}' -f $APPVP } else { '' })) $false) } catch {}; try { $na = $false; try { $na = (([DateTime]::Now - [DateTime]::Parse([string]$S.dictAt)).TotalHours -lt 24) } catch {}; } catch {}; try { Upd-Paint } catch {}; try { $Bar.miA.IsChecked = (Auto-IsOn) } catch {}; try { $Bar.miU.IsChecked = ($S.dictAuto -ne $false) } catch {}; try { $Bar.miHide.IsChecked = [bool]$S.barAuto; $Bar.miLock.IsChecked = -not [bool]$S.barFree } catch {} })
-  $root.ContextMenu = $cm; $Bar.miA = $miA; $Bar.miU = $miU; $Bar.cm = $cm; $Bar.miHide = $miHide; $Bar.miLock = $miLock; $Bar.miHome = $miHome; $Bar.miV = $miV; $Bar.miDV = $miDV; $Bar.updS = $us0; $Bar.updR = $ur0
+  [void]$cm.Items.Add($miV); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miA); [void]$cm.Items.Add($miU); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miHide); [void]$cm.Items.Add($miLock); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miObs); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miH); [void]$cm.Items.Add($miR); [void]$cm.Items.Add($miDon)
+  $cm.Add_Opened({ try { $Bar.miVi.Child = (Menu-Info '낭만타우렌 번역기' ('버전 ' + $(if ($Tier -eq 'high') { $(if ([string]$S.localModel -match 'v2' -or (Mdl-HaveSha) -ne $MdlV1Sha) { 'V2 ' } else { 'V1 ' }) } else { '' }) + $APPVS + $(if ($script:noteDir) { '.{0:00}' -f $APPVP } else { '' })) $false) } catch {}; try { $na = $false; try { $na = (([DateTime]::Now - [DateTime]::Parse([string]$S.dictAt)).TotalHours -lt 24) } catch {}; } catch {}; try { Upd-Paint } catch {}; try { $Bar.miA.IsChecked = (Auto-IsOn) } catch {}; try { $Bar.miU.IsChecked = ($S.dictAuto -ne $false) } catch {}; try { $Bar.miHide.IsChecked = [bool]$S.barAuto; $Bar.miLock.IsChecked = -not [bool]$S.barFree; $Bar.lkHome.Visibility = $(if ($null -ne $S.barDx -or $null -ne $S.barDy) { 'Visible' } else { 'Collapsed' }) } catch {}; try { $Bar.miObs.IsChecked = [bool]$S.obsOut; Menu-ObsLook } catch {} })
+  $root.ContextMenu = $cm; $Bar.miA = $miA; $Bar.miU = $miU; $Bar.cm = $cm; $Bar.miHide = $miHide; $Bar.miLock = $miLock; $Bar.lkHome = $lkHome; $Bar.miObs = $miObs; $Bar.obCopy = $obCopy; $Bar.obNew = $obNew; $Bar.miVi = $vi0; $Bar.miV = $miV; $Bar.miDV = $miDV; $Bar.updS = $us0; $Bar.updR = $ur0
   $Bar.root = $root
   Drag-Arm $root { [bool]$S.barFree } { try { Bar-SavePos } catch { Log "도우미 바 자리 저장: $_" } } $true
   try {
@@ -6621,7 +6665,7 @@ function Is-AutoStart {
 }
 
 $TrOut = Join-Path $env:TEMP 'wowhelper_tr.json'
-$script:trLastW = [DateTime]::MinValue; $script:obsChk = [DateTime]::MinValue; $script:obsOn = $false; $script:trWinPng = $null
+$script:trLastW = [DateTime]::MinValue; $script:obsChk = [DateTime]::MinValue; $script:obsOn = $false; $script:trDir = $null; $script:trWeb = $false; $script:trPop = $false; $script:trPopFiles = @{}; $script:trPopAt = @{}; $script:trPngT = @{}; $script:trMd5 = [Security.Cryptography.MD5]::Create(); $script:trDpi = 0; $script:trPopSig = ''
 function Ms([DateTime]$d) { return [long](($d.ToUniversalTime() - [DateTime]'1970-01-01').TotalMilliseconds) }
 function Runs-Of($tb) {
   $out = New-Object System.Collections.ArrayList
@@ -6631,25 +6675,42 @@ function Runs-Of($tb) {
       $hex = 'ffffff'; try { $c = $in.Foreground.Color; $hex = '{0:x2}{1:x2}{2:x2}' -f $c.R, $c.G, $c.B } catch {}
       [void]$out.Add(@($in.Text, $hex))
     } elseif ($in -is [System.Windows.Documents.LineBreak]) { [void]$out.Add(@("`n", 'ffffff')) }
+    elseif ($in -is [System.Windows.Documents.InlineUIContainer]) { [void]$out.Add(@('', 'mic')) }
   }
   if ($out.Count -eq 0 -and $tb.Text) { [void]$out.Add(@($tb.Text, 'ffffff')) }
   return ,$out
 }
+function Tr-Png($bmp, [string]$name, [string]$key, [long]$t) {
+  $enc = New-Object System.Windows.Media.Imaging.PngBitmapEncoder; $enc.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($bmp))
+  $ms = New-Object IO.MemoryStream; $enc.Save($ms); $b = $ms.ToArray()
+  $hx = [BitConverter]::ToString($script:trMd5.ComputeHash($b))
+  $old = $script:trPngT[$key]
+  if ($old -and $old.h -eq $hx) { return $old.t }
+  if ($script:trWeb) { [FTRWeb]::Put('/' + $name, $b, 'image/png') }
+  if ($script:trDir) {
+    $path = Join-Path $script:trDir $name; $tp = $path + '.tmp'; [IO.File]::WriteAllBytes($tp, $b)
+    try { Move-Item -LiteralPath $tp -Destination $path -Force -ErrorAction Stop } catch { Remove-Item -LiteralPath $tp -Force -ErrorAction SilentlyContinue; if (-not $script:trWeb) { if ($old) { return $old.t }; return 0 } }
+  }
+  $script:trPngT[$key] = @{ h = $hx; t = $t }
+  return $t
+}
+function Tr-Pops {
+  $r = New-Object System.Collections.ArrayList
+  foreach ($src in @([System.Windows.PresentationSource]::CurrentSources)) {
+    if ($r.Count -ge 6) { break }
+    if (-not ($src -is [System.Windows.Interop.HwndSource]) -or $src.IsDisposed) { continue }
+    $h = $src.Handle; if ($h -eq $script:hwnd -or $h -eq $Feed.hwnd -or $h -eq $Lfg.hwnd) { continue }
+    $rv = $src.RootVisual -as [System.Windows.FrameworkElement]
+    if (-not $rv -or -not $rv.IsVisible -or $rv.ActualWidth -lt 4 -or $rv.ActualHeight -lt 4) { continue }
+    [void]$r.Add($src)
+  }
+  return ,$r
+}
+function Tr-PopSig { $sg = ''; foreach ($src in (Tr-Pops)) { $sg += [string][long]$src.Handle + ',' + [int]$src.RootVisual.ActualWidth + ',' + [int]$src.RootVisual.ActualHeight + ';' }; return $sg }
 function Export-Tr {
   $wow = [FTR]::FindWow(); $cr = $(if ($wow -ne [IntPtr]::Zero) { [FTR]::ClientRect($wow) } else { $null })
-  $live = [FTR]::SincePacket() -lt 40000
-  $o = [ordered]@{ t = (Ms ([DateTime]::Now)); on = [bool](-not $state.off -and $cr); cw = $(if ($cr) { $cr[2] } else { 0 }); ch = $(if ($cr) { $cr[3] } else { 0 }); cx = $(if ($cr) { $cr[0] } else { 0 }); cy = $(if ($cr) { $cr[1] } else { 0 }) }
-  $g = $state.geo
-  if ($g -and $state.vis) {
-    $ls = New-Object System.Collections.ArrayList
-    $from = [math]::Max(0, $LineList.Count - 40)
-    for ($i = $from; $i -lt $LineList.Count; $i++) {
-      $L = $LineList[$i]; if ($L.box.Visibility -ne 'Visible') { continue }
-      [void]$ls.Add([ordered]@{ at = (Ms $L.at); runs = (Runs-Of $L.main); tag = [string]$L.subTag; sub = [string]$L.subText })
-    }
-    $o.chat = [ordered]@{ x = $g.x; y = $g.y; w = $g.w; h = $g.h; s = $g.s; lines = $ls }
-  }
-  if ($Feed.geo -and -not $Feed.geo.edit) {
+  $o = [ordered]@{ t = (Ms ([DateTime]::Now)); on = [bool]($cr -and ((-not $state.off) -or ([bool]$state.bgOcr -and [bool]$S.chatDual) -or $win.IsVisible)); cw = $(if ($cr) { $cr[2] } else { 0 }); ch = $(if ($cr) { $cr[3] } else { 0 }); cx = $(if ($cr) { $cr[0] } else { 0 }); cy = $(if ($cr) { $cr[1] } else { 0 }) }
+  if ($Feed.geo -and -not $Feed.geo.edit -and $Feed.win -and $Feed.win.IsVisible) {
     $feedArr = New-Object System.Collections.ArrayList
     foreach ($FL in $Feed.list) { [void]$feedArr.Add([ordered]@{ at = (Ms $FL.at); runs = (Runs-Of $FL.main); sub = $(if ($FL.sub.Visibility -eq 'Visible') { [string]$FL.sub.Text } else { '' }) }) }
     $o.feed = [ordered]@{ x = $Feed.geo.x; y = $Feed.geo.y; w = $Feed.geo.w; s = $Feed.geo.s; lines = $feedArr }
@@ -6658,24 +6719,66 @@ function Export-Tr {
     $o.lfg = [ordered]@{ at = (Ms $Lfg.at); x = $Lfg.rec.x; y = $Lfg.rec.y; s = $Lfg.rec.s; head = (Runs-Of $Lfg.head); body = [string]$Lfg.body.Text; orig = $(if ($Lfg.orig.Visibility -eq 'Visible') { [string]$Lfg.orig.Text } else { '' }) }
   }
   try {
-    if ($cr -and $win.IsVisible -and $script:hwnd -ne [IntPtr]::Zero -and $script:trWinPng) {
+    if ($cr -and $win.IsVisible -and $script:hwnd -ne [IntPtr]::Zero) {
       $wr = [FTR]::ClientRect($script:hwnd)
       if ($wr -and $wr[2] -gt 10 -and $wr[3] -gt 10 -and $win.ActualWidth -gt 10) {
         $sx = $wr[2] / $win.ActualWidth; $sy = $wr[3] / $win.ActualHeight
+        $script:trDpi = $sx
         $rtb = [System.Windows.Media.Imaging.RenderTargetBitmap]::new([int]$wr[2], [int]$wr[3], [double](96 * $sx), [double](96 * $sy), [System.Windows.Media.PixelFormats]::Pbgra32)
         $rtb.Render($win.Content)
-        $enc = New-Object System.Windows.Media.Imaging.PngBitmapEncoder; $enc.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($rtb))
-        $pt = $script:trWinPng + '.tmp'; $fs = [IO.File]::Create($pt); try { $enc.Save($fs) } finally { $fs.Close() }
-        try { Move-Item -LiteralPath $pt -Destination $script:trWinPng -Force -ErrorAction Stop } catch { Remove-Item -LiteralPath $pt -Force -ErrorAction SilentlyContinue }
-        $o.win = [ordered]@{ x = $wr[0] - $cr[0]; y = $wr[1] - $cr[1]; w = $wr[2]; h = $wr[3]; t = $o.t }
+        $wt = Tr-Png $rtb 'trwin.png' 'win' $o.t
+        if ($wt) { $o.win = [ordered]@{ x = $wr[0] - $cr[0]; y = $wr[1] - $cr[1]; w = $wr[2]; h = $wr[3]; t = $wt } }
       }
     }
   } catch { Dbg ('방송용 창 그림: ' + $_) }
+  try {
+    if ($cr) {
+      $pops = New-Object System.Collections.ArrayList
+      $seen = @{}
+      foreach ($src in (Tr-Pops)) {
+        $h = $src.Handle; $rv = $src.RootVisual -as [System.Windows.FrameworkElement]
+        $pr = [FTR]::ClientRect($h); if (-not $pr -or $pr[2] -lt 4 -or $pr[3] -lt 4) { continue }
+        $k = [string][long]$h; $seen[$k] = $true
+        if (-not $script:trPopAt[$k]) { $script:trPopAt[$k] = @{ at = [DateTime]::Now } }
+        if (([DateTime]::Now - $script:trPopAt[$k].at).TotalMilliseconds -lt 120) { $script:trDirty = $true; continue }
+        $px = $pr[2] / $rv.ActualWidth; $py = $pr[3] / $rv.ActualHeight
+        if ($script:trDpi -and ([math]::Abs($px - $script:trDpi) -gt 0.03 -or [math]::Abs($py - $script:trDpi) -gt 0.03)) { $script:trDirty = $true; continue }
+        $pb = [System.Windows.Media.Imaging.RenderTargetBitmap]::new([int]$pr[2], [int]$pr[3], [double](96 * $px), [double](96 * $py), [System.Windows.Media.PixelFormats]::Pbgra32)
+        $pb.Render($rv)
+        $ptt = Tr-Png $pb ('trpop' + $k + '.png') $k $o.t; if (-not $ptt) { continue }
+        [void]$pops.Add([ordered]@{ k = $k; x = $pr[0] - $cr[0]; y = $pr[1] - $cr[1]; w = $pr[2]; h = $pr[3]; t = $ptt })
+      }
+      foreach ($k0 in @($script:trPopAt.Keys)) { if (-not $seen[$k0]) { $script:trPopAt.Remove($k0) } }
+      foreach ($k0 in @($script:trPopFiles.Keys)) { if (-not $seen[$k0]) { $script:trPopFiles.Remove($k0); $script:trPngT.Remove($k0); if ($script:trWeb) { [FTRWeb]::Drop('/trpop' + $k0 + '.png') }; if ($script:trDir) { Remove-Item -LiteralPath (Join-Path $script:trDir ('trpop' + $k0 + '.png')) -Force -ErrorAction SilentlyContinue } } }
+      foreach ($k0 in $seen.Keys) { $script:trPopFiles[$k0] = $true }
+      if ($pops.Count -gt 0) { $o.pops = $pops }
+      $script:trPop = ($pops.Count -gt 0)
+    }
+  } catch { Dbg ('방송용 팝업 그림: ' + $_) }
   $json = $o | ConvertTo-Json -Depth 8 -Compress
-  $tmp = $TrOut + '.tmp'
-  [IO.File]::WriteAllText($tmp, $json, (New-Object Text.UTF8Encoding($false)))
-  try { Move-Item -LiteralPath $tmp -Destination $TrOut -Force -ErrorAction Stop } catch {}
+  if ($script:trWeb) { [FTRWeb]::Put('/trstate', [Text.Encoding]::UTF8.GetBytes($json), 'application/json; charset=utf-8') }
+  if ($script:trDir) {
+    $tmp = $TrOut + '.tmp'
+    [IO.File]::WriteAllText($tmp, $json, (New-Object Text.UTF8Encoding($false)))
+    try { Move-Item -LiteralPath $tmp -Destination $TrOut -Force -ErrorAction Stop } catch {}
+  }
 }
+function Obs-Url { return ('http://127.0.0.1:{0}/obs.html' -f [FTRWeb]::Port) }
+function Obs-Web([bool]$on) {
+  if ($on) {
+    if ([FTRWeb]::Port -le 0) {
+      if ([FTRWeb]::Start(8790) -le 0) { Log '방송 화면: 주소를 열지 못함'; $script:trWeb = $false; return $false }
+      try { [FTRWeb]::Put('/obs.html', [IO.File]::ReadAllBytes((Join-Path $Dir 'obs.html')), 'text/html; charset=utf-8') } catch { Log "방송 화면 페이지: $_" }
+      try { [FTRWeb]::Put('/font.ttf', [IO.File]::ReadAllBytes((Join-Path $A 'GJ_MapleBold.ttf')), 'font/ttf') } catch {}
+      [FTRWeb]::Put('/trstate', [Text.Encoding]::UTF8.GetBytes('{}'), 'application/json')
+    }
+    $script:trWeb = $true; $script:obsChk = [DateTime]::MinValue
+  } else {
+    $script:trWeb = $false; [FTRWeb]::Stop()
+  }
+  return $true
+}
+if ([bool]$S.obsOut) { try { [void](Obs-Web $true) } catch { Log "방송 화면: $_" } }
 
 $OnDeact = {
   param($snd)
@@ -6811,7 +6914,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30501
+$APPV = 30502
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -7926,14 +8029,16 @@ $Main.Add_Tick({
       }
     }
     if (-not $state.sending -and $script:dualQ.Count -gt 0) { try { Dual-Next } catch { Log "기본창 이어 보내기: $_" } }
-    if ($script:noteDir -and ([DateTime]::Now - $script:obsChk).TotalSeconds -ge 5) {
+    if (($script:noteDir -or $script:trWeb) -and ([DateTime]::Now - $script:obsChk).TotalSeconds -ge 5) {
       $script:obsChk = [DateTime]::Now
       $script:obsOn = $false; try { $script:obsOn = ([Diagnostics.Process]::GetProcessesByName('obs64').Length -gt 0) } catch {}
-      if (-not $script:trWinPng) { try { $ad = Join-Path (Split-Path (Split-Path $script:noteDir)) '아바타'; if (Test-Path -LiteralPath $ad) { $script:trWinPng = Join-Path $ad 'trwin.png' } } catch {} }
+      if ($script:noteDir -and -not $script:trDir) { try { $ad = Join-Path (Split-Path (Split-Path $script:noteDir)) '아바타'; if (Test-Path -LiteralPath $ad) { $script:trDir = $ad } } catch {} }
     }
-    if ($script:noteDir -and $script:obsOn) {
+    if (($script:trDir -or $script:trWeb) -and $script:obsOn) {
       $nowW = [DateTime]::Now
-      if (($script:trDirty -and ($nowW - $script:trLastW).TotalMilliseconds -ge 250) -or ($nowW - $script:trLastW).TotalSeconds -ge 1) {
+      $sgNow = ''; try { $sgNow = Tr-PopSig } catch {}
+      $popChg = ($sgNow -ne $script:trPopSig); $script:trPopSig = $sgNow
+      if ($popChg -or (($script:trDirty -or $script:trPop) -and ($nowW - $script:trLastW).TotalMilliseconds -ge 250) -or ($nowW - $script:trLastW).TotalMilliseconds -ge 500) {
         $script:trDirty = $false; $script:trLastW = $nowW
         try { Export-Tr } catch { Log "방송용 내보내기: $_" }
       }
@@ -7990,11 +8095,11 @@ $Main.Add_Tick({
     $wow = [FTR]::FindWow(); $fg = [FTR]::Foreground()
     if ($wow -ne [IntPtr]::Zero -and $fg -eq $wow) { try { Retail-Detect } catch {}; try { Addon-Heal } catch { Log "게임 애드온 확인: $_" } }
    
-    $mineFg = $false; if ($fg -ne $wow -and $fg -ne [IntPtr]::Zero) { try { $mineFg = ($null -ne [System.Windows.Interop.HwndSource]::FromHwnd($fg)) } catch {} }
+    $mineFg = $false; if ($fg -ne $wow -and $fg -ne [IntPtr]::Zero) { try { $mineFg = ($null -ne [System.Windows.Interop.HwndSource]::FromHwnd($fg)) } catch {}; if (-not $mineFg -and $VoiceOK) { try { $mineFg = ($fg -eq [FTRVoice]::LcHandle) } catch {} } }
     if ($fg -eq $wow -or $mineFg) { if ($script:awayAt -and ([DateTime]::Now - $script:awayAt).TotalSeconds -ge 2) { $script:catchUntil = [DateTime]::Now.AddSeconds(10) }; $script:awayAt = $null } elseif (-not $script:awayAt) { $script:awayAt = [DateTime]::Now }
     if ($wow -ne $script:lastWowH) { $script:lastWowH = $wow; $script:placed = ''; $script:lastFollow = [DateTime]::MinValue }
     $live = [FTR]::SincePacket() -lt 40000
-    $show = $live -and (In-Game $fg $wow) -and (-not $state.off -or ([bool]$state.bgOcr -and [bool]$S.chatDual)) -and $state.geo -and $wow -ne [IntPtr]::Zero -and ($fg -eq $wow -or $fg -eq $script:hwnd -or $state.inputOn -or $Pop.IsOpen)
+    $show = $live -and (In-Game $fg $wow) -and (-not $state.off -or ([bool]$state.bgOcr -and [bool]$S.chatDual)) -and $state.geo -and $wow -ne [IntPtr]::Zero -and ($fg -eq $wow -or $fg -eq $script:hwnd -or $mineFg -or $state.inputOn -or $Pop.IsOpen)
     if ($show) {
       if ($win.Visibility -ne 'Visible') { $script:placed = ''; try { [void][FTR]::FollowDesktop($script:hwnd, $wow); Place-Win; $script:lastFollow = [DateTime]::Now } catch {}; $win.Visibility = 'Visible' }
       if (([DateTime]::Now - $script:lastFollow).TotalSeconds -gt 2) { $script:lastFollow = [DateTime]::Now; [void][FTR]::FollowDesktop($script:hwnd, $wow); Place-Win }
