@@ -27,6 +27,18 @@ end
 NT.inert = (ForeverKitTranslate ~= nil)
 
 function NT.secret(v) return issecretvalue and issecretvalue(v) end
+function NT.chanList()
+  if not GetChannelList then return {} end
+  local l = { GetChannelList() }
+  for i = 1, select("#", GetChannelList()) do if NT.secret(l[i]) then return {} end end
+  return l
+end
+function NT.instType()
+  if not IsInInstance then return end
+  local ok, inst, typ = pcall(IsInInstance)
+  if not ok or NT.secret(inst) or NT.secret(typ) then return end
+  return typ or "none"
+end
 
 function NT.db()
   NangmanTranslatorDB = NangmanTranslatorDB or {}
@@ -142,7 +154,7 @@ do
   f:SetScript("OnEvent", function()
     C_Timer.After(5, function()
       if NT.inert or not GetChannelList then return end
-      local l = { GetChannelList() }
+      local l = NT.chanList()
       local step = (type(l[3]) == "boolean" or (l[3] == nil and #l >= 3)) and 3 or 2
       for i = 1, #l, step do local nm = l[i + 1] if type(nm) == "string" and NT.isDataCh(nm) then unlist(nm) end end
     end)

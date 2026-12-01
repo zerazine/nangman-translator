@@ -223,6 +223,13 @@ for _, e in ipairs(EV) do pcall(evf.RegisterEvent, evf, e) end
 local function onChatEv(_, ev, msg, sender, lang, chanStr, target, flags, zoneId, chanIdx, chanBase, _, lineID, guid, bnID)
   if secret(msg) or secret(sender) then if T.onLock then pcall(T.onLock, ev) end return end
   if T.onRead then pcall(T.onRead, ev) end
+  if secret(chanStr) then chanStr = nil end
+  if secret(chanBase) then chanBase = nil end
+  if secret(chanIdx) then chanIdx = nil end
+  if secret(target) then target = nil end
+  if secret(lineID) then lineID = nil end
+  if secret(guid) then guid = nil end
+  if secret(bnID) then bnID = nil end
   if ev == "CHAT_MSG_CHANNEL" and NT.chDrop and NT.chDrop(msg, chanStr, chanBase, lineID, guid) then return end
   if NangmanTranslator_LinkKO then msg = NangmanTranslator_LinkKO(msg, sender, ev, guid) end
   if lineID and not secret(lineID) then
@@ -391,7 +398,7 @@ end
 local lastChan = ""
 local function chans()
   local t, sv = {}, {}
-  local L = { GetChannelList() }
+  local L = NT.chanList()
   local step = (type(L[3]) == "boolean" or (L[3] == nil and #L >= 3)) and 3 or 2
   for i = 1, #L, step do
     local id, nm = L[i], L[i + 1]
@@ -1139,7 +1146,8 @@ do
     end
   end
   local function check()
-    local _, typ = IsInInstance()
+    local typ = NT.instType()
+    if not typ then C_Timer.After(5, function() pcall(check) end) return end
     local d = db()
     if InCombatLockdown() then C_Timer.After(2, function() pcall(check) end) return end
     pcall(auto, typ)
@@ -1167,8 +1175,9 @@ do
   local dsN = 0
   C_Timer.NewTicker(2, function()
     if not InCombatLockdown() then
-      local _, typ = IsInInstance()
-      local ok, err = pcall(auto, typ)
+      local typ = NT.instType()
+      local ok, err = true, nil
+      if typ then ok, err = pcall(auto, typ) end
       if not ok and err ~= T.autoErr then T.autoErr = err push("ER", "auto " .. tostring(err)) end
     end
     if NT.chatDualOn and NT.alive and NT.alive() then
@@ -1247,7 +1256,7 @@ do
   local function dualGrab(msg, ct, target)
     if not (NT.chatDual and NT.chatDual()) then return false end
     if not ((db().on or db().bgOff) and NT.alive()) then return false end
-    if type(msg) ~= "string" or msg == "" or secret(msg) or type(ct) ~= "string" or secret(ct) then return false end
+    if type(msg) ~= "string" or secret(msg) or msg == "" or type(ct) ~= "string" or secret(ct) then return false end
     if msg:find("{fk", 1, true) then return false end
     local plain = msg:gsub("|c[^|]*|H.-|h.-|h|r", ""):gsub("|H.-|h.-|h", "")
     if not (plain:find("[\234-\237][\128-\191][\128-\191]") or plain:find("\227[\132-\134][\128-\191]")) then return false end

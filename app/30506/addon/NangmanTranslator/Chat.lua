@@ -212,7 +212,7 @@ do
   end
   local SYS_WORDS = { "게임에 접속했습니다", "게임을 종료했습니다", "길드를 탈퇴했습니다", "길드에 가입했습니다", "길드에서 추방", "has come online", "has gone offline", "has joined the guild", "has left the guild" }
   local function groupOf(r, g, b)
-    if not ChatTypeInfo then return "other" end
+    if not ChatTypeInfo or secret(r) or secret(g) or secret(b) then return "other" end
     for _, gr in ipairs(GROUPS) do
       for _, k in ipairs(gr.t) do
         local i = ChatTypeInfo[k]
@@ -224,7 +224,7 @@ do
   local hist = {}
   local chanSeen = {}
   local function chBase(nm)
-    if type(nm) ~= "string" then return end
+    if type(nm) ~= "string" or secret(nm) then return end
     nm = nm:gsub("^%s*%d+%.%s*", "")
     nm = nm:match("^(.-) %- ") or nm
     nm = nm:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+%d+$", "")
@@ -242,7 +242,7 @@ do
   local function joinedBases()
     local t = {}
     if GetChannelList then
-      local l = { GetChannelList() }
+      local l = NT.chanList()
       for i = 1, #l, 3 do local b = chBase(NT.chanDisp and NT.chanDisp(l[i + 1]) or l[i + 1]) if b then t[#t + 1] = { n = l[i], b = b } end end
     end
     return t
@@ -614,6 +614,10 @@ do
       local n, args = pk(...)
       local msg, sender, _, chName, _, _, _, idx, base, _, lineID, guid = ...
       if not P or secret(msg) or secret(sender) or type(sender) ~= "string" then return end
+      if secret(chName) then chName = nil end
+      if secret(base) then base = nil end
+      if secret(lineID) then lineID = nil end
+      if secret(guid) then guid = nil end
       if NT.chDrop and NT.chDrop(msg, chName, base, lineID, guid) then return end
       lineID = tonumber(lineID)
       if lineID and chDone[lineID] then return end
@@ -630,8 +634,8 @@ do
         msg = args[1]
       end
       if lineID then chDone[lineID] = true end
-      idx = tonumber(idx) or tonumber(tostring(chName or ""):match("^(%d+)"))
-      local bn = (type(base) == "string" and base ~= "" and base) or chBase(chName) or "?"
+      idx = (not secret(idx) and tonumber(idx)) or (type(chName) == "string" and not secret(chName) and tonumber(chName:match("^(%d+)"))) or nil
+      local bn = (type(base) == "string" and not secret(base) and base ~= "" and base) or chBase(chName) or "?"
       if NT.chanDisp then bn = NT.chanDisp(bn) end
       local info = ChatTypeInfo and idx and ChatTypeInfo["CHANNEL" .. idx]
       local r, g, b = 1, 0.75, 0.75
@@ -749,7 +753,7 @@ do
       fpop.chip:SetText(tabLabel(k) .. " 탭만") fpop.chip:Show() fpop.chipBg:Show()
     end
     if GetChannelList then
-      local l = { GetChannelList() }
+      local l = NT.chanList()
       for i = 1, #l, 3 do if type(l[i + 1]) == "string" then noteChan(l[i], NT.chanDisp and NT.chanDisp(l[i + 1]) or l[i + 1], true) end end
     end
     local groups = { { "나와 하는 대화", {} }, { "채널 — 하나씩 따로", {} }, { "그 밖", {} } }
@@ -1076,14 +1080,14 @@ do
     elseif cmd == "leave" and rest ~= "" then
       local id = tonumber(rest)
       local full = rest
-      if id and GetChannelName then local _, n2 = GetChannelName(id) if type(n2) == "string" and n2 ~= "" then full = n2 end end
+      if id and GetChannelName then local _, n2 = GetChannelName(id) if type(n2) == "string" and not secret(n2) and n2 ~= "" then full = n2 end end
       local base = (full:gsub("^%s*%d+%.%s*", ""):match("^(.-) %- ") or full:gsub("^%s*%d+%.%s*", ""))
       if LeaveChannelByName then
         pcall(LeaveChannelByName, base)
         if full ~= base then
           C_Timer.After(0.6, function()
             local still = GetChannelName and select(2, GetChannelName(id or full))
-            if type(still) == "string" and still ~= "" then pcall(LeaveChannelByName, full) end
+            if type(still) == "string" and not secret(still) and still ~= "" then pcall(LeaveChannelByName, full) end
           end)
         end
       end
@@ -1414,6 +1418,7 @@ do
         if k == "otherch" and type(st.och) == "table" and #st.och > 0 then
           for _, oc in ipairs(st.och) do
             local num = GetChannelName and select(1, GetChannelName(oc.n)) or 0
+            if secret(num) then num = 0 end
             tl[#tl + 1] = { label = ((num and num > 0) and (num .. ". ") or "") .. oc.n, color = hxc(TRC.otherch), on = oc.on, f = function() oc.on = not oc.on toPC("trch", "och:" .. string.lower(oc.n), oc.on and "1" or "0") end }
           end
         else
@@ -2569,7 +2574,7 @@ do
     if type(ChatFrame1.channelList) == "table" then
       for _, n in pairs(ChatFrame1.channelList) do if type(n) == "string" then have[n:lower()] = true end end
     end
-    local l = { GetChannelList() }
+    local l = NT.chanList()
     for i = 1, #l, 3 do
       local nm = l[i + 1]
       if type(nm) == "string" and nm ~= "" and not have[nm:lower()] and not isWorld(nm) and not (NT.isDataCh and NT.isDataCh(nm)) then pcall(add, ChatFrame1, nm) end
