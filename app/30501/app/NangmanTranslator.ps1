@@ -315,7 +315,7 @@ function ConvertTo-Hash($o) {
   if ($o -is [System.Collections.IEnumerable] -and -not ($o -is [string])) { return ,@($o | ForEach-Object { ConvertTo-Hash $_ }) }
   return $o
 }
-$S = @{ model = 'gemini-3.5-flash-lite'; localHost = 'http://127.0.0.1:11434'; localModel = 'sabi'; sendEng = 'local'; keyEnc = ''; tab = 'all'; bg = 0.6; usage = @{}; outLang = @{}; tabf = @{}; feedLines = 7; feedOff = $true
+$S = @{ model = 'gemini-3.5-flash-lite'; localHost = 'http://127.0.0.1:11434'; localModel = 'nangman-gemma'; sendEng = 'local'; keyEnc = ''; tab = 'all'; bg = 0.6; usage = @{}; outLang = @{}; tabf = @{}; feedLines = 7; feedOff = $true
   tr = @{ party = $true; raid = $true; inst = $true; whisper = $true; lfg = $true; say = $true; guild = $true; trade = $true; general = $true; otherch = $true } }
 $script:freshCfg = -not (Test-Path $Cfg)
 if ($script:freshCfg) { $S.chromeKeep = $true; $S.chatDual = $true; $S.chatFont = 'war'; $S.thin = $true; $S.fz = 13 }
@@ -535,7 +535,7 @@ function Sync-Game {
 function TrSt-Line {
   $tr = @(); foreach ($c in $TRCATS) { if ([bool]$S.tr[$c.k]) { $tr += $c.k } }
   $och = @(); $ochD = @(); $ochS = @{}; foreach ($j in @($script:Chans.joined)) { $b0 = [string](Cen-ChBase $j.name); if (-not $b0) { continue }; if ((TrCat 'CHANNEL' $b0) -ne 'otherch') { continue }; $nm = ($b0 -replace '[\s.~=]', '_'); if ($ochS[$nm]) { continue }; $ochS[$nm] = 1; $e0 = ($nm + '~' + $(if (Och-On ('och:' + $b0.ToLower()) $b0) { '1' } else { '0' })); if ($S.tr.ContainsKey('och:' + $b0.ToLower())) { $och += $e0 } else { $ochD += $e0 } }; $och = @($och) + @($ochD)
-  $vs = ''; try { $vs = $(if ($script:useW) { '맥 Whisper' } elseif ([bool]$S.voice -and -not [FTRVoice]::Enabled) { '게임 번역 꺼짐' } else { [string][FTRVoice]::Status }) } catch {}
+  $vs = ''; try { $vs = $(if ([bool]$S.voice -and -not [FTRVoice]::Enabled) { '게임 번역 꺼짐' } else { [string][FTRVoice]::Status }) } catch {}
   $gon = (@($S.sendEngines).Count -gt 0 -and [string]@($S.sendEngines)[0] -eq 'gemini')
   $b = { param($x) if ($x) { '1' } else { '0' } }
   $och0 = @($och)
@@ -795,13 +795,13 @@ $ModeInfD = New-Object System.Windows.Shapes.Ellipse; $ModeInfD.Width = 1.7; $Mo
 $ModeInfL = New-Object System.Windows.Shapes.Rectangle; $ModeInfL.Width = 1.3; $ModeInfL.Height = 4.1; $ModeInfL.RadiusX = 0.6; $ModeInfL.RadiusY = 0.6; [System.Windows.Controls.Canvas]::SetLeft($ModeInfL, 5.85); [System.Windows.Controls.Canvas]::SetTop($ModeInfL, 5.6); [void]$ModeInf.Children.Add($ModeInfL)
 [System.Windows.Controls.DockPanel]::SetDock($ModeInf, 'Right'); [void]$ModeG.Children.Add($ModeInf); [void]$ModeG.Children.Add($ModeSp)
 $ModeB.Child = $ModeG
-$ModeTip = New-Object System.Windows.Controls.Primitives.Popup; $ModeTip.AllowsTransparency = $true; $ModeTip.StaysOpen = $true; $ModeTip.Placement = 'Bottom'; $ModeTip.PlacementTarget = $ModeInf
+$ModeTip = New-Object System.Windows.Controls.Primitives.Popup; $ModeTip.AllowsTransparency = $true; $ModeTip.StaysOpen = $true; $ModeTip.Placement = 'Custom'; $ModeTip.PlacementTarget = $ModeB
+$ModeTip.CustomPopupPlacementCallback = [System.Windows.Controls.Primitives.CustomPopupPlacementCallback]{ param($ps, $ts, $off) ,[System.Windows.Controls.Primitives.CustomPopupPlacement[]]@([System.Windows.Controls.Primitives.CustomPopupPlacement]::new([System.Windows.Point]::new([math]::Round(($ts.Width - $ps.Width) / 2), $ts.Height), [System.Windows.Controls.Primitives.PopupPrimaryAxis]::Horizontal)) }
 $ModeTipB = New-Object System.Windows.Controls.Border; $ModeTipB.Background = Br '#F215161A'; $ModeTipB.BorderThickness = New-Object System.Windows.Thickness(1); $ModeTipB.CornerRadius = New-Object System.Windows.CornerRadius(6); $ModeTipB.Padding = New-Object System.Windows.Thickness(12, 10, 12, 10); $ModeTipB.Width = 300; $ModeTipB.Margin = New-Object System.Windows.Thickness(0, 4, 0, 0)
 $ModeTipS = New-Object System.Windows.Controls.StackPanel; $ModeTipB.Child = $ModeTipS
 $ModeTipH = TB '' 12 (Br '#FFD6C4FF'); $ModeTipH.FontWeight = 'Bold'; $ModeTipH.Margin = New-Object System.Windows.Thickness(0, 0, 0, 5); [void]$ModeTipS.Children.Add($ModeTipH)
 foreach ($mt in @('와우는 인던 보스전·레이드·전장·투기장에서 채팅을 암호화해서 보내요. 그래서 평소 방식으로는 번역할 수 없고, 기본대화창을 함께 쓰는 모드에서만 번역돼요.', '기본대화창을 가리거나 낭만대화창 단독 모드로 바꾸면 번역이 안 돼요. 인던·전장·투기장을 나오면 원래 모드로 돌아가요.')) { $tb0 = TB $mt 11.5 (Br '#FFD8D2C2'); $tb0.TextWrapping = 'Wrap'; $tb0.LineHeight = 18; $tb0.Margin = New-Object System.Windows.Thickness(0, 0, 0, 6); [void]$ModeTipS.Children.Add($tb0) }
 $ModeTipR = New-Object System.Windows.Controls.Grid; $ModeTipR.LayoutTransform = $Scale; [void]$ModeTipR.Children.Add($ModeTipB); $ModeTip.Child = $ModeTipR
-$ModeTip.Add_Opened({ try { $ModeTip.HorizontalOffset = $ModeInf.ActualWidth - $ModeTipR.ActualWidth } catch {} })
 $ModeB.Add_MouseEnter({ try { $ModeInf.Opacity = 1; $ModeTip.IsOpen = $true } catch {} })
 $ModeB.Add_MouseLeave({ try { $ModeInf.Opacity = 0.55; $ModeTip.IsOpen = $false } catch {} })
 [void]$Chrome.Children.Add($ModeB)
@@ -1694,7 +1694,7 @@ function Menu-Key {
   $ch = @(@($script:Chans.joined) | ForEach-Object { [string]$_.name }) -join '|'
   $be = @(@($script:BE) | ForEach-Object { '{0}{1}{2}{3}' -f $_.st, $_.full, $_.noModel, $_.kind }) -join '|'
   $vs = ''; try { $vs = [string][FTRVoice]::Status + [string][FTRVoice]::Enabled } catch {}; $vs += [string](LC-Note)
-  return (($S | ConvertTo-Json -Compress -Depth 5) + '#' + [string]$Feed.mask + '#' + $ch + '#' + $be + '#' + $vs + '#' + [string]$script:useW + [string]$script:fontOpen + [string]$script:pttCap + [string]$script:CFONT)
+  return (($S | ConvertTo-Json -Compress -Depth 5) + '#' + [string]$Feed.mask + '#' + $ch + '#' + $be + '#' + $vs + '#' + [string]$script:fontOpen + [string]$script:pttCap + [string]$script:CFONT)
 }
 $script:menuKey = $null; $script:menuHead = $null; $script:menuInfo = $null
 function Menu-Mark { try { $script:menuKey = Menu-Key; $script:menuHead = $(if ($popS.Children.Count -gt 0) { $popS.Children[0] } else { $null }) } catch { $script:menuKey = $null } }
@@ -2341,6 +2341,7 @@ function Add-Line($rec, $before = $null) {
   if ($before) { $ci = $Lines.Children.IndexOf($before.box); $li = $LineList.IndexOf($before) }
   if ($ci -ge 0 -and $li -ge 0) { [void]$Lines.Children.Insert($ci, $box); [void]$LineList.Insert($li, $L) }
   else { [void]$Lines.Children.Add($box); [void]$LineList.Add($L) }
+  $script:trDirty = $true
   while ($LineList.Count -gt 300) { $Lines.Children.Remove($LineList[0].box); $LineList.RemoveAt(0) }
   Apply-TabTo $L
   if ($Sv.VerticalOffset -ge $Sv.ScrollableHeight - 4) { $Sv.ScrollToEnd() }
@@ -2734,7 +2735,7 @@ function TrCfg-Apply($c) {
   foreach ($e in @($c.cx_out)) { if ($null -eq $e) { continue }; $a = @($e); if ($a.Count -lt 3) { continue }; try { [void]$cxo.Add(@((New-Object Text.RegularExpressions.Regex([string]$a[0], 'IgnoreCase')), (New-Object Text.RegularExpressions.Regex([string]$a[1], 'IgnoreCase')), [string]$a[2])) } catch {} }
   $script:CX_OUT = $cxo.ToArray()
   $script:VCALLS = $vc.ToArray()
-  $script:WHISPER_PROMPT = Cfg-Lines $c.whisper_prompt
+  $script:VOICE_TERMS = Cfg-Lines $c.voice_terms
   if ($c.gloss_head) { $script:GLOSS_HEAD = [string]$c.gloss_head }
   $bi = New-Object System.Collections.ArrayList
   foreach ($e in @($c.bg_in)) {
@@ -3097,7 +3098,7 @@ function Ollama-Body($b, $sys, $text, [bool]$raw = $false, [int]$rep = 0) {
   $body = @{ model = $b.model; messages = $msgs; stream = $false; keep_alive = $b.keep; options = @{ temperature = $(if ($raw) { 0.9 } else { 0.1 }); num_ctx = 4096; num_predict = $(if (([string]$sys).StartsWith('너는 월드 오브 워크래프트 디스코드 음성')) { 96 } else { 300 }); stop = @('}') } }
   if ($rep -gt 0) { $body.options.temperature = 0.3 + 0.2 * $rep; $body.options.repeat_penalty = 1.3; $body.options.repeat_last_n = 64 }
   if ($null -ne $sys) { $body.format = 'json' }
-  if ($b.model -match '^(qwen3|sabi|gemma)' -or ($b.model -match 'gemma' -and -not $script:thinkNo)) { $body.think = $false }
+  if ($b.model -match '^gemma' -or ($b.model -match 'gemma' -and -not $script:thinkNo)) { $body.think = $false }
   return ($body | ConvertTo-Json -Depth 8 -Compress)
 }
 function Eng-Start($job, $b) {
@@ -3422,18 +3423,18 @@ function Ollama-Dirs {
 }
 function Ollama-Start {
   if (([DateTime]::Now - $script:olStartAt).TotalSeconds -lt 120) { return }
-  if (Get-Process -Name 'OllamaSetup*' -ErrorAction SilentlyContinue) { Log '사비 엔진(Ollama) 업데이트 중 → 끝나면 켬'; return }
+  if (Get-Process -Name 'OllamaSetup*' -ErrorAction SilentlyContinue) { Log '번역 엔진(Ollama) 업데이트 중 → 끝나면 켬'; return }
   $script:olStartAt = [DateTime]::Now
   try {
-    foreach ($od in @(Ollama-Dirs)) { $app = Join-Path $od 'ollama app.exe'; if (Test-Path -LiteralPath $app) { Start-Process -FilePath $app -WindowStyle Hidden | Out-Null; Log ('사비 엔진(Ollama) 켜는 중 (ollama app · ' + $od + ')'); return } }
+    foreach ($od in @(Ollama-Dirs)) { $app = Join-Path $od 'ollama app.exe'; if (Test-Path -LiteralPath $app) { Start-Process -FilePath $app -WindowStyle Hidden | Out-Null; Log ('번역 엔진(Ollama) 켜는 중 (ollama app · ' + $od + ')'); return } }
     $exe = $null; foreach ($od in @(Ollama-Dirs)) { $x = Join-Path $od 'ollama.exe'; if (-not $exe -and (Test-Path -LiteralPath $x)) { $exe = $x } }
     if (-not $exe) { $cmd = Get-Command 'ollama.exe' -ErrorAction SilentlyContinue | Select-Object -First 1; if ($cmd) { $exe = $cmd.Source } }
-    if ($exe) { Start-Process -FilePath $exe -ArgumentList 'serve' -WindowStyle Hidden | Out-Null; Log '사비 엔진(Ollama) 켜는 중 (ollama serve)' }
+    if ($exe) { Start-Process -FilePath $exe -ArgumentList 'serve' -WindowStyle Hidden | Out-Null; Log '번역 엔진(Ollama) 켜는 중 (ollama serve)' }
     else {
-      Log '사비 엔진(Ollama)을 찾을 수 없음 (설치를 다시 해 주세요)'
+      Log '번역 엔진(Ollama)을 찾을 수 없음 (설치를 다시 해 주세요)'
       if (-not $script:noOlMsg) { $script:noOlMsg = $true; try { [void](Add-Line @{ kind = 'S'; col = 'ff7a5c'; text = '번역 엔진(Ollama)이 이 PC에 없어요. 설치 프로그램을 다시 실행해 주세요.' }) } catch {} }
     }
-  } catch { Log "사비 엔진 켜기: $_" }
+  } catch { Log "번역 엔진 켜기: $_" }
 }
 function Ollama-Tick {
   $c = $script:olChk; if (-not $c -or -not $c.t.IsCompleted) { return }
@@ -6212,7 +6213,7 @@ function Bar-Make {
     return ($d -replace '-', '.')
   }
   [void]$cm.Items.Add($miV); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miA); [void]$cm.Items.Add($miU); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miHide); [void]$cm.Items.Add($miLock); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miH); [void]$cm.Items.Add($miR); [void]$cm.Items.Add($miQ); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miDon)
-  $cm.Add_Opened({ try { $Bar.miV.Header = (Menu-Info '낭만타우렌 번역기' ('버전 ' + $(if ($Tier -eq 'high') { $(if ([string]$S.localModel -match 'v2' -or (Mdl-HaveSha) -ne $MdlV1Sha) { 'V2 ' } else { 'V1 ' }) } else { '' }) + $APPVS) $false) } catch {}; try { $na = $false; try { $na = (([DateTime]::Now - [DateTime]::Parse([string]$S.dictAt)).TotalHours -lt 24) } catch {}; } catch {}; try { Upd-Paint } catch {}; try { $Bar.miA.IsChecked = (Auto-IsOn) } catch {}; try { $Bar.miU.IsChecked = ($S.dictAuto -ne $false) } catch {}; try { $Bar.miHide.IsChecked = [bool]$S.barAuto; $Bar.miLock.IsChecked = -not [bool]$S.barFree } catch {} })
+  $cm.Add_Opened({ try { $Bar.miV.Header = (Menu-Info '낭만타우렌 번역기' ('버전 ' + $(if ($Tier -eq 'high') { $(if ([string]$S.localModel -match 'v2' -or (Mdl-HaveSha) -ne $MdlV1Sha) { 'V2 ' } else { 'V1 ' }) } else { '' }) + $APPVS + $(if ($script:noteDir) { '.{0:00}' -f $APPVP } else { '' })) $false) } catch {}; try { $na = $false; try { $na = (([DateTime]::Now - [DateTime]::Parse([string]$S.dictAt)).TotalHours -lt 24) } catch {}; } catch {}; try { Upd-Paint } catch {}; try { $Bar.miA.IsChecked = (Auto-IsOn) } catch {}; try { $Bar.miU.IsChecked = ($S.dictAuto -ne $false) } catch {}; try { $Bar.miHide.IsChecked = [bool]$S.barAuto; $Bar.miLock.IsChecked = -not [bool]$S.barFree } catch {} })
   $root.ContextMenu = $cm; $Bar.miA = $miA; $Bar.miU = $miU; $Bar.cm = $cm; $Bar.miHide = $miHide; $Bar.miLock = $miLock; $Bar.miHome = $miHome; $Bar.miV = $miV; $Bar.miDV = $miDV; $Bar.updS = $us0; $Bar.updR = $ur0
   $Bar.root = $root
   Drag-Arm $root { [bool]$S.barFree } { try { Bar-SavePos } catch { Log "도우미 바 자리 저장: $_" } } $true
@@ -6619,6 +6620,63 @@ function Is-AutoStart {
   try { $ex = @(Get-Process -Name explorer -ErrorAction Stop | Sort-Object StartTime)[0].StartTime; $me = (Get-Process -Id $PID).StartTime; return (($me - $ex).TotalSeconds -lt 120) } catch { return $false }
 }
 
+$TrOut = Join-Path $env:TEMP 'wowhelper_tr.json'
+$script:trLastW = [DateTime]::MinValue; $script:obsChk = [DateTime]::MinValue; $script:obsOn = $false; $script:trWinPng = $null
+function Ms([DateTime]$d) { return [long](($d.ToUniversalTime() - [DateTime]'1970-01-01').TotalMilliseconds) }
+function Runs-Of($tb) {
+  $out = New-Object System.Collections.ArrayList
+  if (-not $tb) { return ,$out }
+  foreach ($in in $tb.Inlines) {
+    if ($in -is [System.Windows.Documents.Run]) {
+      $hex = 'ffffff'; try { $c = $in.Foreground.Color; $hex = '{0:x2}{1:x2}{2:x2}' -f $c.R, $c.G, $c.B } catch {}
+      [void]$out.Add(@($in.Text, $hex))
+    } elseif ($in -is [System.Windows.Documents.LineBreak]) { [void]$out.Add(@("`n", 'ffffff')) }
+  }
+  if ($out.Count -eq 0 -and $tb.Text) { [void]$out.Add(@($tb.Text, 'ffffff')) }
+  return ,$out
+}
+function Export-Tr {
+  $wow = [FTR]::FindWow(); $cr = $(if ($wow -ne [IntPtr]::Zero) { [FTR]::ClientRect($wow) } else { $null })
+  $live = [FTR]::SincePacket() -lt 40000
+  $o = [ordered]@{ t = (Ms ([DateTime]::Now)); on = [bool](-not $state.off -and $cr); cw = $(if ($cr) { $cr[2] } else { 0 }); ch = $(if ($cr) { $cr[3] } else { 0 }); cx = $(if ($cr) { $cr[0] } else { 0 }); cy = $(if ($cr) { $cr[1] } else { 0 }) }
+  $g = $state.geo
+  if ($g -and $state.vis) {
+    $ls = New-Object System.Collections.ArrayList
+    $from = [math]::Max(0, $LineList.Count - 40)
+    for ($i = $from; $i -lt $LineList.Count; $i++) {
+      $L = $LineList[$i]; if ($L.box.Visibility -ne 'Visible') { continue }
+      [void]$ls.Add([ordered]@{ at = (Ms $L.at); runs = (Runs-Of $L.main); tag = [string]$L.subTag; sub = [string]$L.subText })
+    }
+    $o.chat = [ordered]@{ x = $g.x; y = $g.y; w = $g.w; h = $g.h; s = $g.s; lines = $ls }
+  }
+  if ($Feed.geo -and -not $Feed.geo.edit) {
+    $feedArr = New-Object System.Collections.ArrayList
+    foreach ($FL in $Feed.list) { [void]$feedArr.Add([ordered]@{ at = (Ms $FL.at); runs = (Runs-Of $FL.main); sub = $(if ($FL.sub.Visibility -eq 'Visible') { [string]$FL.sub.Text } else { '' }) }) }
+    $o.feed = [ordered]@{ x = $Feed.geo.x; y = $Feed.geo.y; w = $Feed.geo.w; s = $Feed.geo.s; lines = $feedArr }
+  }
+  if ($Lfg.win -and $Lfg.win.IsVisible -and $Lfg.rec) {
+    $o.lfg = [ordered]@{ at = (Ms $Lfg.at); x = $Lfg.rec.x; y = $Lfg.rec.y; s = $Lfg.rec.s; head = (Runs-Of $Lfg.head); body = [string]$Lfg.body.Text; orig = $(if ($Lfg.orig.Visibility -eq 'Visible') { [string]$Lfg.orig.Text } else { '' }) }
+  }
+  try {
+    if ($cr -and $win.IsVisible -and $script:hwnd -ne [IntPtr]::Zero -and $script:trWinPng) {
+      $wr = [FTR]::ClientRect($script:hwnd)
+      if ($wr -and $wr[2] -gt 10 -and $wr[3] -gt 10 -and $win.ActualWidth -gt 10) {
+        $sx = $wr[2] / $win.ActualWidth; $sy = $wr[3] / $win.ActualHeight
+        $rtb = [System.Windows.Media.Imaging.RenderTargetBitmap]::new([int]$wr[2], [int]$wr[3], [double](96 * $sx), [double](96 * $sy), [System.Windows.Media.PixelFormats]::Pbgra32)
+        $rtb.Render($win.Content)
+        $enc = New-Object System.Windows.Media.Imaging.PngBitmapEncoder; $enc.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($rtb))
+        $pt = $script:trWinPng + '.tmp'; $fs = [IO.File]::Create($pt); try { $enc.Save($fs) } finally { $fs.Close() }
+        try { Move-Item -LiteralPath $pt -Destination $script:trWinPng -Force -ErrorAction Stop } catch { Remove-Item -LiteralPath $pt -Force -ErrorAction SilentlyContinue }
+        $o.win = [ordered]@{ x = $wr[0] - $cr[0]; y = $wr[1] - $cr[1]; w = $wr[2]; h = $wr[3]; t = $o.t }
+      }
+    }
+  } catch { Dbg ('방송용 창 그림: ' + $_) }
+  $json = $o | ConvertTo-Json -Depth 8 -Compress
+  $tmp = $TrOut + '.tmp'
+  [IO.File]::WriteAllText($tmp, $json, (New-Object Text.UTF8Encoding($false)))
+  try { Move-Item -LiteralPath $tmp -Destination $TrOut -Force -ErrorAction Stop } catch {}
+}
+
 $OnDeact = {
   param($snd)
   if ($CIn.on -and $snd -eq $win -and $script:enterAt -and ([DateTime]::Now - $script:enterAt).TotalMilliseconds -lt 600) { return }
@@ -6753,8 +6811,11 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 305
-$APPVS = '{0}.{1:00}' -f [math]::Floor($APPV / 100), ($APPV % 100)
+$APPV = 30501
+$APPVM = [int]$APPV; $APPVP = 0
+if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
+$APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
+function Upd-Quiet([int]$v) { return ($v -ge 10000 -and [int]([math]::Truncate($v / 100)) -eq $APPVM) }
 $AppBase = 'https://zerazine.github.io/nangman-translator/app/'
 $Upd = @{ rs = $null; task = $null; kind = ''; j = $null; queue = (New-Object System.Collections.ArrayList); cur = $null; got = @{}; ready = $false; checkAt = [DateTime]::Now.AddHours(-3).AddSeconds(5); waitLog = $false }
 function Upd-AddonDir {
@@ -6816,12 +6877,12 @@ function Upd-Target([string]$p) {
 function Upd-Sha([byte[]]$b) { return (Dict-Hex ([System.Security.Cryptography.SHA256]::Create().ComputeHash($b))) }
 function Upd-FileSha([string]$f) { try { if (Test-Path -LiteralPath $f) { return (Upd-Sha ([IO.File]::ReadAllBytes($f))) } } catch {}; return '' }
 function Upd-Reset { $Upd.task = $null; $Upd.j = $null; $Upd.queue.Clear(); $Upd.cur = $null; $Upd.got = @{}; $Upd.ready = $false; $Upd.waitLog = $false }
-function Upd-Need { return (([int]$Upd.avail -gt $APPV) -or [bool]$Upd.ready -or ([int]$Dict.remote -gt [int]$S.dictV)) }
+function Upd-Need { return (([int]$Upd.avail -gt $APPV -and -not (Upd-Quiet ([int]$Upd.avail))) -or ([bool]$Upd.ready -and -not (Upd-Quiet ([int]$Upd.j.v))) -or ([int]$Dict.remote -gt [int]$S.dictV)) }
 function Upd-Paint {
   if (-not $Bar.updS) { return }
   if ($Upd.busyUi -and ([DateTime]::Now - $Upd.busyAt).TotalSeconds -lt 20 -and ($Upd.task -or $Dict.busy -or $Upd.queue.Count -gt 0)) { $Bar.updS.Text = '업데이트 중…'; $Bar.updS.Foreground = Br '#FFE0B95A'; $Bar.updR.Visibility = 'Collapsed'; return }
   $Upd.busyUi = $false
-  if ([bool]$Upd.ready -and -not ([int]$Dict.remote -gt [int]$S.dictV)) { $Bar.updS.Text = '받기 끝 · 와우 끄면 적용'; $Bar.updS.Foreground = Br '#FFE0B95A'; $Bar.updR.Visibility = 'Collapsed'; $Bar.updS.ToolTip = '새 버전을 받아 뒀어요 · 와우를 끄면(또는 도우미 재시작) 바로 바뀌어요'; return }
+  if ([bool]$Upd.ready -and -not (Upd-Quiet ([int]$Upd.j.v)) -and -not ([int]$Dict.remote -gt [int]$S.dictV)) { $Bar.updS.Text = '받기 끝 · 와우 끄면 적용'; $Bar.updS.Foreground = Br '#FFE0B95A'; $Bar.updR.Visibility = 'Collapsed'; $Bar.updS.ToolTip = '새 버전을 받아 뒀어요 · 와우를 끄면(또는 도우미 재시작) 바로 바뀌어요'; return }
   if (Upd-Need) { $Bar.updS.Text = '업데이트 필요'; $Bar.updS.Foreground = Br '#FFF0B060'; $Bar.updR.Visibility = 'Visible'; $Bar.updR.ToolTip = '누르면 지금 업데이트'; $Bar.updS.ToolTip = $null }
   else { $Bar.updS.Text = '최신 버전'; $Bar.updS.Foreground = Br '#FF8C7A52'; $Bar.updR.Visibility = 'Collapsed'; $Bar.updS.ToolTip = $null }
 }
@@ -6877,7 +6938,7 @@ function Upd-Apply {
     $vreq.Content = New-Object System.Net.Http.StringContent((@{ p_uid = [string]$S.uid; p_ver = [string]$Upd.j.ver; p_tier = [string]$Tier } | ConvertTo-Json -Compress), [Text.Encoding]::UTF8, 'application/json')
     [void]$DictHttp.SendAsync($vreq)
   } catch {}
-  try { Add-Line @{ kind = 'S'; col = 'e0b95a'; text = ('번역기를 새 버전(' + [string]$Upd.j.ver + ')으로 업데이트했어요' + $(if (@($items | Where-Object { $_ -like 'addon/*' }).Count -gt 0) { ' · 게임 쪽은 다음 접속 때 적용돼요' } else { '' })) } | Out-Null } catch {}
+  if (-not (Upd-Quiet ([int]$Upd.j.v))) { try { Add-Line @{ kind = 'S'; col = 'e0b95a'; text = ('번역기를 새 버전(' + [string]$Upd.j.ver + ')으로 업데이트했어요' + $(if (@($items | Where-Object { $_ -like 'addon/*' }).Count -gt 0) { ' · 게임 쪽은 다음 접속 때 적용돼요' } else { '' })) } | Out-Null } catch {} }
 }
 $script:migClean = Join-Path $Dir 'moved-from.txt'
 if (Test-Path -LiteralPath $script:migClean) {
@@ -7111,14 +7172,14 @@ $script:ctlBlock = $null
 function Ctl-Apply($j) {
   $msg = $null; $id = My-Id
   if ($j.off) { $msg = $(if ($j.offMsg) { [string]$j.offMsg } else { '제작자 사정으로 번역 서비스가 잠시 중단되었어요' }) }
-  elseif ([int]$j.minVer -gt 0 -and $APPV -lt [int]$j.minVer) { $msg = $(if ($j.minMsg) { [string]$j.minMsg } else { '번역기 업데이트가 필요해요 · 설명서 페이지에서 새로 설치해 주세요' }) }
+  elseif ([int]$j.minVer -gt 0 -and $APPVM -lt [int]$j.minVer) { $msg = $(if ($j.minMsg) { [string]$j.minMsg } else { '번역기 업데이트가 필요해요 · 설명서 페이지에서 새로 설치해 주세요' }) }
   elseif (@($j.blockIds) | Where-Object { $_ -and (([string]$_).ToUpper() -eq $id -or ([string]$_).ToLower() -eq ([string]$S.uid).ToLower()) }) { $msg = $(if ($j.blockMsg) { [string]$j.blockMsg } else { '이 번역기는 사용이 중지되었어요 · 제작자에게 문의해 주세요' }) }
   if ($msg -ne $script:ctlBlock) {
     $script:ctlBlock = $msg
     if ($msg) { Log ('제작자 알림판: 번역 멈춤 · ' + $msg); try { [void](Add-Line @{ kind = 'S'; col = 'ff7a6a'; text = ('⚠ ' + $msg) }) } catch {} }
     else { Log '제작자 알림판: 번역 다시 켬'; try { [void](Add-Line @{ kind = 'S'; col = 'ffd27a'; text = '번역을 다시 쓸 수 있어요' }) } catch {} }
   }
-  if ($j.notice -and $j.noticeId -and [string]$S.noticeSeen -ne [string]$j.noticeId -and (-not $j.noticeMax -or [int]$APPV -lt [int]$j.noticeMax)) {
+  if ($j.notice -and $j.noticeId -and [string]$S.noticeSeen -ne [string]$j.noticeId -and (-not $j.noticeMax -or [int]$APPVM -lt [int]$j.noticeMax)) {
     $S.noticeSeen = [string]$j.noticeId; try { Save-Cfg } catch {}
     foreach ($nl in @(([string]$j.notice) -split "`n")) { if ($nl.Trim()) { try { [void](Add-Line @{ kind = 'S'; col = 'e0b95a'; text = $nl.Trim() }) } catch {} } }
     Log ('제작자 공지: ' + [string]$j.noticeId)
@@ -7300,15 +7361,15 @@ function Voice-Junk([string]$vt) {
   if ($w -and $KeepRx.IsMatch($w)) { return $false }
   if ($t -notmatch '[A-Za-z]{2}') { return $true }
   if ($JunkRx.IsMatch($t)) { return $true }
-  if ($w -and $w -notmatch '\s' -and $w.Length -ge 4 -and $script:WHISPER_PROMPT -and $script:WHISPER_PROMPT.IndexOf($w, [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
-  if ($script:WHISPER_PROMPT -and $t.Contains(',')) {
+  if ($w -and $w -notmatch '\s' -and $w.Length -ge 4 -and $script:VOICE_TERMS -and $script:VOICE_TERMS.IndexOf($w, [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+  if ($script:VOICE_TERMS -and $t.Contains(',')) {
     $f0 = $t.Split(',')[0].Trim(' .!?')
-    if ($f0 -match "['0-9]" -and $f0 -notmatch '\s' -and $script:WHISPER_PROMPT.IndexOf($f0, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and @($t -split '\s+').Count -le 5) { return $true }
+    if ($f0 -match "['0-9]" -and $f0 -notmatch '\s' -and $script:VOICE_TERMS.IndexOf($f0, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and @($t -split '\s+').Count -le 5) { return $true }
   }
-  if ($script:WHISPER_PROMPT -and $t.Contains(',')) {
+  if ($script:VOICE_TERMS -and $t.Contains(',')) {
     $parts = @($t -split ',' | ForEach-Object { $_.Trim(' .!?') } | Where-Object { $_ })
     if ($parts.Count -ge 3) {
-      $hit = @($parts | Where-Object { $script:WHISPER_PROMPT.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 }).Count
+      $hit = @($parts | Where-Object { $script:VOICE_TERMS.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 }).Count
       if ($hit / $parts.Count -ge 0.7) { return $true }
     }
   }
@@ -7864,6 +7925,19 @@ $Main.Add_Tick({
         'send' { if ($p.task.fellBack) { Fb-Note ([string]$p.task.fellBack) }; $o = $(if ($j -and $j.text) { [string]$j.text } else { '' }); $o = Ad-Caps (Trade-Out $p.src $o); $script:dualCur = [bool]$p.dual; try { if ($o) { Finish-Send $p.tg $p.src $o } else { Send-Fail $p '→  번역 실패 (Enter = 다시)' } } finally { $script:dualCur = $false }; if ($p.dual) { Dual-Next } }
       }
     }
+    if (-not $state.sending -and $script:dualQ.Count -gt 0) { try { Dual-Next } catch { Log "기본창 이어 보내기: $_" } }
+    if ($script:noteDir -and ([DateTime]::Now - $script:obsChk).TotalSeconds -ge 5) {
+      $script:obsChk = [DateTime]::Now
+      $script:obsOn = $false; try { $script:obsOn = ([Diagnostics.Process]::GetProcessesByName('obs64').Length -gt 0) } catch {}
+      if (-not $script:trWinPng) { try { $ad = Join-Path (Split-Path (Split-Path $script:noteDir)) '아바타'; if (Test-Path -LiteralPath $ad) { $script:trWinPng = Join-Path $ad 'trwin.png' } } catch {} }
+    }
+    if ($script:noteDir -and $script:obsOn) {
+      $nowW = [DateTime]::Now
+      if (($script:trDirty -and ($nowW - $script:trLastW).TotalMilliseconds -ge 250) -or ($nowW - $script:trLastW).TotalSeconds -ge 1) {
+        $script:trDirty = $false; $script:trLastW = $nowW
+        try { Export-Tr } catch { Log "방송용 내보내기: $_" }
+      }
+    }
     Lfg-Tick
     Feed-Tick
     try { Bg-OcrTick } catch { Log "전장 읽기: $_" }
@@ -8033,7 +8107,7 @@ $RlT.Add_Tick({
     if (([DateTime]::Now - $script:stampAt).TotalSeconds -lt 2 -or $state.inputOn -or $state.sending -or $script:inSend) { return }
     $pe = $null; try { [void][System.Management.Automation.Language.Parser]::ParseFile($Self, [ref]$null, [ref]$pe) } catch {}
     if ($pe -and @($pe).Count -gt 0) { $script:stamp0 = $st; Log ("새 버전 문법 오류라 다시 켜지 않음: {0}번째 줄 · {1}" -f @($pe)[0].Extent.StartLineNumber, @($pe)[0].Message); return }
-    Log '새 버전으로 다시 켜짐'
+    Log ('새 버전으로 다시 켜짐 · ' + $APPVS + ' (' + $APPV + ')')
     try { Save-CfgNow } catch {}
     try { $mtx.ReleaseMutex() } catch {}
     Relaunch-Self
