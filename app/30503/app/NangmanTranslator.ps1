@@ -6228,7 +6228,7 @@ function Bar-Make {
   $miR = New-Object System.Windows.Controls.MenuItem; $miR.StaysOpenOnClick = $true; $miR.Cursor = [System.Windows.Input.Cursors]::Arrow
   $rRow = Menu-Row '번역기'; $miR.Header = $rRow.g
   [void]$rRow.r.Children.Add((Menu-Btn '다시 시작' '' { $Bar.cm.IsOpen = $false; try { Self-Restart } catch { Log "도우미 재시작 메뉴: $_" } }))
-  [void]$rRow.r.Children.Add((Menu-Btn '끄기' '' { $Bar.cm.IsOpen = $false; try { Tr-Quit } catch { Log "번역기 끄기 메뉴: $_" } }))
+  [void]$rRow.r.Children.Add((Menu-Btn '끄기' '' { $Bar.cm.IsOpen = $false; try { if ($script:hubOn) { try { [IO.File]::WriteAllText((Join-Path $Dir '번역상태.txt'), '1'); [IO.File]::WriteAllText((Join-Path $Dir '음성상태.txt'), '0') } catch {} }; Tr-Quit } catch { Log "번역기 끄기 메뉴: $_" } }))
   $miDon = New-Object System.Windows.Controls.MenuItem; $miDon.Header = '제작자 후원'; $miDon.Foreground = Br '#FFE0B95A'
   $miDon.Add_Click({ try { Start-Process 'https://nangman-translator.tistory.com/7' } catch { Log "후원 열기: $_" } })
   $miV = New-Object System.Windows.Controls.MenuItem; $miV.StaysOpenOnClick = $true; $miV.Header = $vg0
@@ -6281,6 +6281,7 @@ function Bar-Make {
   try {
     $tipX = '<Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="ToolTip"><Setter Property="HasDropShadow" Value="False"/><Setter Property="FontFamily" Value="Malgun Gothic"/><Setter Property="FontSize" Value="11.5"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToolTip"><Border Background="#F2141518" BorderBrush="#596E5A35" BorderThickness="1" CornerRadius="8" Padding="11,7" Margin="6"><Border.Effect><DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.5" Color="Black"/></Border.Effect><ContentPresenter TextElement.Foreground="#FFF3E2B3"/></Border></ControlTemplate></Setter.Value></Setter></Style>'
     $w.Resources.Add([System.Windows.Controls.ToolTip], [System.Windows.Markup.XamlReader]::Parse($tipX))
+    $Bar.cm.Resources.Add([System.Windows.Controls.ToolTip], [System.Windows.Markup.XamlReader]::Parse($tipX))
     foreach ($el in @($sys, $hub, $Bar.vh, $sp2, $root)) { if ($el) { [System.Windows.Controls.ToolTipService]::SetInitialShowDelay($el, 0); [System.Windows.Controls.ToolTipService]::SetBetweenShowDelay($el, 0) } }
   } catch { Log "도우미 바 말풍선: $_" }
   $w.Content = $root
@@ -6914,7 +6915,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30502
+$APPV = 30503
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -8222,9 +8223,9 @@ $RlT.Add_Tick({
 $script:hubOn = Test-Path -LiteralPath (Join-Path $Dir 'hub.link')
 if ($script:hubOn) {
   $script:hubSt = $null; $script:hubV = $null
-  foreach ($n0 in @('번역끄기.flag', '번역요청.flag', '음성요청.flag')) { try { $p0 = Join-Path $Dir $n0; if (Test-Path -LiteralPath $p0) { Remove-Item -LiteralPath $p0 -Force } } catch {} }
+  foreach ($n0 in @('번역끄기.flag', '번역요청.flag', '음성요청.flag', '메뉴요청.flag')) { try { $p0 = Join-Path $Dir $n0; if (Test-Path -LiteralPath $p0) { Remove-Item -LiteralPath $p0 -Force } } catch {} }
   $HubT = New-Object Windows.Threading.DispatcherTimer
-  $HubT.Interval = [TimeSpan]::FromMilliseconds(400)
+  $HubT.Interval = [TimeSpan]::FromMilliseconds(200)
   $HubT.Add_Tick({
     try {
       $q = Join-Path $Dir '번역끄기.flag'
@@ -8232,6 +8233,11 @@ if ($script:hubOn) {
         Remove-Item -LiteralPath $q -Force -ErrorAction SilentlyContinue; $HubT.Stop()
         try { [IO.File]::WriteAllText((Join-Path $Dir '번역상태.txt'), '1'); [IO.File]::WriteAllText((Join-Path $Dir '음성상태.txt'), '0') } catch {}
         Tr-Quit; return
+      }
+      $mq = Join-Path $Dir '메뉴요청.flag'
+      if (Test-Path -LiteralPath $mq) {
+        Remove-Item -LiteralPath $mq -Force -ErrorAction SilentlyContinue
+        try { Bar-Make; if ($Bar.win.IsVisible) { $Bar.win.Hide() }; $Bar.cm.PlacementTarget = $null; $Bar.cm.Placement = [System.Windows.Controls.Primitives.PlacementMode]::MousePoint; $Bar.cm.IsOpen = $true } catch { Log "도우미 메뉴: $_" }
       }
       $r = Join-Path $Dir '번역요청.flag'
       if ((Test-Path -LiteralPath $r) -and -not ($state.sending -or $state.inputOn)) {
