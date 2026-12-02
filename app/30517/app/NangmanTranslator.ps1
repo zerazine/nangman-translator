@@ -4968,6 +4968,8 @@ function Send-WowCore($sLines, [bool]$keepTab = $false, [bool]$raw = $false) {
         if ($pt -gt 0) {
           Dbg ('보내기: 붙여넣기가 안 들어가서 다시 (' + $tx + ')')
           [void](Wait-Edit $false 1); if ($script:lastE) { K-Tap $w 0x1B $way; [void](Wait-Edit $false 500); Pw 60 }
+          if (Wait-Ack 'px' 300) { Dbg '보내기: 앞 붙여넣기 신호가 늦게 옴' }
+          [void]$script:acks.Remove('px')
           if ([FTR]::Foreground() -ne $w) { break }
           K-Tap $w 0x0D $way
           if (Wait-Edit $true 700) { Pw 50 } else { Pw 60 }
@@ -4985,7 +4987,8 @@ function Send-WowCore($sLines, [bool]$keepTab = $false, [bool]$raw = $false) {
         }
         Pw 70
         $ack = ($soft -or $tx.Contains('{fks}')) -and -not ($soft -and $lx -match '^/(nt|fk)')
-        if ($ack -and (Wait-Ack 'px' $(if ($script:pxOk) { 450 } else { 250 }))) { $script:pxOk = $true; $in = $true; break }
+        $ta = [Environment]::TickCount
+        if ($ack -and (Wait-Ack 'px' $(if ($script:pxOk) { 900 } else { 250 }))) { $script:pxOk = $true; $in = $true; $ta = [Environment]::TickCount - $ta; if ($ta -gt 300) { Dbg ('보내기: 붙여넣기 확인 ' + $ta + 'ms') }; break }
         if (-not $script:pxOk -or -not $ack) { $in = $true; break }
       }
       if ([FTR]::Foreground() -ne $w) { Log '보내기: 붙여넣기 뒤 와우가 앞에서 사라져 멈춤'; break }
@@ -6981,7 +6984,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30516
+$APPV = 30517
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
