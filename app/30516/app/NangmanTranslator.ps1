@@ -215,6 +215,18 @@ public static void Tap(int way, IntPtr h, byte vk) {
   Sc(vk, false); System.Threading.Thread.Sleep(15); Sc(vk, true);
 }
 public static void CtrlV() { Sc(0x11, false); System.Threading.Thread.Sleep(10); Sc(0x56, false); System.Threading.Thread.Sleep(15); Sc(0x56, true); System.Threading.Thread.Sleep(10); Sc(0x11, true); }
+[DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
+[DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+static void Kb(byte vk, bool up) { keybd_event(vk, (byte)MapVirtualKey(vk, 0), up ? 2u : 0u, UIntPtr.Zero); }
+static void K(int way, byte vk, bool up) { if (way == 1) Sc(vk, up); else Kb(vk, up); }
+public static bool Paste(int way) {
+  K(way, 0x11, false);
+  bool held = false;
+  for (int i = 0; i < 12 && !held; i++) { System.Threading.Thread.Sleep(5); held = (GetAsyncKeyState(0x11) & 0x8000) != 0; }
+  if (!held) { K(way, 0x11, true); return false; }
+  K(way, 0x56, false); System.Threading.Thread.Sleep(15); K(way, 0x56, true); System.Threading.Thread.Sleep(10); K(way, 0x11, true);
+  return true;
+}
 public static int Chars(IntPtr h, string s) {
   int n = 0; foreach (char c in s) { if (PostMessage(h, 0x102, (IntPtr)c, (IntPtr)1)) n++; }
   return n;
@@ -4367,6 +4379,20 @@ function Link-Add($id, [string]$full) {
   if (-not $state.inputOn) { Enter-Input }
   $Inp.CaretIndex = $c + $ins.Length
 }
+$script:noCtrl = [bool]$S.noCtrl
+function No-Ctrl {
+  if ($script:noCtrl) { return }
+  $script:noCtrl = $true; $S.noCtrl = $true; Save-Cfg
+  Log '보내기: Ctrl 키가 게임에 안 들어감 (키 바꾸기 프로그램 등) → Ctrl 없이 글자 직접 입력 방식으로 바꿈'
+}
+function Ctrl-Press {
+  if ($script:noCtrl) { return $false }
+  [FTRK.Kb]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero)
+  for ($i = 0; $i -lt 12; $i++) { Start-Sleep -Milliseconds 5; if (([FTRK.Keys]::GetAsyncKeyState(0x11) -band 0x8000) -ne 0) { return $true } }
+  [FTRK.Kb]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero)
+  No-Ctrl
+  return $false
+}
 function Dual-AltEnter {
   try {
     $w = [FTR]::FindWow(); if ($w -eq [IntPtr]::Zero -or [FTR]::Foreground() -ne $w) { return }
@@ -4384,7 +4410,7 @@ function Mach-Signal([bool]$on) {
     while ((Other-Mods) -and ([Environment]::TickCount - $t0) -lt 600) { Pw 30 }
     if (Other-Mods) { Dbg '입력줄 가림: 다른 키가 눌려 있어 건너뜀'; return $false }
     $held = ([FTRK.Keys]::GetAsyncKeyState(0x11) -band 0x8000) -ne 0
-    if (-not $held) { [FTRK.Kb]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero); Pw 25 }
+    if (-not $held) { if (-not (Ctrl-Press)) { return $false }; Pw 25 }
     [FTRK.Kb]::keybd_event($vk, 0, 0, [UIntPtr]::Zero); Pw 35; [FTRK.Kb]::keybd_event($vk, 0, 2, [UIntPtr]::Zero)
     if (-not $held) { Pw 30; [FTRK.Kb]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero) }
     Pw 40
@@ -4403,7 +4429,7 @@ function Tr-Signal([bool]$on) {
     if (Other-Mods) { Dbg '쓰는 중 신호: 다른 키가 눌려 있어 건너뜀'; return }
     if ([FTR]::Foreground() -ne $w) { return }
     $held = ([FTRK.Keys]::GetAsyncKeyState(0x11) -band 0x8000) -ne 0
-    if (-not $held) { [FTRK.Kb]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 25 }
+    if (-not $held) { if (-not (Ctrl-Press)) { return }; Start-Sleep -Milliseconds 25 }
     [FTRK.Kb]::keybd_event($vk, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 35; [FTRK.Kb]::keybd_event($vk, 0, 2, [UIntPtr]::Zero)
     if (-not $held) { Start-Sleep -Milliseconds 30; [FTRK.Kb]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero) }
   } catch { Log "신호 키: $_" }
@@ -4556,15 +4582,16 @@ function Game-Prefill([string]$t) {
     if (-not $t -or $state.combat -or $state.editing -or $state.kb -or (Mods-Down)) { return $false }
     $w = [FTR]::FindWow(); if ($w -eq [IntPtr]::Zero -or [FTR]::Foreground() -ne $w) { return $false }
     $old = $null; try { if ('FTRK.Clip' -as [type]) { $old = [FTRK.Clip]::Get($script:hwnd) } elseif ([System.Windows.Clipboard]::ContainsText()) { $old = [System.Windows.Clipboard]::GetText() } } catch {}
-    $way = $script:keyWay
-    if ($way -ne 2 -and -not (Set-Clip $t)) { return $false }
+    $way = $script:keyWay; $cl = $way -ne 2
+    if ($cl -and -not (Set-Clip $t)) { return $false }
     Mods-Up; $script:lastE = [bool]$state.editing
     K-Tap $w 0x0D $way
     if (-not (Wait-Edit $true 700)) { return $false }
     Pw 30
-    if ($way -eq 2) { [void](K-Text $w $t 2) } elseif ($way -eq 1) { [FTRK.Way]::CtrlV() } else { [FTR]::CtrlV() }
+    $pk = $true; if ($way -ne 2) { $pk = Paste-Keys $way }
+    if ($way -eq 2 -or -not $pk) { [void](K-Text $w $t 2) }
     Pw 70
-    if ($way -ne 2) { $script:clipPend = @{ old = $old; img = $null; files = $null; ours = $t; at = [DateTime]::Now.AddMilliseconds(1500) }; $ClipT.Start() }
+    if ($cl) { $script:clipPend = @{ old = $old; img = $null; files = $null; ours = $t; at = [DateTime]::Now.AddMilliseconds(1500) }; $ClipT.Start() }
     return $true
   } catch { Log "되돌려 넣기: $_" }
   return $false
@@ -4787,6 +4814,11 @@ if ($S.ContainsKey('keyWay')) { [void]$S.Remove('keyWay') }
 $script:keyWay = $(if ($S.kw -in @(1, 2)) { [int]$S.kw } else { 0 })
 function K-Tap($w, [byte]$vk, [int]$way) { if ($way -eq 0 -or -not ('FTRK.Way' -as [type])) { [FTR]::Tap($vk) } else { [FTRK.Way]::Tap($way, $w, $vk) } }
 function K-Text($w, [string]$t, [int]$way) { if ($way -eq 2 -and ('FTRK.Way' -as [type])) { return [FTRK.Way]::Chars($w, $t) }; return [FTRK.Uni]::Type($t) }
+function Paste-Keys([int]$way) {
+  if ($script:noCtrl) { return $null }
+  if ('FTRK.Way' -as [type]) { if ([FTRK.Way]::Paste($way)) { return $true }; No-Ctrl; return $false }
+  [FTR]::CtrlV(); return $true
+}
 function K-Good([int]$way) {
   $script:keyOk = $true
   if ($way -eq $script:keyWay) { return }
@@ -4942,7 +4974,15 @@ function Send-WowCore($sLines, [bool]$keepTab = $false, [bool]$raw = $false) {
           if ([FTR]::Foreground() -ne $w) { break }
         }
         [void]$script:acks.Remove('px')
-        if ($way -eq 2) { [void](K-Text $w $tx 2) } elseif ($way -eq 1) { [FTRK.Way]::CtrlV() } else { [FTR]::CtrlV() }
+        $pk = $true; if ($way -ne 2) { $pk = Paste-Keys $way }
+        if ($way -eq 2 -or -not $pk) {
+          if ($pk -eq $false) {
+            [void](Wait-Edit $false 1); if ($script:lastE) { K-Tap $w 0x1B $way; [void](Wait-Edit $false 500); Pw 60 }
+            K-Tap $w 0x0D $way; if (Wait-Edit $true 700) { Pw 50 } else { Pw 60 }
+            if ([FTR]::Foreground() -ne $w) { break }
+          }
+          [void](K-Text $w $tx 2)
+        }
         Pw 70
         $ack = ($soft -or $tx.Contains('{fks}')) -and -not ($soft -and $lx -match '^/(nt|fk)')
         if ($ack -and (Wait-Ack 'px' $(if ($script:pxOk) { 450 } else { 250 }))) { $script:pxOk = $true; $in = $true; break }
@@ -6941,7 +6981,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30515
+$APPV = 30516
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
