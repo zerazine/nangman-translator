@@ -663,26 +663,63 @@ SlashCmdList.NTBNTELL = function(arg)
   id = tonumber(id)
   if id and msg and BNSendWhisper then pcall(BNSendWhisper, id, msg) end
 end
+do
+  local wait = {}
+  local function itemId(link) return tonumber(link:match("^item:(%d+)")) end
+  local function getInfo(x) local gi = (C_Item and C_Item.GetItemInfo) or GetItemInfo if not gi then return end local ok, name, full = pcall(gi, x) if ok then return name, full end end
+  local function refShown() return ItemRefTooltip and ItemRefTooltip:IsShown() end
+  local function forceShow(link)
+    if not ItemRefTooltip then return end
+    if not refShown() then pcall(ShowUIPanel, ItemRefTooltip) end
+    if not refShown() then pcall(ItemRefTooltip.SetOwner, ItemRefTooltip, UIParent, "ANCHOR_PRESERVE") pcall(ItemRefTooltip.Show, ItemRefTooltip) end
+    pcall(ItemRefTooltip.SetHyperlink, ItemRefTooltip, link)
+  end
+  local ev = CreateFrame("Frame")
+  pcall(ev.RegisterEvent, ev, "GET_ITEM_INFO_RECEIVED")
+  ev:SetScript("OnEvent", function(_, _, id, ok)
+    local w = id and wait[id]
+    if not w then return end
+    wait[id] = nil
+    if ok == false or GetTime() - w.t > 4 then return end
+    if refShown() then pcall(ItemRefTooltip.SetHyperlink, ItemRefTooltip, w.link) end
+  end)
+  function NT.openLink(link, text, button, cf)
+    button = button or "LeftButton"
+    cf = cf or DEFAULT_CHAT_FRAME
+    if secret(link) or type(link) ~= "string" then if SetItemRef then pcall(SetItemRef, link, text, button, cf) end return end
+    if link == "" then return end
+    local id = itemId(link)
+    if id and not getInfo(id) then
+      wipe(wait) wait[id] = { link = link, t = GetTime() }
+      if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+    end
+    if type(text) ~= "string" or secret(text) or text == "" then
+      text = "[" .. link .. "]"
+      if id then local _, full = getInfo(link) if type(full) == "string" then text = full end end
+    end
+    local before = refShown()
+    if SetItemRef then pcall(SetItemRef, link, text, button, cf) end
+    if id and not before and not refShown() and not IsModifiedClick() then forceShow(link) end
+  end
+end
+
 SLASH_NTLINK1 = "/ntlink"
 SlashCmdList.NTLINK = function(arg)
   arg = (arg or ""):gsub("^%s+", ""):gsub("%s+$", "")
   local mode, rest = arg:match("^(d)%s+(.+)$")
   if mode then arg = rest end
-  if not (arg:match("^%a+:[%d:%-]+$") or arg:match("^trade:[%w:%-]+$")) then return end
-  local text = "[" .. arg .. "]"
-  local gi = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-  if arg:match("^item:") and gi then
-    local ok, _, full = pcall(gi, arg)
-    if ok and type(full) == "string" then text = full end
-  end
+  if not arg:match("^%a+:[^%s|%[%]]+$") then return end
   if mode == "d" then
     if not arg:match("^item:") then return end
-    local full = text:find("|H", 1, true) and text or ("|cffffffff|H" .. arg .. "|h[" .. arg .. "]|h|r")
+    local gi = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local full
+    if gi then local ok, _, f = pcall(gi, arg) if ok and type(f) == "string" then full = f end end
+    full = full or ("|cffffffff|H" .. arg .. "|h[" .. arg .. "]|h|r")
     local f = DressUpItemLink or DressUpLink
     if f then pcall(f, full) end
     return
   end
-  if SetItemRef then pcall(SetItemRef, arg, text, "LeftButton") end
+  NT.openLink(arg, nil, "LeftButton")
 end
 
 do

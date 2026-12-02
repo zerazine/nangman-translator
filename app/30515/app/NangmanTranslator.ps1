@@ -2484,7 +2484,7 @@ function Select-Tab($k) {
   foreach ($L in $LineList) { Apply-TabTo $L }
   $Sv.ScrollToEnd()
 }
-function Lk-Ok([string]$lk) { return ($lk -match '^[A-Za-z]+:[0-9:\-]+$' -or $lk -match '^trade:[A-Za-z0-9:\-]+$') }
+function Lk-Ok([string]$lk) { return ($lk -match '^[A-Za-z]+:[^\s\|\[\]]+$') }
 function Show-Link([string]$lk) {
   if (-not (Lk-Ok $lk)) { return }
   $dr = (([FTRK.Keys]::GetAsyncKeyState(0x11) -band 0x8000) -ne 0) -and $lk.StartsWith('item:')
@@ -4944,8 +4944,9 @@ function Send-WowCore($sLines, [bool]$keepTab = $false, [bool]$raw = $false) {
         [void]$script:acks.Remove('px')
         if ($way -eq 2) { [void](K-Text $w $tx 2) } elseif ($way -eq 1) { [FTRK.Way]::CtrlV() } else { [FTR]::CtrlV() }
         Pw 70
-        if (($soft -or $tx.Contains('{fks}')) -and (Wait-Ack 'px' $(if ($script:pxOk) { 450 } else { 250 }))) { $script:pxOk = $true; $in = $true; break }
-        if (-not $script:pxOk -or -not ($soft -or $tx.Contains('{fks}'))) { $in = $true; break }
+        $ack = ($soft -or $tx.Contains('{fks}')) -and -not ($soft -and $lx -match '^/(nt|fk)')
+        if ($ack -and (Wait-Ack 'px' $(if ($script:pxOk) { 450 } else { 250 }))) { $script:pxOk = $true; $in = $true; break }
+        if (-not $script:pxOk -or -not $ack) { $in = $true; break }
       }
       if ([FTR]::Foreground() -ne $w) { Log '보내기: 붙여넣기 뒤 와우가 앞에서 사라져 멈춤'; break }
       if (-not $in) {
@@ -6940,7 +6941,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30514
+$APPV = 30515
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))

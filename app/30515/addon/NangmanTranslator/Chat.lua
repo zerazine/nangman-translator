@@ -1643,12 +1643,14 @@ do
     m:SetJustifyH("LEFT") m:SetMaxLines(500) m:SetFrameLevel(P:GetFrameLevel() + 3)
     m:SetHyperlinksEnabled(true)
     m:SetScript("OnHyperlinkClick", function(self, link, text, button)
-      local who = link and link:match("^player:([^:]+)")
-      if who and who ~= "" then
-        if button == "RightButton" then if NT.nameMenu then pcall(NT.nameMenu, who) end else NT.whoInfo(who) end
-        return
+      if type(link) == "string" and not secret(link) then
+        local who = link:match("^player:([^:]+)")
+        if who and who ~= "" and not IsModifiedClick() then
+          if button == "RightButton" then if NT.nameMenu then pcall(NT.nameMenu, who) end else pcall(NT.whoInfo, who) end
+          return
+        end
       end
-      pcall(SetItemRef, link, text, button, ChatFrame1)
+      if NT.openLink then NT.openLink(link, text, button, ChatFrame1) else pcall(SetItemRef, link, text, button, ChatFrame1) end
     end)
     m:EnableMouseWheel(true)
     m:SetScript("OnMouseWheel", function(self, d)

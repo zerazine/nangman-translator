@@ -157,6 +157,17 @@ class Setup : Form {
     return null;
   }
   static bool WowOn() { return Process.GetProcessesByName("Wow").Length + Process.GetProcessesByName("WowClassic").Length + Process.GetProcessesByName("Wow-64").Length > 0; }
+  static string RetailRoot(Dictionary<string, string> rec) {
+    try {
+      string fv = null; string ad; if (rec.TryGetValue("addon", out ad) && ad.IndexOf(@"\Interface\AddOns\", StringComparison.OrdinalIgnoreCase) > 0) fv = ad.Substring(0, ad.IndexOf(@"\Interface\AddOns\", StringComparison.OrdinalIgnoreCase));
+      if (fv == null) fv = FindForever();
+      if (fv == null) return null;
+      var up = Path.GetDirectoryName(fv.TrimEnd('\\'));
+      if (up == null) return null;
+      var r = Path.Combine(up, "_retail_");
+      return File.Exists(Path.Combine(r, "Wow.exe")) ? r : null;
+    } catch { return null; }
+  }
   void WaitWowOff(string why) {
     if (!WowOn()) return;
     Step("와우를 꺼 주세요");
@@ -708,11 +719,15 @@ class Setup : Form {
     Step("번역기 끄는 중"); KillTranslator(); Thread.Sleep(800);
     string addon0; bool hasAddon = rec.TryGetValue("addon", out addon0) && Directory.Exists(addon0);
     if (!hasAddon) { var f0 = FindForever(); hasAddon = f0 != null && Directory.Exists(Path.Combine(f0, @"Interface\AddOns\NangmanTranslator")); }
+    var rt = RetailRoot(rec);
+    var rtAddon = rt == null ? null : Path.Combine(rt, @"Interface\AddOns\NangmanTranslator");
+    if (rtAddon != null && Directory.Exists(rtAddon)) hasAddon = true;
     if (hasAddon) WaitWowOff("와우가 켜져 있어서 애드온을 지울 수 없어요.");
     try { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) { if (k != null) k.DeleteValue(RunName, false); } } catch { }
     Step("게임 애드온 지우는 중");
     string addon; if (rec.TryGetValue("addon", out addon) && Directory.Exists(addon)) { try { Directory.Delete(addon, true); } catch (Exception ex) { Log("  애드온: " + ex.Message); } }
     else { var f = FindForever(); if (f != null) { var a = Path.Combine(f, @"Interface\AddOns\NangmanTranslator"); try { if (Directory.Exists(a)) Directory.Delete(a, true); } catch { } } }
+    if (rtAddon != null && Directory.Exists(rtAddon)) { try { Directory.Delete(rtAddon, true); Log("  본섭 애드온 지움: " + rtAddon); } catch (Exception ex) { Log("  본섭 애드온: " + ex.Message); } }
     Step("번역 모델 지우는 중");
     var ol = FindOllama();
     if (ol != null) {
@@ -738,8 +753,10 @@ class Setup : Form {
     }
     try {
       string fv = null; string ad0; if (rec.TryGetValue("addon", out ad0) && ad0.IndexOf(@"\Interface\AddOns\", StringComparison.OrdinalIgnoreCase) > 0) fv = ad0.Substring(0, ad0.IndexOf(@"\Interface\AddOns\", StringComparison.OrdinalIgnoreCase)); if (fv == null) fv = FindForever();
-      var wtf = fv == null ? null : Path.Combine(fv, @"WTF\Account");
-      if (wtf != null && Directory.Exists(wtf)) { int n = 0; foreach (var f in Directory.GetFiles(wtf, "NangmanTranslator.lua*", SearchOption.AllDirectories)) { if (!Path.GetDirectoryName(f).EndsWith("SavedVariables", StringComparison.OrdinalIgnoreCase)) continue; try { File.Delete(f); n++; } catch { } } Log("  애드온 설정 파일 지움: " + n + "개"); }
+      foreach (var root in new[] { fv, rt }) {
+        var wtf = root == null ? null : Path.Combine(root, @"WTF\Account");
+        if (wtf != null && Directory.Exists(wtf)) { int n = 0; foreach (var f in Directory.GetFiles(wtf, "NangmanTranslator.lua*", SearchOption.AllDirectories)) { if (!Path.GetDirectoryName(f).EndsWith("SavedVariables", StringComparison.OrdinalIgnoreCase)) continue; try { File.Delete(f); n++; } catch { } } Log("  애드온 설정 파일 지움: " + n + "개 (" + root + ")"); }
+      }
     } catch (Exception ex) { Log("  애드온 설정 파일: " + ex.Message); }
     foreach (var t in new[] { "NangmanTranslator_ollama_serve.log", "NangmanTranslator_OllamaSetup.exe" }) { try { var tp = Path.Combine(Path.GetTempPath(), t); if (File.Exists(tp)) File.Delete(tp); } catch { } }
     Step("아이콘·기록 지우는 중");
