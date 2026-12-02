@@ -6934,7 +6934,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30511
+$APPV = 30512
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -7892,6 +7892,7 @@ function Bg-OcrParse([string]$txt) {
     if ($mine) { continue }
     $me = $(if ($state.me) { [string]$state.me } else { [string]$S.lastMe })
     if ($me -and [FTRO.Ocr]::Sim($me.ToLower(), ([string]$c.who).ToLower()) -ge 0.6) { continue }
+    if ([string]$c.t -match '^(GUILD|OFFICER)$') { continue }
     try { Bg-OcrShow $c } catch { Log ("전장 읽기 번역: {0} @{1}" -f $_, $_.InvocationInfo.ScriptLineNumber) }
   }
   $BgO.first = $false
