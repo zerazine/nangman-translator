@@ -3263,6 +3263,12 @@ function Eng-Read($job) {
   if ($names -contains 'text') {
     $tt = [string]$j.text
     $hn = ([regex]::Matches($src, '[가-힣]')).Count
+    if ($hn -ge 10) {
+      $hs = $src
+      foreach ($e in $GLOSS_E) { try { $hs = $e[2].Replace($hs, ' ') } catch {} }
+      foreach ($e in $SLANG_OUT) { $k = [string]$e[0]; if ($k -and $hs.Contains($k)) { $hs = $hs.Replace($k, ' ') } }
+      $hn = ([regex]::Matches($hs, '[가-힣]')).Count
+    }
     if ($hn -ge 10 -and $tt.Length -lt $hn * 0.9) { return @{ err = ("{0} 뜻이 빠진 짧은 답" -f $b.short); raw = $out } }
     $mt = $tt
     if ($src -match '번역|translat') { $mt = $mt -replace "(?i)\b(i('|’)?ll translate|i will translate|translat(e|ed|ion|ing) (the|this|it|your))\b", '' }
@@ -6934,7 +6940,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30513
+$APPV = 30514
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
