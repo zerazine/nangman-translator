@@ -6934,7 +6934,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30512
+$APPV = 30513
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -7955,7 +7955,7 @@ $TipO = @{ pop = $null }
 $TipOT = New-Object Windows.Threading.DispatcherTimer; $TipOT.Interval = [TimeSpan]::FromSeconds(15)
 $TipOT.Add_Tick({
   try {
-    if ($S.tipObs) { $TipOT.Stop(); return }
+    if ($S.tipObs -or [bool]$S.obsOut) { $TipOT.Stop(); return }
     if (-not $win.IsVisible) { return }
     if (-not (Get-Process -Name 'obs64', 'obs32', 'obs' -ErrorAction SilentlyContinue)) { return }
     $S.tipObs = 1; Save-Cfg; $TipOT.Stop()
@@ -7965,7 +7965,7 @@ $TipOT.Add_Tick({
     $bd.LayoutTransform = $Scale
     $sp = New-Object System.Windows.Controls.StackPanel
     $h = TB '방송 중이신가요?' 11.5 $GOLD; UIF $h; [void]$sp.Children.Add($h)
-    $t = TB '번역창은 OBS 게임 캡처에 안 잡혀요. 디스플레이 캡처를 추가해 번역창 자리만 잘라 올리면 방송에 나와요.' 11.5 $CREAM; UIF $t; $t.TextWrapping = 'Wrap'; $t.MaxWidth = 300; $t.Margin = New-Object System.Windows.Thickness(0, 3, 0, 0); [void]$sp.Children.Add($t)
+    $t = TB '번역창은 OBS 게임 캡처에 안 잡혀요. 도우미 바 [설정] → 방송 화면 내보내기 (OBS)를 켜고, OBS에 브라우저 소스로 주소를 붙여넣으면 방송에 나와요.' 11.5 $CREAM; UIF $t; $t.TextWrapping = 'Wrap'; $t.MaxWidth = 300; $t.Margin = New-Object System.Windows.Thickness(0, 3, 0, 0); [void]$sp.Children.Add($t)
     $row = New-Object System.Windows.Controls.StackPanel; $row.Orientation = 'Horizontal'; $row.HorizontalAlignment = 'Right'; $row.Margin = New-Object System.Windows.Thickness(0, 6, 0, 0)
     $go = TB '방법 보기' 11 $GOLD; UIF $go; $go.Cursor = [System.Windows.Input.Cursors]::Hand; $go.Margin = New-Object System.Windows.Thickness(0, 0, 14, 0)
     $go.Add_MouseLeftButtonUp({ param($snd, $e) $e.Handled = $true; try { Start-Process 'https://zerazine.github.io/nangman-translator/#faq-obs' } catch { Log "방송 안내 열기: $_" }; try { $TipO.pop.IsOpen = $false } catch {} })
