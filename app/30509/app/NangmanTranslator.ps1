@@ -4856,7 +4856,9 @@ function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
   $state.sentAt = [DateTime]::Now
   if ($state.hkE) { [void][FTR]::HotkeyEnter($script:hwnd, $false); $state.hkE = $false }
   foreach ($l0 in $lines) { Dbg ("보냄 → " + $l0) }
+  if (-not $raw) { foreach ($l0 in $lines) { $k0 = (([string]$l0 -replace '^/\S+\s+', '') -replace '\{fkl\d+\}', '').ToLower() -replace '[^a-z0-9]', ''; if ($k0.Length -ge 2) { [void]$script:bgSent.Add(@{ k = $k0; t = [DateTime]::Now }) } }; while ($script:bgSent.Count -gt 12) { $script:bgSent.RemoveAt(0) } }
   $mach = $true; $machOn = $false
+  $machAt = [Environment]::TickCount
   if ($mach -and [FTR]::Foreground() -eq $w) { $machOn = [bool](Mach-Signal $true) }
   $pend = $script:clipPend; $script:clipPend = $null
   if ($pend) { $old = $pend.old; $oldImg = $pend.img; $oldFiles = $pend.files } else {
@@ -4866,7 +4868,9 @@ function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
   $usedClip = $false; $lastTx = $null; $nL = @($lines).Count; $iL = 0
   foreach ($l in $lines) {
     try {
-      $tx = $(if ($raw) { [string]$l } else { '{fks}' + $l })
+      if (-not $raw -and $mach -and (-not $machOn -or ([Environment]::TickCount - $machAt) -gt 3500) -and ([FTR]::Foreground() -eq $w -or (Wow-Front $w))) { $machOn = [bool](Mach-Signal $true); $machAt = [Environment]::TickCount }
+      $soft = (-not $raw) -and $machOn
+      $tx = $(if ($raw -or $soft) { [string]$l } else { '{fks}' + $l })
       $iL++
       if ($tx -match '^/(fk|nt)chat ' -and $tx -notmatch '[^\x20-\x7E]') {
         if (-not (Wow-Front $w)) { Log '보내기: 와우가 앞으로 안 와서 멈춤 (다른 창에 글이 들어가지 않게)'; break }
@@ -4931,8 +4935,8 @@ function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
         [void]$script:acks.Remove('px')
         if ($way -eq 2) { [void](K-Text $w $tx 2) } elseif ($way -eq 1) { [FTRK.Way]::CtrlV() } else { [FTR]::CtrlV() }
         Pw 70
-        if ($tx.Contains('{fks}') -and (Wait-Ack 'px' $(if ($script:pxOk) { 450 } else { 250 }))) { $script:pxOk = $true; $in = $true; break }
-        if (-not $script:pxOk -or -not $tx.Contains('{fks}')) { $in = $true; break }
+        if (($soft -or $tx.Contains('{fks}')) -and (Wait-Ack 'px' $(if ($script:pxOk) { 450 } else { 250 }))) { $script:pxOk = $true; $in = $true; break }
+        if (-not $script:pxOk -or -not ($soft -or $tx.Contains('{fks}'))) { $in = $true; break }
       }
       if ([FTR]::Foreground() -ne $w) { Log '보내기: 붙여넣기 뒤 와우가 앞에서 사라져 멈춤'; break }
       if (-not $in) {
@@ -4955,6 +4959,7 @@ function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
   $script:sendEndAt = [DateTime]::Now
 }
 $script:clipPend = $null
+$script:bgSent = New-Object System.Collections.ArrayList
 $ClipT = New-Object Windows.Threading.DispatcherTimer; $ClipT.Interval = [TimeSpan]::FromMilliseconds(250)
 $ClipT.Add_Tick({
   $p = $script:clipPend; if (-not $p) { $ClipT.Stop(); return }
@@ -6925,7 +6930,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30508
+$APPV = 30509
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -7875,6 +7880,8 @@ function Bg-OcrParse([string]$txt) {
     }
     if ($same) { continue }
     [void]$BgO.last.Add(@{ who = $c.who; k = $ck; t = $now })
+    $mine = $false; foreach ($b0 in $script:bgSent) { if (($now - $b0.t).TotalSeconds -le 40 -and ($b0.k.Contains($ck) -or $ck.Contains($b0.k) -or [FTRO.Ocr]::Sim([string]$b0.k, $ck) -ge 0.6)) { $mine = $true; break } }
+    if ($mine) { continue }
     $me = $(if ($state.me) { [string]$state.me } else { [string]$S.lastMe })
     if ($me -and [FTRO.Ocr]::Sim($me.ToLower(), ([string]$c.who).ToLower()) -ge 0.6) { continue }
     try { Bg-OcrShow $c } catch { Log ("전장 읽기 번역: {0} @{1}" -f $_, $_.InvocationInfo.ScriptLineNumber) }

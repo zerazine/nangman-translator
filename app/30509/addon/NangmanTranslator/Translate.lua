@@ -855,13 +855,19 @@ do
     if not user then local now = GetTime() if s.nuAt ~= now then s.pre = s.text s.nuAt = now end end
     s.text = x
   end
+  local mUntil = 0
+  local function locked()
+    local f = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
+    if f then local ok, v = pcall(f) if ok and not secret(v) then return v and true or false end end
+    return (NT.instType and NT.instType()) ~= "none"
+  end
   local function swap(eb, user)
     pcall(track, eb, user)
     if busy then return end
     local t = eb:GetText()
     if type(t) ~= "string" or secret(t) then return end
-    if t == "" then pasted = nil NT.ours[eb] = nil end
-    if NangmanTranslator_LinkEN and not t:find("{fk", 1, true) then
+    if t == "" then pasted = nil NT.ours[eb] = nil local s = NT.st[eb] if s then s.soft = nil end end
+    if NangmanTranslator_LinkEN and not t:find("{fk", 1, true) and not locked() then
       local c = NangmanTranslator_LinkEN(t)
       if c ~= t then busy = true pcall(eb.SetText, eb, c) busy = false t = c end
     end
@@ -882,6 +888,11 @@ do
     local nt = t
     local mark = nt:find("{fks}", 1, true)
     if mark then NT.ours[eb] = GetTime() pushS("B", "px") end
+    if not mark and t ~= "" and mUntil > GetTime() and not t:find("^/[nf][tk]%a") then
+      local s = NT.st[eb]
+      NT.ours[eb] = GetTime()
+      if s and not s.soft then s.soft = true pushS("B", "px") end
+    end
     if mark then nt = nt:match("{fks}(.*)$") or "" end
     if not nt:find("{fkl", 1, true) and nt == t then return end
     nt = nt:gsub("{fkl(%d+)}", function(i) return links[tonumber(i)] or "" end)
@@ -894,7 +905,6 @@ do
   end
   local bootSince
   local function bootNote(on) if NT.chatBootNote then pcall(NT.chatBootNote, on) end end
-  local mUntil = 0
   function NT.machBusy() return mUntil > GetTime() end
   local function ebList() local t = {} for i = 1, (NUM_CHAT_WINDOWS or 10) do local e = _G["ChatFrame" .. i .. "EditBox"] if e then t[#t + 1] = e end end return t end
   local function machShow() mUntil = 0 for _, e in ipairs(ebList()) do if e.__ntMt then pcall(e.SetAlpha, e, e.__ntMt) e.__ntMt = nil end end end
