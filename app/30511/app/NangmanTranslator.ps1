@@ -4016,6 +4016,7 @@ function Handle($line) {
     'Z' { try { UW-Parse $(if ($f.Count -gt 1) { (($f[1..($f.Count - 1)]) -join ' ') } else { '' }) } catch { Log "떨어진 창: $_" } }
     'DS' { $dw = ([string]$f[1] -eq '1'); if ([bool]$S.chatDual -ne $dw) { Dbg ('대화창 모드 맞춤: 게임은 ' + $(if ($dw) { '함께 쓰기' } else { '낭만' })); $script:fromGame = $true; try { $S.chatDual = $dw; $S.uiVer = [int64][DateTimeOffset]::UtcNow.ToUnixTimeSeconds(); Sync-Game; Save-Cfg; try { if ($Pop.IsOpen -and $script:popMode -in @('set', 'tr')) { Build-Menu } } catch {} } finally { $script:fromGame = $false } } }
     'MD' { $script:modeNote = [string]$f[1]; $script:modeAt = [DateTime]::Now; $script:tipMode = '' }
+    'LK' { $script:gameLock = ($f.Count -gt 1 -and [string]$f[1] -eq '1') }
     'MM' { $nm = $(if ($f.Count -gt 1) { (($f[1..($f.Count - 1)]) -join ' ').Trim() } else { '' }); if ($nm -ne [string]$script:modeCur) { $script:modeCur = $nm; try { Mode-Paint } catch { Log "모드 표시: $_" } } }
     'CR' { Comm-Read $f }
     'GO' { $gv = (($f[1..($f.Count - 1)] -join ' ').Trim()) -split '\s+'; if ($gv.Count -ge 4 -and $gv[0] -match '^-?\d+$') { $script:ocrGeo = @{ x = [int]$gv[0]; y = [int]$gv[1]; w = [int]$gv[2]; h = [int]$gv[3] } } else { $script:ocrGeo = $null } }
@@ -4683,8 +4684,8 @@ $SwT.Add_Tick({
     if ($q.echoLocal) { Dbg ("보내기 시간: Enter→표시 {0}ms · 바로 표시 {1}ms · 게임 입력 {2}ms" -f [int]($t0 - $q.at).TotalMilliseconds, [int]($t1 - $t0).TotalMilliseconds, [int]([DateTime]::Now - $t1).TotalMilliseconds) }
   } catch { Log "보내기 대기: $_" }
 })
-function Send-Wow($lines, [bool]$keepTab = $false, [bool]$echo = $false, [bool]$raw = $false) {
-  [void]$script:swQ.Add(@{ lines = $lines; keep = $keepTab; echo = $echo; raw = $raw; at = [DateTime]::Now; up = $null })
+function Send-Wow($sLines, [bool]$keepTab = $false, [bool]$echo = $false, [bool]$raw = $false) {
+  [void]$script:swQ.Add(@{ lines = $sLines; keep = $keepTab; echo = $echo; raw = $raw; at = [DateTime]::Now; up = $null })
   $SwT.Start()
 }
 $script:echoW = $null
@@ -4840,23 +4841,23 @@ function Wait-Move {
   return (-not (Mods-Down))
 }
 $script:inSend = $false; $script:sendLater = New-Object System.Collections.ArrayList; $script:quitWant = $false
-function Send-WowNow($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
-  if ($script:inSend) { [void]$script:sendLater.Add(@{ l = $lines; k = $keepTab; r = $raw }); return }
+function Send-WowNow($sLines, [bool]$keepTab = $false, [bool]$raw = $false) {
+  if ($script:inSend) { [void]$script:sendLater.Add(@{ l = $sLines; k = $keepTab; r = $raw }); return }
   $script:inSend = $true
-  try { Send-WowCore $lines $keepTab $raw } finally { $script:inSend = $false }
+  try { Send-WowCore $sLines $keepTab $raw } finally { $script:inSend = $false }
   while ($script:sendLater.Count -gt 0) { $q = $script:sendLater[0]; $script:sendLater.RemoveAt(0); $script:inSend = $true; try { Send-WowCore $q.l $q.k $q.r } finally { $script:inSend = $false } }
   if ($script:quitWant) { $script:quitWant = $false; Tr-Quit }
 }
-function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
-  $todo = New-Object System.Collections.ArrayList; foreach ($l0 in @($lines)) { [void]$todo.Add($l0) }
+function Send-WowCore($sLines, [bool]$keepTab = $false, [bool]$raw = $false) {
+  $todo = New-Object System.Collections.ArrayList; foreach ($l0 in @($sLines)) { [void]$todo.Add($l0) }
   $script:swLeft = $todo
   $w = [FTR]::FindWow(); if ($w -eq [IntPtr]::Zero) { Dbg '보내기: 와우 창 없음'; return }
   $t0 = [Environment]::TickCount; while ((Mods-Down) -and ([Environment]::TickCount - $t0) -lt 3000) { Pw 30 }
   if (Mods-Down) { Log '보내기: Ctrl·Alt·Shift·Win·Tab이 눌려 있어 보내지 않음'; return }
   $state.sentAt = [DateTime]::Now
   if ($state.hkE) { [void][FTR]::HotkeyEnter($script:hwnd, $false); $state.hkE = $false }
-  foreach ($l0 in $lines) { Dbg ("보냄 → " + $l0) }
-  if (-not $raw) { foreach ($l0 in $lines) { $k0 = (([string]$l0 -replace '^/\S+\s+', '') -replace '\{fkl\d+\}', '').ToLower() -replace '[^a-z0-9]', ''; if ($k0.Length -ge 2) { [void]$script:bgSent.Add(@{ k = $k0; t = [DateTime]::Now }) } }; while ($script:bgSent.Count -gt 12) { $script:bgSent.RemoveAt(0) } }
+  foreach ($l0 in $sLines) { Dbg ("보냄 → " + $l0) }
+  if (-not $raw) { foreach ($l0 in $sLines) { $k0 = (([string]$l0 -replace '^/\S+\s+', '') -replace '\{fkl\d+\}', '').ToLower() -replace '[^a-z0-9가-힣]', ''; if ($k0.Length -ge 2) { [void]$script:bgSent.Add(@{ k = $k0; t = [DateTime]::Now }) } }; while ($script:bgSent.Count -gt 12) { $script:bgSent.RemoveAt(0) } }
   $mach = $true; $machOn = $false
   $machAt = [Environment]::TickCount
   if ($mach -and [FTR]::Foreground() -eq $w) { $machOn = [bool](Mach-Signal $true) }
@@ -4865,12 +4866,14 @@ function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
   $old = $null; try { if ('FTRK.Clip' -as [type]) { $old = [FTRK.Clip]::Get($script:hwnd) } elseif ([System.Windows.Clipboard]::ContainsText()) { $old = [System.Windows.Clipboard]::GetText() } } catch {}
   $oldImg = $null; $oldFiles = $null; if ($null -eq $old) { try { if ([System.Windows.Clipboard]::ContainsImage()) { $oldImg = [System.Windows.Clipboard]::GetImage() } elseif ([System.Windows.Clipboard]::ContainsFileDropList()) { $oldFiles = [System.Windows.Clipboard]::GetFileDropList() } } catch {} }
   }
-  $usedClip = $false; $lastTx = $null; $nL = @($lines).Count; $iL = 0
-  foreach ($l in $lines) {
+  $usedClip = $false; $lastTx = $null; $nL = @($sLines).Count; $iL = 0
+  foreach ($l in $sLines) {
     try {
       if (-not $raw -and $mach -and (-not $machOn -or ([Environment]::TickCount - $machAt) -gt 3500) -and ([FTR]::Foreground() -eq $w -or (Wow-Front $w))) { $machOn = [bool](Mach-Signal $true); $machAt = [Environment]::TickCount }
       $soft = (-not $raw) -and $machOn
-      $tx = $(if ($raw -or $soft) { [string]$l } else { '{fks}' + $l })
+      $lx = [string]$l
+      if ($script:gameLock -and -not $raw -and $lx -match '\{fkl\d+\}') { $lx = [regex]::Replace($lx, '\{fkl(\d+)\}', { param($m) $nm = [regex]::Match([string]$LinkFull[$m.Groups[1].Value], '\[(.*?)\]'); if ($nm.Success) { '[' + $nm.Groups[1].Value + ']' } else { '' } }) }
+      $tx = $(if ($raw -or $soft) { $lx } else { '{fks}' + $lx })
       $iL++
       if ($tx -match '^/(fk|nt)chat ' -and $tx -notmatch '[^\x20-\x7E]') {
         if (-not (Wow-Front $w)) { Log '보내기: 와우가 앞으로 안 와서 멈춤 (다른 창에 글이 들어가지 않게)'; break }
@@ -4960,6 +4963,7 @@ function Send-WowCore($lines, [bool]$keepTab = $false, [bool]$raw = $false) {
 }
 $script:clipPend = $null
 $script:bgSent = New-Object System.Collections.ArrayList
+$script:gameLock = $false
 $ClipT = New-Object Windows.Threading.DispatcherTimer; $ClipT.Interval = [TimeSpan]::FromMilliseconds(250)
 $ClipT.Add_Tick({
   $p = $script:clipPend; if (-not $p) { $ClipT.Stop(); return }
@@ -6930,7 +6934,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30509
+$APPV = 30511
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -7645,6 +7649,7 @@ function Bg-OcrShow($c) {
   if ($WL -and $FL) { $WL.feed = $FL }
   Dbg ('전장 읽기 · ' + $c.who + ': ' + $p)
   if (-not $FL -and -not $WL) { return }
+  if ($c.ko) { return }
   $ck = 'bg|' + $p
   if ($Cache[$ck]) { Bg-OcrDone $FL $WL $Cache[$ck] $p; return }
   $bh = Bg-Hint $p
@@ -7840,8 +7845,8 @@ function Bg-OcrParse([string]$txt) {
   $msgs = New-Object System.Collections.ArrayList; $cur = $null
   foreach ($ln in ($txt -split "`n")) {
     $t = $ln.Trim(); if (-not $t) { continue }
-    $m = [regex]::Match($t, '^[\[\(（{]?\s*(인스\S*|인던\S*|전장\S*|파티\S*|공격대\S*|공대\S*|길드\S*|관리자\S*)(\s+[가-힣]{2,4})?\s*[\]\)）}]?\s*[\[\(（{]?\s*([^\]\)）}:：;；•·]{2,40}?)\s*[\]\)）}]?\s*[:：;；•·]\s*(.+)$')
-    if ($m.Success) { $g3 = $m.Groups[3]; $br = ($g3.Index -gt 0 -and '[(（{'.Contains([string]$t[$g3.Index - 1])); $g1 = $m.Groups[1].Value; $ty = $(if ($g1 -like '파티*') { 'PARTY' } elseif ($g1 -like '공*') { 'RAID' } elseif ($g1 -like '길드*') { 'GUILD' } elseif ($g1 -like '관리자*') { 'OFFICER' } else { 'INSTANCE_CHAT' }); $cur = @{ who = (Bg-OcrWho $g3.Value $br); msg = $m.Groups[4].Value.Trim(); t = $ty }; [void]$msgs.Add($cur); continue }
+    $m = [regex]::Match($t, '^[\[\(（{]?\s*(인스\S*|인던\S*|전장\S*|파티\S*|공격대\S*|공대\S*|길\S{0,2}|[로린][드듸]|관리자\S*)(\s+[가-힣]{2,4})?\s*[\]\)）}]?\s*[\[\(（{]?\s*([^\]\)）}:：;；•·]{2,40}?)\s*[\]\)）}]?\s*[:：;；•·]\s*(.+)$')
+    if ($m.Success) { $g3 = $m.Groups[3]; $br = ($g3.Index -gt 0 -and '[(（{'.Contains([string]$t[$g3.Index - 1])); $g1 = $m.Groups[1].Value; $ty = $(if ($g1 -like '파티*') { 'PARTY' } elseif ($g1 -like '공*') { 'RAID' } elseif ($g1 -match '^(길|[로린][드듸])') { 'GUILD' } elseif ($g1 -like '관리자*') { 'OFFICER' } else { 'INSTANCE_CHAT' }); $cur = @{ who = (Bg-OcrWho $g3.Value $br); msg = $m.Groups[4].Value.Trim(); t = $ty }; [void]$msgs.Add($cur); continue }
     $m = [regex]::Match($t, '^[\[\(（{]?\s*(\d{1,2})\s*[.,]\s*([^\]\)）}\[]{1,30}?)\s*[\]\)）}]\s*[\[\(（{]?\s*([A-Za-z][^\]\)）}:：;；•·]{1,39}?)\s*[\]\)）}]?\s*[:：;；]\s*(.+)$')
     if ($m.Success) { $cur = @{ who = (Bg-OcrWho $m.Groups[3].Value $true); msg = $m.Groups[4].Value.Trim(); t = 'CHANNEL'; cnum = $m.Groups[1].Value; cname = $m.Groups[2].Value.Trim() }; [void]$msgs.Add($cur); continue }
     $m = [regex]::Match($t, '^[\[\(（{]?\s*([A-Za-z][^\]\)）}:：;；]{1,39}?)\s*[\]\)）}]?\s*님의\s*(귓속말|외침)\s*[:：;；』•·]\s*(.+)$')
@@ -7853,7 +7858,8 @@ function Bg-OcrParse([string]$txt) {
   $now = [DateTime]::Now
   for ($i = $BgO.cand.Count - 1; $i -ge 0; $i--) { if (($now - $BgO.cand[$i].t).TotalSeconds -gt 8) { $BgO.cand.RemoveAt($i) } }
   foreach ($c in $msgs) {
-    $k = ([string]$c.msg).ToLower() -replace '[^a-z0-9]', ''
+    if ([string]$c.msg -match '^/[A-Za-z]{1,8}\s') { continue }
+    $k = ([string]$c.msg).ToLower() -replace '[^a-z0-9가-힣]', ''
     if ($k.Length -lt 2) { continue }
     $dup = $false; foreach ($s0 in $BgO.seen) { if ([FTRO.Ocr]::Sim([string]$s0, $k) -ge 0.7) { $dup = $true; break } }
     if ($dup) { continue }
@@ -7866,10 +7872,11 @@ function Bg-OcrParse([string]$txt) {
     [void]$BgO.cand.Remove($hit)
     [void]$BgO.seen.Add($k); [void]$BgO.seen.Add($hit.k); while ($BgO.seen.Count -gt 120) { $BgO.seen.RemoveAt(0) }
     $c = $hit.c
-    if ([regex]::Matches([string]$c.msg, '[가-힣]').Count -ge 2) { continue }
-    if ((Bg-OcrClean ([string]$c.msg)) -lt 0.6 -or ([string]$c.who -replace '[^A-Za-z]', '').Length -lt 2) { continue }
-    $c = @{ who = (Bg-OcrFix ([string]$c.who) $false); msg = (Bg-OcrFix ([string]$c.msg)); t = [string]$c.t; cnum = [string]$c.cnum; cname = [string]$c.cname }
-    $ck = ([string]$c.msg).ToLower() -replace '[^a-z0-9]', ''
+    if ([string]$c.msg -match '^\s*/[A-Za-z]{1,8}\s') { continue }
+    $isKo = [regex]::Matches([string]$c.msg, '[가-힣]').Count -ge 2
+    if ((-not $isKo -and (Bg-OcrClean ([string]$c.msg)) -lt 0.6) -or ([string]$c.who -replace '[^A-Za-z]', '').Length -lt 2) { continue }
+    $c = @{ who = (Bg-OcrFix ([string]$c.who) $false); msg = $(if ($isKo) { [string]$c.msg } else { Bg-OcrFix ([string]$c.msg) }); t = [string]$c.t; cnum = [string]$c.cnum; cname = [string]$c.cname; ko = $isKo }
+    $ck = ([string]$c.msg).ToLower() -replace '[^a-z0-9가-힣]', ''
     if ($ck.Length -lt 2) { continue }
     $same = $false
     for ($i = $BgO.last.Count - 1; $i -ge 0; $i--) {
@@ -7880,7 +7887,8 @@ function Bg-OcrParse([string]$txt) {
     }
     if ($same) { continue }
     [void]$BgO.last.Add(@{ who = $c.who; k = $ck; t = $now })
-    $mine = $false; foreach ($b0 in $script:bgSent) { if (($now - $b0.t).TotalSeconds -le 40 -and ($b0.k.Contains($ck) -or $ck.Contains($b0.k) -or [FTRO.Ocr]::Sim([string]$b0.k, $ck) -ge 0.6)) { $mine = $true; break } }
+    $ckx = $ck -replace '^[a-z]{1,2}(?=[a-z]{3})', ''
+    $mine = $false; foreach ($b0 in $script:bgSent) { if (($now - $b0.t).TotalSeconds -le 40 -and ($b0.k.Contains($ck) -or $ck.Contains($b0.k) -or $b0.k.Contains($ckx) -or [FTRO.Ocr]::Sim([string]$b0.k, $ck) -ge 0.6 -or [FTRO.Ocr]::Sim([string]$b0.k, $ckx) -ge 0.6)) { $mine = $true; break } }
     if ($mine) { continue }
     $me = $(if ($state.me) { [string]$state.me } else { [string]$S.lastMe })
     if ($me -and [FTRO.Ocr]::Sim($me.ToLower(), ([string]$c.who).ToLower()) -ge 0.6) { continue }

@@ -40,6 +40,12 @@ function NT.instType()
   return typ or "none"
 end
 
+function NT.locked()
+  local f = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
+  if f then local ok, v = pcall(f) if ok and not NT.secret(v) then return v and true or false end end
+  return NT.instType() ~= "none"
+end
+
 function NT.db()
   NangmanTranslatorDB = NangmanTranslatorDB or {}
   return NangmanTranslatorDB

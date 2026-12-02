@@ -2290,7 +2290,7 @@ do
       P.placeEB = placeEB
       local redir = false
       local function oneBox(src)
-        if redir or not src or src == eb or NT.chatNative() then return end
+        if redir or not src or src == eb or NT.chatNative() or NT.locked() then return end
         local okT, txt = pcall(src.GetText, src)
         if not okT or type(txt) ~= "string" or secret(txt) then return end
         if src.setText == 1 and type(src.text) == "string" and not secret(src.text) then txt = src.text src.setText = 0 end
@@ -2465,7 +2465,7 @@ do
   local function onText(self)
     if busy or not self or not self.GetText then return end
     local t = self:GetText()
-    if type(t) ~= "string" or NT.secret(t) or t:sub(1, 1) ~= "/" then return end
+    if type(t) ~= "string" or NT.secret(t) or t:sub(1, 1) ~= "/" or NT.locked() then return end
     local cmd, rest = t:match("^(/[^%s]+)%s(.*)$")
     local en = cmd and KO[cmd]
     if not en then return end

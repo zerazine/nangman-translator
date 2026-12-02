@@ -856,11 +856,7 @@ do
     s.text = x
   end
   local mUntil = 0
-  local function locked()
-    local f = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
-    if f then local ok, v = pcall(f) if ok and not secret(v) then return v and true or false end end
-    return (NT.instType and NT.instType()) ~= "none"
-  end
+  local locked = NT.locked
   local function swap(eb, user)
     pcall(track, eb, user)
     if busy then return end
@@ -872,7 +868,7 @@ do
       if c ~= t then busy = true pcall(eb.SetText, eb, c) busy = false t = c end
     end
     if pasted and pastedEb == eb and GetTime() - pastedAt < 0.6 and not t:find("{fks}", 1, true) then
-      if #t > #pasted and t:sub(1, #pasted) == pasted then
+      if #t > #pasted and t:sub(1, #pasted) == pasted and not locked() then
         busy = true pcall(eb.SetText, eb, pasted) busy = false
       else
         pasted = t
@@ -1366,5 +1362,14 @@ do
   qf:RegisterEvent("PLAYER_LOGIN")
   qf:SetScript("OnEvent", function()
     for i = 1, (NUM_CHAT_WINDOWS or 10) do local e = _G["ChatFrame" .. i .. "EditBox"] quiet(e) hookEB(e) end
+  end)
+end
+
+do
+  local last, n = nil, 0
+  C_Timer.NewTicker(1, function()
+    local v = NT.locked() and 1 or 0
+    n = n + 1
+    if v ~= last or n >= 15 then last, n = v, 0 push("LK", v) end
   end)
 end
