@@ -1404,7 +1404,16 @@ $Inp.VerticalAlignment = 'Center'; $Inp.Padding = New-Object System.Windows.Thic
 [System.Windows.Input.InputMethod]::SetPreferredImeState($Inp, 'On')
 [System.Windows.Input.InputMethod]::SetPreferredImeConversionMode($Inp, 'Native')
 function Ime-Ko { return (([System.Windows.Input.InputMethod]::Current.ImeConversionMode.ToString()) -match 'Native') -and ([System.Windows.Input.InputMethod]::Current.ImeState -ne 'Off') }
-$Inp.Add_TextChanged({ if ($Inp.IsKeyboardFocused -and $Inp.Text) { try { $S.imeKo = [bool](Ime-Ko) } catch {} } })
+$script:inpAt = [DateTime]::MinValue
+$Inp.Add_TextChanged({ $script:inpAt = [DateTime]::Now; if ($Inp.IsKeyboardFocused -and $Inp.Text) { try { $S.imeKo = [bool](Ime-Ko) } catch {} } })
+$script:shAt = [DateTime]::MinValue; $script:chAt = [DateTime]::MinValue
+$Inp.Add_PreviewKeyDown({ param($s2, $e2)
+  $script:inpAt = [DateTime]::Now
+  $k = [string]$e2.Key; if ($k -eq 'ImeProcessed') { $k = [string]$e2.ImeProcessedKey }
+  if ($k -eq 'LeftShift' -or $k -eq 'RightShift') { if (-not $e2.IsRepeat) { $script:shAt = [DateTime]::Now } }
+  elseif ($k -notmatch '^(Return|Enter|System|LeftCtrl|RightCtrl|LeftAlt|RightAlt|LWin|RWin|HangulMode|KanaMode|HanjaMode)$') { $script:chAt = [DateTime]::Now }
+})
+function Shift-Meant { return ($script:shAt -gt $script:chAt) }
 [void]$InGrid.Children.Add($Inp)
 $Cap.Add_PreviewMouseLeftButtonDown({ if (-not $state.inputOn) { Enter-Input } })
 
@@ -4306,7 +4315,7 @@ $PrevTimer.Add_Tick({
 })
 $Inp.Add_PreviewKeyDown({ param($snd, $e)
   if ($e.Key -eq 'ImeProcessed' -and ($e.ImeProcessedKey -eq 'Return' -or $e.ImeProcessedKey -eq 'Enter')) {
-    $sh = (([System.Windows.Input.Keyboard]::Modifiers -band ([System.Windows.Input.ModifierKeys]::Shift -bor [System.Windows.Input.ModifierKeys]::Alt)) -ne 0) -or (([FTRK.Keys]::GetAsyncKeyState(0x10) -band 0x8000) -ne 0) -or (([FTRK.Keys]::GetAsyncKeyState(0x12) -band 0x8000) -ne 0)
+    $sh = ((([System.Windows.Input.Keyboard]::Modifiers -band [System.Windows.Input.ModifierKeys]::Alt) -ne 0) -or (([FTRK.Keys]::GetAsyncKeyState(0x12) -band 0x8000) -ne 0)) -or (((([System.Windows.Input.Keyboard]::Modifiers -band [System.Windows.Input.ModifierKeys]::Shift) -ne 0) -or (([FTRK.Keys]::GetAsyncKeyState(0x10) -band 0x8000) -ne 0)) -and (Shift-Meant))
     if ($sh) { $script:noTr = $true; try { Nt-Paint } catch {} }
     return
   }
@@ -4323,8 +4332,9 @@ $Inp.Add_PreviewKeyDown({ param($snd, $e)
     $e.Handled = $true
     $mk = [System.Windows.Input.Keyboard]::Modifiers
     $aS = (([FTRK.Keys]::GetAsyncKeyState(0x10) -band 0x8000) -ne 0); $aA = (([FTRK.Keys]::GetAsyncKeyState(0x12) -band 0x8000) -ne 0)
-    Dbg ('보내기 키: ' + $mk + ' · Shift ' + $aS + ' · Alt ' + $aA)
-    if (($mk -band ([System.Windows.Input.ModifierKeys]::Shift -bor [System.Windows.Input.ModifierKeys]::Alt)) -or $aS -or $aA) {
+    $sm = Shift-Meant
+    Dbg ('보내기 키: ' + $mk + ' · Shift ' + $aS + ' · Alt ' + $aA + $(if (($aS -or ($mk -band [System.Windows.Input.ModifierKeys]::Shift)) -and -not $sm) { ' · 글자 치던 Shift라 번역함' } else { '' }))
+    if (($mk -band [System.Windows.Input.ModifierKeys]::Alt) -or $aA -or ((($mk -band [System.Windows.Input.ModifierKeys]::Shift) -or $aS) -and $sm)) {
       if (-not $S.tipAltEnter) { $S.tipAltEnter = $true; Tip-Hide; try { Save-Cfg } catch {} }
       $script:noTr = $true; try { Nt-Paint } catch {}
     }
@@ -4692,6 +4702,7 @@ $SwT.Add_Tick({
     $cmd = $false; foreach ($l0 in @($q.lines)) { if ([string]$l0 -match '^/nt') { $cmd = $true; break } }
     if (-not $cmd -and $other) { if (-not $q.kbAt) { $q.kbAt = [DateTime]::Now; Dbg '보내기: 다른 입력칸에 글자 입력 중 → 끝나면 보냄' }; if (([DateTime]::Now - $q.kbAt).TotalSeconds -lt 120) { $q.up = $null; return } }
     if ($cmd -and ($state.editing -or $other -or [FTR]::SincePacket() -gt 2500)) { if (-not $q.lagAt) { $q.lagAt = [DateTime]::Now }; if (([DateTime]::Now - $q.lagAt).TotalSeconds -lt 300) { $q.up = $null; return }; $script:swQ.RemoveAt(0); Dbg ('보내기: 게임이 멈칫해 명령 버림 · ' + (@($q.lines) -join ' | ')); return }
+    if ($state.inputOn -and -not $cmd -and ([DateTime]::Now - $script:inpAt).TotalMilliseconds -lt 1200) { if (-not $q.inpW) { $q.inpW = [DateTime]::Now; Dbg '보내기: 번역 입력줄에 쓰는 중 → 잠깐 멈추면 보냄' }; if (([DateTime]::Now - $q.inpW).TotalSeconds -lt 20) { $q.up = $null; return } }
     $held = ([FTRK.Keys]::GetAsyncKeyState(0x0D) -band 0x8000) -ne 0
     if ($held -and ([DateTime]::Now - $q.at).TotalMilliseconds -lt 900) { $q.up = $null; return }
     if ($q.notBefore -and [DateTime]::Now -lt $q.notBefore) { return }
@@ -4703,7 +4714,9 @@ $SwT.Add_Tick({
     if ($q.echoLocal) { try { Local-Echo $q.echoLocal.tg $q.echoLocal.msg $q.echoLocal.ko } catch { Log "바로 보이기: $_" } }
     $t1 = [DateTime]::Now
     $script:swLeft = $null
+    $reIn = $state.inputOn -and -not $cmd
     Send-WowNow $q.lines $q.keep ([bool]$q.raw)
+    if ($reIn -and -not $state.inputOn -and $script:swQ.Count -eq 0) { try { Enter-Input } catch { Log "입력줄 다시 열기: $_" } }
     $left = @(@($script:swLeft) | Where-Object { $_ -and [string]$_ -notmatch '^/(fk|nt)' })
     if ($left.Count -gt 0) {
       if ([int]$q.tries -lt 3) {
@@ -4911,7 +4924,7 @@ function Send-WowCore($sLines, [bool]$keepTab = $false, [bool]$raw = $false) {
       $soft = (-not $raw) -and $machOn
       $lx = [string]$l
       if ($script:gameLock -and -not $raw -and $lx -match '\{fkl\d+\}') { $lx = [regex]::Replace($lx, '\{fkl(\d+)\}', { param($m) $nm = [regex]::Match([string]$LinkFull[$m.Groups[1].Value], '\[(.*?)\]'); if ($nm.Success) { '[' + $nm.Groups[1].Value + ']' } else { '' } }) }
-      $tx = $(if ($raw -or $soft) { $lx } else { '{fks}' + $lx })
+      $tx = $(if ($raw -or ($soft -and $lx -match '^/(nt|fk)')) { $lx } else { '{fks}' + $lx })
       $iL++
       if ($tx -match '^/(fk|nt)chat ' -and $tx -notmatch '[^\x20-\x7E]') {
         if (-not (Wow-Front $w)) { Log '보내기: 와우가 앞으로 안 와서 멈춤 (다른 창에 글이 들어가지 않게)'; break }
@@ -6984,7 +6997,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30517
+$APPV = 30518
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
