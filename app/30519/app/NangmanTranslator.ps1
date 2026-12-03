@@ -4042,6 +4042,7 @@ function Handle($line) {
     }
     'Z' { try { UW-Parse $(if ($f.Count -gt 1) { (($f[1..($f.Count - 1)]) -join ' ') } else { '' }) } catch { Log "떨어진 창: $_" } }
     'DS' { $dw = ([string]$f[1] -eq '1'); if ([bool]$S.chatDual -ne $dw) { Dbg ('대화창 모드 맞춤: 게임은 ' + $(if ($dw) { '함께 쓰기' } else { '낭만' })); $script:fromGame = $true; try { $S.chatDual = $dw; $S.uiVer = [int64][DateTimeOffset]::UtcNow.ToUnixTimeSeconds(); Sync-Game; Save-Cfg; try { if ($Pop.IsOpen -and $script:popMode -in @('set', 'tr')) { Build-Menu } } catch {} } finally { $script:fromGame = $false } } }
+    'GP' { $script:padOn = ([string]$f[1] -eq '1') }
     'MD' { $script:modeNote = [string]$f[1]; $script:modeAt = [DateTime]::Now; $script:tipMode = '' }
     'LK' { $script:gameLock = ($f.Count -gt 1 -and [string]$f[1] -eq '1') }
     'MM' { $nm = $(if ($f.Count -gt 1) { (($f[1..($f.Count - 1)]) -join ' ').Trim() } else { '' }); if ($nm -ne [string]$script:modeCur) { $script:modeCur = $nm; try { Mode-Paint } catch { Log "모드 표시: $_" } } }
@@ -5463,7 +5464,7 @@ $tipOk.Add_MouseLeftButtonUp({ param($snd, $e) $e.Handled = $true; Tip-Done })
 [void]$tipSp.Children.Add($tipOk)
 [void]$tipSp.Children.Add($tipX)
 $tipB.Child = $tipSp; [void]$tipG.Children.Add($tipB)
-$tipB.Add_MouseLeftButtonUp({ param($snd, $e) if ($script:tipMode -eq 'mdl') { $e.Handled = $true; try { Mdl-Popup } catch { Log "모델 안내 창: $_" } } elseif ($script:tipMode -eq 'mode') { $e.Handled = $true; $script:modeNote = $null; $script:tipMode = ''; Tip-Hide; try { Show-Menu $TrM.root } catch { Log "설정 열기: $_" } } elseif ($script:tipMode -eq 'rp') { $e.Handled = $true; try { Rp-List } catch { Log "제보 목록: $_" } } elseif ($script:tipMode.StartsWith('sys:') -and $script:sysNote -and $script:sysNote.url) { $e.Handled = $true; try { Start-Process ([string]$script:sysNote.url) } catch { Log "받는 곳 열기: $_" } } elseif ($script:tipMode -eq 'eng') { $e.Handled = $true; try { Eng-Open } catch { Log "영어 카드: $_" } } elseif ($script:tipMode -eq 'engi') { $e.Handled = $true; try { Eng-IntroDone; Tip-Hide; $script:tipMode = ''; Eng-View $false $true } catch { Log "영어 카드: $_" } } })
+$tipB.Add_MouseLeftButtonUp({ param($snd, $e) if ($script:tipMode -eq 'mdl') { $e.Handled = $true; try { Mdl-Popup } catch { Log "모델 안내 창: $_" } } elseif ($script:tipMode -eq 'mode') { $e.Handled = $true; $script:modeNote = $null; $script:tipMode = ''; Tip-Hide; try { Show-Menu $TrM.root } catch { Log "설정 열기: $_" } } elseif ($script:tipMode -eq 'pad') { $e.Handled = $true; $script:tipMode = ''; Tip-Hide; try { Show-Menu $TrM.root } catch { Log "설정 열기: $_" } } elseif ($script:tipMode -eq 'rp') { $e.Handled = $true; try { Rp-List } catch { Log "제보 목록: $_" } } elseif ($script:tipMode.StartsWith('sys:') -and $script:sysNote -and $script:sysNote.url) { $e.Handled = $true; try { Start-Process ([string]$script:sysNote.url) } catch { Log "받는 곳 열기: $_" } } elseif ($script:tipMode -eq 'eng') { $e.Handled = $true; try { Eng-Open } catch { Log "영어 카드: $_" } } elseif ($script:tipMode -eq 'engi') { $e.Handled = $true; try { Eng-IntroDone; Tip-Hide; $script:tipMode = ''; Eng-View $false $true } catch { Log "영어 카드: $_" } } })
 $tipCv = New-Object System.Windows.Controls.Canvas; [System.Windows.Controls.Grid]::SetRow($tipCv, 1); [void]$tipG.Children.Add($tipCv)
 $tipTl = New-Object System.Windows.Shapes.Polygon; $tipTl.Fill = Br '#FF1C1A18'; foreach ($pt in @(@(0, -1), @(12, -1), @(6, 6))) { [void]$tipTl.Points.Add((New-Object System.Windows.Point($pt[0], $pt[1]))) }
 $tipTr = New-Object System.Windows.Shapes.Polyline; $tipTr.Stroke = Br '#8CE0B95A'; $tipTr.StrokeThickness = 1; foreach ($pt in @(@(0, -0.5), @(6, 6), @(12, -0.5))) { [void]$tipTr.Points.Add((New-Object System.Windows.Point($pt[0], $pt[1]))) }
@@ -5472,7 +5473,7 @@ $tipTr = New-Object System.Windows.Shapes.Polyline; $tipTr.Stroke = Br '#8CE0B95
 $script:tipU = 0
 $script:tipKey = ''
 $script:tipMode = ''
-function Tip-Done { if ($script:tipMode -like 'mdl*') { $Mdl.noteHide = $true; $script:tipMode = ''; Tip-Hide; return }; if ($script:tipMode -eq 'mode') { $script:modeNote = $null; $script:tipMode = ''; Tip-Hide; return }; if ($script:tipMode -eq 'rp') { $script:rpNote = $null; $script:tipMode = ''; Tip-Hide; return }; Tip-Hide; if ($script:tipMode.StartsWith('sys:')) { if ($script:sysNote) { if ([string]$script:sysNote.k -eq 'extm') { $S.extNote = $null; Save-Cfg } else { $script:sysHide = [string]$script:sysNote.k } }; $script:tipMode = '' } elseif ($script:tipMode.StartsWith('tip:')) { $script:tipCur = $null; $script:tipMode = '' } elseif ($script:tipMode -eq 'eng') { $script:tipMode = ''; try { Eng-Dismiss } catch {} } elseif ($script:tipMode -eq 'engi') { $script:tipMode = ''; try { Eng-IntroDone } catch {} } elseif ($script:tipMode -eq 'dual') { if (-not $S.tipDual) { $S.tipDual = $true; Save-Cfg } } elseif ($script:tipMode -eq 'alt') { if (-not $S.tipAltEnter) { $S.tipAltEnter = $true; Save-Cfg } } elseif (-not $S.tipUndock) { $S.tipUndock = $true; Save-Cfg } }
+function Tip-Done { if ($script:tipMode -eq 'pad') { $S.padNoteOff = $true; Save-Cfg; $script:tipMode = ''; Tip-Hide; return }; if ($script:tipMode -like 'mdl*') { $Mdl.noteHide = $true; $script:tipMode = ''; Tip-Hide; return }; if ($script:tipMode -eq 'mode') { $script:modeNote = $null; $script:tipMode = ''; Tip-Hide; return }; if ($script:tipMode -eq 'rp') { $script:rpNote = $null; $script:tipMode = ''; Tip-Hide; return }; Tip-Hide; if ($script:tipMode.StartsWith('sys:')) { if ($script:sysNote) { if ([string]$script:sysNote.k -eq 'extm') { $S.extNote = $null; Save-Cfg } else { $script:sysHide = [string]$script:sysNote.k } }; $script:tipMode = '' } elseif ($script:tipMode.StartsWith('tip:')) { $script:tipCur = $null; $script:tipMode = '' } elseif ($script:tipMode -eq 'eng') { $script:tipMode = ''; try { Eng-Dismiss } catch {} } elseif ($script:tipMode -eq 'engi') { $script:tipMode = ''; try { Eng-IntroDone } catch {} } elseif ($script:tipMode -eq 'dual') { if (-not $S.tipDual) { $S.tipDual = $true; Save-Cfg } } elseif ($script:tipMode -eq 'alt') { if (-not $S.tipAltEnter) { $S.tipAltEnter = $true; Save-Cfg } } elseif (-not $S.tipUndock) { $S.tipUndock = $true; Save-Cfg } }
 $TipBarT = New-Object Windows.Threading.DispatcherTimer; $TipBarT.Interval = [TimeSpan]::FromMilliseconds(250)
 $TipBarT.Add_Tick({ try { $n = [int][math]::Ceiling((15 - ([DateTime]::Now - $script:tipBarAt).TotalSeconds) / 3); $n = [math]::Max(0, [math]::Min(5, $n)); Tip-Segs $n; if ($n -le 0) { $TipBarT.Stop() } } catch { $TipBarT.Stop() } })
 function Tip-Mode([string]$m) {
@@ -5490,6 +5491,7 @@ function Tip-Mode([string]$m) {
   if ($m -eq 'engi') { $tipB.Cursor = [System.Windows.Input.Cursors]::Hand; $tipBadge.Visibility = 'Visible'; $tipBt.Text = 'NEW'; $tipT1.Text = '오늘의 영어 5개가 모였어요'; $tipT2.Text = '오늘 채팅에서 들은 표현이에요 · 눌러서 보기'; $tipIc.Visibility = 'Collapsed'; return }
   if ($m -eq 'eng') { $tipB.Cursor = [System.Windows.Input.Cursors]::Hand; $tipBadge.Visibility = 'Visible'; $tipBt.Text = 'NEW'; $tipT1.Text = ('오늘의 영어 {0}개가 모였어요' -f @($script:engCard.items).Count); $tipT2.Text = '오늘 채팅에서 들은 표현이에요 · 눌러서 보기'; $tipIc.Visibility = 'Collapsed'; return }
   if ($m -eq 'mode') { $tipB.Cursor = [System.Windows.Input.Cursors]::Hand; $tipBadge.Visibility = 'Visible'; $tipBt.Text = '안내'; $tipT1.Text = ($(if ([string]$script:modeNote -match '전장|투기장') { [string]$script:modeNote } else { '인던' }) + '모드 시작'); $tipT2.Text = '인던 · 레이드 · 전장에서는 기본대화창 함께 쓰기 모드가 자동으로 켜져요'; $tipT3.Text = '집중 대화창은 대화창 설정에서 끌 수 있어요 · 눌러서 설정 열기'; $tipT3.Foreground = Br '#FFE0B95A'; $tipT3.Visibility = 'Visible'; $tipIc.Visibility = 'Collapsed'; return }
+  if ($m -eq 'pad') { $tipB.Cursor = [System.Windows.Input.Cursors]::Hand; $tipBadge.Visibility = 'Visible'; $tipBt.Text = '안내'; $tipBt.Foreground = Br '#FFFFB36B'; $tipBadge.BorderBrush = $tipBt.Foreground; $tipT1.Text = '패드를 쓰고 계시네요'; $tipT2.Text = "'와우 기본 대화창 같이 쓰기'를 켜면 아이템 등 링크 동작이 원활합니다"; $tipT3.Text = '패드 커서로는 번역창 링크를 누를 수 없어요 · 눌러서 설정 열기'; $tipT3.Foreground = Br '#FFE0B95A'; $tipT3.Visibility = 'Visible'; $tipIc.Visibility = 'Collapsed'; return }
   if ($m -eq 'rp') {
     $rl = @($script:rpNote); $tipBadge.Visibility = 'Visible'; $tipBt.Text = '제보'; $tipIc.Visibility = 'Collapsed'
     $tipT1.Text = $(if ($rl.Count -eq 1) { '제보하신 번역이 고쳐졌어요' } else { '제보 {0}개가 반영됐어요' -f $rl.Count })
@@ -5628,6 +5630,7 @@ function Tip-Tick([bool]$show) {
   if ($mn) { Tip-Show $mn; return }
   if ($script:modeNote) { if (([DateTime]::Now - $script:modeAt).TotalSeconds -gt 8) { $script:modeNote = $null } else { Tip-Show 'mode'; return } }
   if ($script:rpNote) { if (([DateTime]::Now - $script:rpAt).TotalSeconds -gt 30) { $script:rpNote = $null } else { Tip-Show 'rp'; return } }
+  if ($script:padOn -and -not $S.chatDual -and -not $S.padNoteOff) { Tip-Show 'pad'; return }
   if (-not $S.tipAltEnter -and $state.inputOn) { Tip-Show 'alt'; return }
   if (-not $S.tipDual) { Tip-Show 'dual'; return }
   if (-not $S.tipUndock) {
@@ -6997,7 +7000,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30518
+$APPV = 30519
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))

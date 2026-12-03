@@ -1227,6 +1227,9 @@ do
       dsN = dsN + 1
       local dv = NT.chatDualOn() and "1" or "0"
       if dv ~= T.dsSent or dsN % 8 == 0 then T.dsSent = dv push("DS", dv) end
+      local ok, gp = pcall(function() return InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled() == true end)
+      local gv = (ok and gp) and "1" or "0"
+      if gv ~= T.gpSent or dsN % 8 == 0 then T.gpSent = gv push("GP", gv) end
     end
   end)
 end
