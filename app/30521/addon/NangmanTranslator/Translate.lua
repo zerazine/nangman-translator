@@ -1098,7 +1098,8 @@ end
 
 do
   local lastAct = 0
-  local function check(eb)
+  local check
+  check = function(eb, n)
     if NT.chatDual and NT.chatDual() then return end
     if not (db().on and NT.alive()) then return end
     if not (eb and eb.HasFocus and eb:HasFocus()) then eb = chatEB() end
@@ -1106,7 +1107,11 @@ do
     local t = eb:GetText() or ""
     if secret(t) or t:sub(1, 1) == "/" or t:find("{fk", 1, true) then return end
     local o = NT.ours and NT.ours[eb]
-    if o and GetTime() - o < 8 then return end
+    if (NT.machBusy and NT.machBusy()) or (o and GetTime() - o < 8) or (t == "" and (n or 0) < 4) then
+      n = (n or 0) + 1
+      if n < 30 then C_Timer.After(0.5, function() pcall(check, eb, n) end) end
+      return
+    end
     local ct = eb:GetAttribute("chatType")
     local tell = eb:GetAttribute("tellTarget")
     local links = {}

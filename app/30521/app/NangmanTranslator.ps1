@@ -4063,7 +4063,7 @@ function Handle($line) {
       if ($script:echoW -and ($c0 -eq 'ffff00' -or $tx -match '속해 있지 않습니다|찾을 수 없습니다|접속 중이 아닙니다|not in a (party|raid)|No player named|is not online|not currently playing')) { $script:echoW = $null; Dbg ('보낸 글 확인 끝: 게임이 안 보냄 (' + $tx + ')') }
     }
     'B' { if ($f.Count -gt 1) { if ([string]$f[1] -eq 'hi') { $script:gcAck = $true; if (-not $script:hiAt -or ([DateTime]::Now - $script:hiAt).TotalSeconds -gt 10) { $script:hiAt = [DateTime]::Now; Game-Cmd '/ntchat hi' } } else { $e0 = $script:gcWait[[string]$f[1]]; if ($e0 -and [string]$e0.k -eq 'place' -and $script:geoOv -and -not $script:uiDrag) { $script:geoOv = $null; $script:geoTry = 0; try { Place-Win } catch {} }; [void]$script:gcWait.Remove([string]$f[1]) } } }
-    'M' { if ($script:sendEndAt -and ([DateTime]::Now - $script:sendEndAt).TotalSeconds -lt 3) { return }; $mt = $(if ($f.Count -gt 1) { (($f[1..($f.Count - 1)]) -join "`t") } else { '' }); if ($mt) { if ($state.inputOn -and $Inp.Text) { $mAt = [int]$script:enterLen; if ($script:enterAt -and ([DateTime]::Now - $script:enterAt).TotalSeconds -lt 3 -and $mAt -ge 0 -and $mAt -le $Inp.Text.Length) { $Inp.Text = $Inp.Text.Insert($mAt, $mt) } elseif (-not $Inp.Text.EndsWith($mt)) { $Inp.Text = $Inp.Text + $mt } } else { $Inp.Text = $mt }; $Inp.CaretIndex = $Inp.Text.Length }; $script:mOpen = [DateTime]::Now; $state.wantInput = [DateTime]::Now }
+    'M' { $mt0 = $(if ($f.Count -gt 1) { (($f[1..($f.Count - 1)]) -join "`t") } else { '' }); $lb = $(if ($mt0) { Lost-Back $mt0 } else { 0 }); if ($lb -eq 1) { return }; if ($lb -ne 2 -and $script:sendEndAt -and ([DateTime]::Now - $script:sendEndAt).TotalSeconds -lt 3) { return }; $mt = $(if ($f.Count -gt 1) { (($f[1..($f.Count - 1)]) -join "`t") } else { '' }); if ($mt) { if ($state.inputOn -and $Inp.Text) { $mAt = [int]$script:enterLen; if ($script:enterAt -and ([DateTime]::Now - $script:enterAt).TotalSeconds -lt 3 -and $mAt -ge 0 -and $mAt -le $Inp.Text.Length) { $Inp.Text = $Inp.Text.Insert($mAt, $mt) } elseif (-not $Inp.Text.EndsWith($mt)) { $Inp.Text = $Inp.Text + $mt } } else { $Inp.Text = $mt }; $Inp.CaretIndex = $Inp.Text.Length }; $script:mOpen = [DateTime]::Now; $state.wantInput = [DateTime]::Now }
     'C' {
       $rec = @{ kind = 'C'; t = $f[1]; cnum = $f[2]; cname = $f[3]; sender = $f[4]; cls = $f[5]; col = $f[6]; msg = $f[7]; me = ($f[8] -eq '1'); test = ($f[9] -eq '1') }
       if ($rec.t -eq 'CHANNEL' -and [string]$rec.msg -match '\|K[a-z]\d+\|k') { $rec.msg = $COMM_HID; if ([string]$rec.sender -match '\|K') { $rec.sender = '' } }
@@ -4698,7 +4698,7 @@ $SwT.Add_Tick({
     if ($script:inSend) { if (-not $script:inSendAt) { $script:inSendAt = [DateTime]::Now } elseif (([DateTime]::Now - $script:inSendAt).TotalSeconds -gt 20) { Log '보내기: 앞 보내기가 20초 넘게 안 끝나서 풀고 진행'; $script:inSend = $false; $script:inSendAt = $null }; return }
     $script:inSendAt = $null
     $q = $script:swQ[0]
-    if ((Dual-On) -and $state.editing) { if (-not $q.waitAt) { $q.waitAt = [DateTime]::Now; Dbg '보내기: 와우 입력창에 쓰는 중 → 다 쓰면 보냄' }; if (([DateTime]::Now - $q.waitAt).TotalSeconds -lt 30) { $q.up = $null; return } }
+    if ((Dual-On) -and $state.editing) { if (-not $q.waitAt) { $q.waitAt = [DateTime]::Now; Dbg '보내기: 와우 입력창에 쓰는 중 → 다 쓰면 보냄' }; if (([DateTime]::Now - $q.waitAt).TotalSeconds -lt 120) { $q.up = $null; return } }
     $other = ($state.kb -and -not $state.editing)
     $cmd = $false; foreach ($l0 in @($q.lines)) { if ([string]$l0 -match '^/nt') { $cmd = $true; break } }
     if (-not $cmd -and $other) { if (-not $q.kbAt) { $q.kbAt = [DateTime]::Now; Dbg '보내기: 다른 입력칸에 글자 입력 중 → 끝나면 보냄' }; if (([DateTime]::Now - $q.kbAt).TotalSeconds -lt 120) { $q.up = $null; return } }
@@ -4966,7 +4966,7 @@ function Send-WowCore($sLines, [bool]$keepTab = $false, [bool]$raw = $false) {
         Pw (70 + 4 * $tx.Length)
         if ([FTR]::Foreground() -ne $w) { Log '보내기: 입력 중에 와우가 앞에서 사라져 멈춤'; break }
         K-Tap $w 0x0D $script:keyWay; Pw 160
-        if (-not $sent) { Log '보내기: 클립보드도 글자 입력도 안 됨' } else { [void]$todo.Remove($l) }
+        if (-not $sent) { Log '보내기: 클립보드도 글자 입력도 안 됨' } else { [void]$todo.Remove($l); Sent-Mark $lx $raw }
         continue
       }
       if (-not (Wow-Front $w)) { Log '보내기: 와우가 앞으로 안 와서 멈춤 (다른 창에 글이 들어가지 않게)'; break }
@@ -5014,6 +5014,7 @@ function Send-WowCore($sLines, [bool]$keepTab = $false, [bool]$raw = $false) {
       K-Tap $w 0x0D $way
       [void](Wait-Edit $false 500)
       [void]$todo.Remove($l)
+      Sent-Mark $lx $raw
       $usedClip = $true; $lastTx = $tx
       if ($iL -lt $nL) { Pw 250 }
     } catch { Log "보내기: $_" }
@@ -5026,6 +5027,34 @@ function Send-WowCore($sLines, [bool]$keepTab = $false, [bool]$raw = $false) {
   $script:sendEndAt = [DateTime]::Now
 }
 $script:clipPend = $null
+$script:recentOut = New-Object System.Collections.ArrayList
+function Lost-Key([string]$t) { return (($t -replace '\{fk[a-z]*\d*\}', '').ToLower() -replace '[^a-z0-9가-힣]', '') }
+function Sent-Mark([string]$line, [bool]$raw) {
+  if ($line -match '^/(nt|fk)') { return }
+  $ks = @(); if (-not $line.StartsWith('/')) { $ks += (Lost-Key $line) }; $b = $line -replace '^/\S+\s+', ''; $ks += (Lost-Key $b)
+  if ($line -match '^/(w|whisper|t|tell)\s') { $ks += (Lost-Key ($b -replace '^\S+\s+', '')) }
+  [void]$script:recentOut.Add(@{ line = $line; raw = $raw; at = [DateTime]::Now; ks = $ks; re = $false })
+  while ($script:recentOut.Count -gt 10) { $script:recentOut.RemoveAt(0) }
+}
+function Lost-Back([string]$mt) {
+  $mk = Lost-Key $mt; if ($mk.Length -lt 1) { return 0 }
+  for ($i = $script:recentOut.Count - 1; $i -ge 0; $i--) {
+    $e = $script:recentOut[$i]
+    if (([DateTime]::Now - $e.at).TotalSeconds -gt 15) { continue }
+    foreach ($k in $e.ks) {
+      if ($k.Length -ge 1 -and $mk.StartsWith($k) -and ($mk.Length - $k.Length) -le 4) {
+        if ($e.re) { return 1 }
+        $e.re = $true
+        $same = @($script:recentOut | Where-Object { $_.line -eq $e.line -and ([DateTime]::Now - $_.at).TotalSeconds -lt 30 }).Count
+        if ($same -ge 2) { Dbg ('보낸 글이 또 빠짐 → 번역창에 돌려놓음: ' + $e.line); return 2 }
+        Dbg ('보낸 글이 게임 입력줄에서 빠짐 → 다시 보냄: ' + $e.line)
+        Send-Wow @($e.line) $false $true $e.raw
+        return 1
+      }
+    }
+  }
+  return 0
+}
 $script:bgSent = New-Object System.Collections.ArrayList
 $script:gameLock = $false
 $ClipT = New-Object Windows.Threading.DispatcherTimer; $ClipT.Interval = [TimeSpan]::FromMilliseconds(250)
@@ -6871,7 +6900,7 @@ $OnDeact = {
   if ($CIn.on -and $snd -eq $win -and $script:enterAt -and ([DateTime]::Now - $script:enterAt).TotalMilliseconds -lt 600) { return }
   if ($state.inputOn -and -not $state.sending) {
     $state.caret = $Inp.CaretIndex; $state.offAt = [DateTime]::Now
-    Start-Sleep -Milliseconds 60; Tr-Signal $true
+    if (-not $script:inSend) { Start-Sleep -Milliseconds 60; Tr-Signal $true }
     $state.inputOn = $false
     $state.idle = 99
     [FTR]::NoActivate($script:hwnd, $true)
@@ -7000,7 +7029,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30520
+$APPV = 30521
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -8230,7 +8259,7 @@ $Main.Add_Tick({
     $pass = [bool]$pz -or ($script:mir -and -not $script:mir.up)
     Mir-Settle
     Gc-Retry
-    if ($state.inputOn -and -not $state.sending -and $script:enterAt -and ([DateTime]::Now - $script:enterAt).TotalMilliseconds -gt 600) {
+    if ($state.inputOn -and -not $state.sending -and -not $script:inSend -and $script:enterAt -and ([DateTime]::Now - $script:enterAt).TotalMilliseconds -gt 600) {
       $fgq = [FTR]::Foreground()
       if ($fgq -ne $script:hwnd -and $fgq -ne $CIn.hwnd) {
         if (-not $script:fgLostAt) { $script:fgLostAt = [DateTime]::Now }
