@@ -4776,7 +4776,7 @@ function Tr-Set([bool]$on, [bool]$fromGame = $false) {
   $S.pause = -not $on; Save-Cfg
   if (-not $fromGame) {
     $script:trHold = [DateTime]::Now.AddSeconds(8)
-    if ([FTR]::FindWow() -ne [IntPtr]::Zero -and [FTR]::SincePacket() -lt 2500) { Log ('번역 ' + $(if ($on) { '켬 (/nttr 켜기)' } else { '끔 (/nttr 끄기)' })); Send-Wow @($(if ($on) { '/nttr 켜기' } else { '/nttr 끄기' })) $true $false $true }
+    if ([FTR]::FindWow() -ne [IntPtr]::Zero -and [FTR]::SincePacket() -lt 15000) { Log ('번역 ' + $(if ($on) { '켬 (/nttr 켜기)' } else { '끔 (/nttr 끄기)' })); Send-Wow @($(if ($on) { '/nttr 켜기' } else { '/nttr 끄기' })) $true $false $true }
   }
   Tr-Paint
 }
@@ -4810,7 +4810,7 @@ function Tr-Quit {
   $script:quitting = $true
   try {
     $w = [FTR]::FindWow()
-    if ($w -ne [IntPtr]::Zero -and [FTR]::SincePacket() -lt 2500) {
+    if ($w -ne [IntPtr]::Zero -and [FTR]::SincePacket() -lt 15000) {
       $GcT.Stop()
       $ls = @()
       foreach ($e0 in @($script:gcWait.Values | Sort-Object { $_.line })) { $ls += [string]$e0.line }
@@ -7036,7 +7036,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30524
+$APPV = 30525
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -8369,8 +8369,9 @@ if ($script:hubOn) {
       }
       $r = Join-Path $Dir '번역요청.flag'
       if ((Test-Path -LiteralPath $r) -and -not ($state.sending -or $state.inputOn)) {
+        $on = $true; try { $on = ([IO.File]::ReadAllText($r).Trim() -ne '0') } catch {}
         Remove-Item -LiteralPath $r -Force -ErrorAction SilentlyContinue
-        if ([FTR]::FindWow() -ne [IntPtr]::Zero) { Log '도우미에서 번역 켬 (/nttr 켜기)'; Send-Wow @('/nttr 켜기') $true $false $true }
+        Log ('도우미에서 번역 ' + $(if ($on) { '켬' } else { '끔' })); Tr-Set $on
       }
       $v = Join-Path $Dir '음성요청.flag'
       if (Test-Path -LiteralPath $v) {
