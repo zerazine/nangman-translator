@@ -668,7 +668,13 @@ function Sx-GemRow {
   $tt = New-Object System.Windows.Controls.StackPanel; $tt.Orientation = 'Horizontal'; $tt.VerticalAlignment = 'Center'
   [void]$tt.Children.Add((TB '외부 API 번역' 12.5 $(if ($on) { $CREAM } else { $SUBC })))
   $o = TB $(if ($low) { '(필수)' } else { '(선택)' }) 10.5 $MUTED; $o.Margin = New-Object System.Windows.Thickness(6, 0, 0, 0); $o.VerticalAlignment = 'Center'; [void]$tt.Children.Add($o)
+  if (-not $low) {
+    $rb = New-Object System.Windows.Controls.Border; $rb.CornerRadius = New-Object System.Windows.CornerRadius(8); $rb.Padding = New-Object System.Windows.Thickness(6, 0, 7, 1); $rb.Margin = New-Object System.Windows.Thickness(6, 0, 0, 0); $rb.VerticalAlignment = 'Center'
+    $rb.Background = Br '#FFE0B65C'
+    $rt = TB '★ 추천' 9.5 (Br '#FF1C1712'); $rt.FontWeight = 'Bold'; $rb.Child = $rt; [void]$tt.Children.Add($rb)
+  }
   [void]$hd.Children.Add($tt); [void]$sp.Children.Add($hd)
+  if (-not $low) { $qg = TB '보내기 번역의 품질이 달라집니다' 10 (Br '#FFE8C46A'); $qg.Margin = New-Object System.Windows.Thickness(0, 4, 0, 0); [void]$sp.Children.Add($qg) }
   $s1 = TB '내 키로 쓰는 AI · 사전·대화 맥락은 어느 AI든 그대로 적용돼요' 9.5 $MUTED; $s1.TextWrapping = 'Wrap'; $s1.Margin = New-Object System.Windows.Thickness(0, 3, 0, 0); [void]$sp.Children.Add($s1)
   [void]$sp.Children.Add((TB '(낭만타우렌 자체학습 사전데이터 사용)' 9.5 $MUTED))
   $ug = New-Object System.Windows.Controls.Primitives.UniformGrid; $ug.Columns = 3; $ug.Rows = 1; $ug.Margin = New-Object System.Windows.Thickness(0, 9, -5, 0)
@@ -7029,7 +7035,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30521
+$APPV = 30522
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
