@@ -904,7 +904,7 @@ do
       local c = NangmanTranslator_LinkEN(t)
       if c ~= t then busy = true pcall(eb.SetText, eb, c) busy = false t = c end
     end
-    if pasted and pastedEb == eb and GetTime() - pastedAt < 0.6 and not t:find("{fks}", 1, true) then
+    if pasted and pastedEb == eb and GetTime() - pastedAt < 3 and not t:find("{fks}", 1, true) then
       if #t > #pasted and t:sub(1, #pasted) == pasted and not locked() then
         busy = true pcall(eb.SetText, eb, pasted) busy = false
       else
@@ -1105,6 +1105,8 @@ do
     if not (eb and eb.IsShown and eb:IsShown() and eb:HasFocus()) then return end
     local t = eb:GetText() or ""
     if secret(t) or t:sub(1, 1) == "/" or t:find("{fk", 1, true) then return end
+    local o = NT.ours and NT.ours[eb]
+    if o and GetTime() - o < 8 then return end
     local ct = eb:GetAttribute("chatType")
     local tell = eb:GetAttribute("tellTarget")
     local links = {}
@@ -1128,6 +1130,8 @@ do
     if not (eb and eb.IsShown and eb:IsShown() and eb:HasFocus()) then return end
     local t = eb:GetText() or ""
     if secret(t) or t:find("{fk", 1, true) or t:find("|H", 1, true) or t:find("^/[nf][tk]%a") then return end
+    local o = NT.ours and NT.ours[eb]
+    if o and GetTime() - o < 8 then return end
     eb:SetText("")
     local off = ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat)
     if off then pcall(off, eb) else pcall(eb.ClearFocus, eb) end
