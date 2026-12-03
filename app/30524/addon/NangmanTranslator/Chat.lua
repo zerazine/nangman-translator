@@ -756,7 +756,7 @@ do
       local l = NT.chanList()
       for i = 1, #l, 3 do if type(l[i + 1]) == "string" then noteChan(l[i], NT.chanDisp and NT.chanDisp(l[i + 1]) or l[i + 1], true) end end
     end
-    local groups = { { "나와 하는 대화", {} }, { "채널 — 하나씩 따로", {} }, { "그 밖", {} } }
+    local groups = { { "나와 하는 대화", {} }, { "채널 · 하나씩 따로", {} }, { "그 밖", {} } }
     for _, c in ipairs(CATS1) do table.insert(groups[1][2], { c[1], c[2], KCOL[c[1]] }) end
     local seen = {}
     for _, c in ipairs(CHFIX) do seen[c.k] = true table.insert(groups[2][2], { c.k, c.n, CHCOL }) end
@@ -1064,7 +1064,7 @@ do
       place()
     elseif cmd == "partymove" then
       local on = NT.feedMove and NT.feedMove()
-      if UIErrorsFrame then UIErrorsFrame:AddMessage(on and "파티글 옮기기 — 끌어서 이동 · 오른쪽 아래 끌기 = 크기 · 다 옮기면 다시 누르기" or "파티글 위치 잠금", 1, 0.84, 0.42) end
+      if UIErrorsFrame then UIErrorsFrame:AddMessage(on and "파티글 옮기기 · 끌어서 이동 · 오른쪽 아래 끌기 = 크기 · 다 옮기면 다시 누르기" or "파티글 위치 잠금", 1, 0.84, 0.42) end
     elseif cmd == "feedpos" then
       local x, y, w, h = rest:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%S+)$")
       if x and NT.feedSetPx then NT.feedSetPx(tonumber(x), tonumber(y), tonumber(w), tonumber(h)) end
@@ -1600,7 +1600,7 @@ do
         local pm = NT.feedMoving and NT.feedMoving()
         link(x, pm and "파티 대화 옮기기 끝" or "파티 대화 옮기기", SX.gold, function()
           local on = NT.feedMove and NT.feedMove()
-          if UIErrorsFrame then UIErrorsFrame:AddMessage(on and "파티 대화 옮기기 — 끌어서 이동 · 오른쪽 아래 끌기 = 크기 · 다 옮기면 다시 누르기" or "파티 대화 위치 잠금", 1, 0.84, 0.42) end
+          if UIErrorsFrame then UIErrorsFrame:AddMessage(on and "파티 대화 옮기기 · 끌어서 이동 · 오른쪽 아래 끌기 = 크기 · 다 옮기면 다시 누르기" or "파티 대화 위치 잠금", 1, 0.84, 0.42) end
           rebuild()
         end)
         y = y + 18 + 10

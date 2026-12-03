@@ -62,7 +62,7 @@ end)
 feed:SetScript("OnMouseUp", function(_, btn)
   if btn == "RightButton" and IsControlKeyDown() then
     cdb().lock = not cdb().lock
-    if UIErrorsFrame then UIErrorsFrame:AddMessage(cdb().lock and "파티 대화 위치 잠금" or "파티 대화 위치 풀림 — 끌어서 옮기기", 1, 0.84, 0.42) end
+    if UIErrorsFrame then UIErrorsFrame:AddMessage(cdb().lock and "파티 대화 위치 잠금" or "파티 대화 위치 풀림 · 끌어서 옮기기", 1, 0.84, 0.42) end
     editLook()
   end
 end)
@@ -127,7 +127,7 @@ SlashCmdList.NTPARTYFEEDSND = function(m)
     print("|cffffd100[파티 대화]|r 알림음 " .. i .. "번 · " .. SOUNDS[i][2] .. " 로 정했어요")
   else
     local cur = D.partyFeedSnd or 0
-    print("|cffffd100[파티 대화]|r 알림음 고르기 — /파티글소리 번호 (치면 바로 들리고 그걸로 정해져요) · 0 = 끔 · 지금 " .. (cur == 0 and "꺼짐" or (cur .. "번")))
+    print("|cffffd100[파티 대화]|r 알림음 고르기 · /파티글소리 번호 (치면 바로 들리고 그걸로 정해져요) · 0 = 끔 · 지금 " .. (cur == 0 and "꺼짐" or (cur .. "번")))
     for k, v in ipairs(SOUNDS) do print("  " .. k .. ". " .. v[2] .. (k == cur and "  |cff7fd47f← 지금|r" or "")) end
   end
 end
@@ -321,7 +321,7 @@ SlashCmdList.NTPARTYFEED = function()
     one()
   end
   editLook()
-  print("|cffffd100[파티 대화]|r 테스트 " .. (test and "켬 — 가짜 대화가 계속 떠요 · 끌어서 위치 잡기 · 다시 /파티글 = 끔" or "끔"))
+  print("|cffffd100[파티 대화]|r 테스트 " .. (test and "켬 · 가짜 대화가 계속 떠요 · 끌어서 위치 잡기 · 다시 /파티글 = 끔" or "끔"))
 end
 function NT.feedMove()
   cdb().lock = not cdb().lock
