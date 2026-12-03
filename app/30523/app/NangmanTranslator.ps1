@@ -671,7 +671,8 @@ function Sx-GemRow {
   if (-not $low) {
     $rb = New-Object System.Windows.Controls.Border; $rb.CornerRadius = New-Object System.Windows.CornerRadius(8); $rb.Padding = New-Object System.Windows.Thickness(6, 0, 7, 1); $rb.Margin = New-Object System.Windows.Thickness(6, 0, 0, 0); $rb.VerticalAlignment = 'Center'
     $rb.Background = Br '#FFE0B65C'
-    $rt = TB '★ 추천' 9.5 (Br '#FF1C1712'); $rt.FontWeight = 'Bold'; $rb.Child = $rt; [void]$tt.Children.Add($rb)
+    $rt = TB '추천' 9.5 (Br '#FF1C1712'); $rt.FontWeight = 'Bold'; $rb.Child = $rt; [void]$tt.Children.Add($rb)
+    $rs = TB '★' 12 (Br '#FFFFD23F'); $rs.Margin = New-Object System.Windows.Thickness(4, 0, 0, 0); $rs.VerticalAlignment = 'Center'; [void]$tt.Children.Add($rs)
   }
   [void]$hd.Children.Add($tt); [void]$sp.Children.Add($hd)
   if (-not $low) { $qg = TB '보내기 번역의 품질이 달라집니다' 10 (Br '#FFE8C46A'); $qg.Margin = New-Object System.Windows.Thickness(0, 4, 0, 0); [void]$sp.Children.Add($qg) }
@@ -7035,7 +7036,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30522
+$APPV = 30523
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
