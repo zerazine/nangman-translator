@@ -736,22 +736,35 @@ do
     return ok and eb and eb.IsVisible and eb:IsVisible() and true or false
   end
   local function hideSplit() if StackSplitFrame and StackSplitFrame:IsShown() then StackSplitFrame:Hide() end end
-  local shutEb, shutAt, sentAt = nil, 0, 0
+  local shutEb, shutAt, sentAt, escAt = nil, 0, 0, 0
   local function onShut(eb) if eb and eb.GetName then shutEb, shutAt = eb, GetTime() end end
   if ChatEdit_DeactivateChat then hooksecurefunc("ChatEdit_DeactivateChat", onShut) end
   if ChatFrameUtil and type(ChatFrameUtil.DeactivateChat) == "function" then hooksecurefunc(ChatFrameUtil, "DeactivateChat", onShut) end
   if type(ChatEdit_ParseText) == "function" then hooksecurefunc("ChatEdit_ParseText", function(_, sd) if sd == 1 then sentAt = GetTime() end end) end
+  C_Timer.After(2, function()
+    for i = 1, (NUM_CHAT_WINDOWS or 10) do
+      local eb = _G["ChatFrame" .. i .. "EditBox"]
+      if eb and eb.HookScript then eb:HookScript("OnEscapePressed", function() escAt = GetTime() end) end
+    end
+  end)
+  function NT.chatShutByUser() escAt = GetTime() end
   local function reopen(text)
     local now = GetTime()
-    if not shutEb or now - shutAt > 0.6 or now - sentAt < 1 then return false end
-    local eb = shutEb shutEb = nil
+    local eb
+    if shutEb and now - shutAt <= 10 and shutAt - sentAt > 0.5 and shutAt - escAt > 0.5 then eb = shutEb end
+    if not eb and not IsShiftKeyDown() and text:find("|Hquest:", 1, true) then eb = ChatFrame1EditBox end
+    if not eb then return false end
+    shutEb = nil
     local act = ChatEdit_ActivateChat or (ChatFrameUtil and ChatFrameUtil.ActivateChat)
     local ins = ChatEdit_InsertLink or (ChatFrameUtil and ChatFrameUtil.InsertLink)
     if not (act and ins) then return false end
-    pcall(act, eb)
-    if not gameTyping() then return false end
     lastLink, lastAt = text, now
-    return pcall(ins, text)
+    C_Timer.After(0, function()
+      if InCombatLockdown() then return end
+      pcall(act, eb)
+      if gameTyping() then pcall(ins, text) end
+    end)
+    return true
   end
   local function send(text)
     if NangmanTranslator_LinkEN then text = NangmanTranslator_LinkEN(text, true) end
@@ -775,7 +788,7 @@ do
       send(text)
       if NT.lkLog then NT.lkLog("onLink: 번역창으로 보냄") end
     elseif reopen(text) then
-      if NT.lkLog then NT.lkLog("onLink: 방금 닫힌 입력창 다시 열고 넣음") end
+      if NT.lkLog then NT.lkLog("onLink: 입력창 다시 열고 넣음") end
     else pendLink, pendAt = text, now if NT.lkLog then NT.lkLog("onLink: 입력창 없음 → 대기") end end
   end
   do

@@ -2496,6 +2496,7 @@ do
     for _, eb in ipairs(boxes()) do
       hookOpen(eb)
       if eb:HasFocus() and not (eb.__ntOpenAt and GetTime() - eb.__ntOpenAt < 1.0) and not (eb.IsMouseOver and eb:IsMouseOver()) then
+        if NT.chatShutByUser then NT.chatShutByUser() end
         local off = ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat) if off then pcall(off, eb) else eb:ClearFocus() end
       end
     end
@@ -2720,6 +2721,12 @@ do
         log("클릭 대상=" .. tostring(n) .. " 키=" .. mods())
       end)
     end
+  end
+  do
+    local b = CreateFrame("Frame")
+    pcall(b.RegisterEvent, b, "ADDON_ACTION_BLOCKED")
+    pcall(b.RegisterEvent, b, "ADDON_ACTION_FORBIDDEN")
+    b:SetScript("OnEvent", function(_, e, ad, fn) log("차단 " .. e .. " " .. tostring(ad) .. " " .. tostring(fn)) end)
   end
   if StackSplitFrame then
     StackSplitFrame:HookScript("OnShow", function() log("묶음나누기 창 뜸") end)
