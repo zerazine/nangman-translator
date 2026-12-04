@@ -4081,6 +4081,7 @@ function Handle($line) {
     'M' { $mt0 = $(if ($f.Count -gt 1) { (($f[1..($f.Count - 1)]) -join "`t") } else { '' }); $lb = $(if ($mt0) { Lost-Back $mt0 } else { 0 }); if ($lb -eq 1) { return }; if ($lb -ne 2 -and $script:sendEndAt -and ([DateTime]::Now - $script:sendEndAt).TotalSeconds -lt 3) { return }; $mt = $(if ($f.Count -gt 1) { (($f[1..($f.Count - 1)]) -join "`t") } else { '' }); if ($mt) { if ($state.inputOn -and $Inp.Text) { $mAt = [int]$script:enterLen; if ($script:enterAt -and ([DateTime]::Now - $script:enterAt).TotalSeconds -lt 3 -and $mAt -ge 0 -and $mAt -le $Inp.Text.Length) { $Inp.Text = $Inp.Text.Insert($mAt, $mt) } elseif (-not $Inp.Text.EndsWith($mt)) { $Inp.Text = $Inp.Text + $mt } } else { $Inp.Text = $mt }; $Inp.CaretIndex = $Inp.Text.Length }; $script:mOpen = [DateTime]::Now; $state.wantInput = [DateTime]::Now }
     'C' {
       $rec = @{ kind = 'C'; t = $f[1]; cnum = $f[2]; cname = $f[3]; sender = $f[4]; cls = $f[5]; col = $f[6]; msg = $f[7]; me = ($f[8] -eq '1'); test = ($f[9] -eq '1') }
+      if ([string]$rec.t -match '^(GUILD|OFFICER)$') { $gk = ((Plain $rec.msg).ToLower() -replace '[^a-z0-9가-힣]', ''); if ($gk.Length -ge 2) { [void]$GldSeen.Add(@{ k = $gk; t = [DateTime]::Now }); while ($GldSeen.Count -gt 60) { $GldSeen.RemoveAt(0) } } }
       if ($rec.t -eq 'CHANNEL' -and [string]$rec.msg -match '\|K[a-z]\d+\|k') { $rec.msg = $COMM_HID; if ([string]$rec.sender -match '\|K') { $rec.sender = '' } }
       if (-not $rec.me -and (Data-Junk (Plain $rec.msg))) { return }
       $before = $null
@@ -7055,7 +7056,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30531
+$APPV = 30532
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -7712,7 +7713,7 @@ $BgOScript = {
     $last = 0; $lastTxt = $null; $rep = $true
     while (-not $H.stop) {
       $r = $H.rect
-      if (-not $H.run -or -not $r) { Start-Sleep -Milliseconds 400; continue }
+      if (-not $H.run -or -not $r) { $H.beat = [DateTime]::Now; Start-Sleep -Milliseconds 400; continue }
       try {
         $bmp = New-Object System.Drawing.Bitmap([int]$r.w, [int]$r.h)
         $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen([int]$r.x, [int]$r.y, 0, 0, (New-Object System.Drawing.Size([int]$r.w, [int]$r.h))); $g.Dispose()
@@ -7723,14 +7724,15 @@ $BgOScript = {
         $pp = [FTRO.Ocr]::Prep($bmp, [int]$k); $bmp.Dispose()
         $ms = New-Object System.IO.MemoryStream; $pp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Bmp); $pp.Dispose(); $ms.Position = 0
         $ras = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($ms)
-        $t1 = $asTask.MakeGenericMethod([Windows.Graphics.Imaging.BitmapDecoder]).Invoke($null, @([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($ras))); [void]$t1.Wait(5000)
-        $t2 = $asTask.MakeGenericMethod([Windows.Graphics.Imaging.SoftwareBitmap]).Invoke($null, @($t1.Result.GetSoftwareBitmapAsync())); [void]$t2.Wait(5000)
-        $t3 = $asTask.MakeGenericMethod([Windows.Media.Ocr.OcrResult]).Invoke($null, @($eng.RecognizeAsync($t2.Result))); [void]$t3.Wait(5000)
+        $t1 = $asTask.MakeGenericMethod([Windows.Graphics.Imaging.BitmapDecoder]).Invoke($null, @([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($ras))); if (-not $t1.Wait(5000)) { throw 'ocr timeout' }
+        $t2 = $asTask.MakeGenericMethod([Windows.Graphics.Imaging.SoftwareBitmap]).Invoke($null, @($t1.Result.GetSoftwareBitmapAsync())); if (-not $t2.Wait(5000)) { throw 'ocr timeout' }
+        $t3 = $asTask.MakeGenericMethod([Windows.Media.Ocr.OcrResult]).Invoke($null, @($eng.RecognizeAsync($t2.Result))); if (-not $t3.Wait(5000)) { throw 'ocr timeout' }
         $lastTxt = (@($t3.Result.Lines | ForEach-Object { $_.Text }) -join "`n"); $rep = $false
         $H.q.Enqueue($lastTxt)
         try { $t2.Result.Dispose() } catch {}
         $ms.Dispose()
       } catch { $H.err = [string]$_ }
+      $H.beat = [DateTime]::Now
       Start-Sleep -Milliseconds 500
     }
   } catch { $H.err = [string]$_ }
@@ -7808,9 +7810,9 @@ $CommScript = {
     function Ocr-Text($eng, [byte[]]$b) {
       $ms = New-Object System.IO.MemoryStream(, $b)
       $ras = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($ms)
-      $t1 = $asTask.MakeGenericMethod([Windows.Graphics.Imaging.BitmapDecoder]).Invoke($null, @([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($ras))); [void]$t1.Wait(5000)
-      $t2 = $asTask.MakeGenericMethod([Windows.Graphics.Imaging.SoftwareBitmap]).Invoke($null, @($t1.Result.GetSoftwareBitmapAsync())); [void]$t2.Wait(5000)
-      $t3 = $asTask.MakeGenericMethod([Windows.Media.Ocr.OcrResult]).Invoke($null, @($eng.RecognizeAsync($t2.Result))); [void]$t3.Wait(5000)
+      $t1 = $asTask.MakeGenericMethod([Windows.Graphics.Imaging.BitmapDecoder]).Invoke($null, @([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($ras))); if (-not $t1.Wait(5000)) { throw 'ocr timeout' }
+      $t2 = $asTask.MakeGenericMethod([Windows.Graphics.Imaging.SoftwareBitmap]).Invoke($null, @($t1.Result.GetSoftwareBitmapAsync())); if (-not $t2.Wait(5000)) { throw 'ocr timeout' }
+      $t3 = $asTask.MakeGenericMethod([Windows.Media.Ocr.OcrResult]).Invoke($null, @($eng.RecognizeAsync($t2.Result))); if (-not $t3.Wait(5000)) { throw 'ocr timeout' }
       $tx = (@($t3.Result.Lines | ForEach-Object { $_.Text }) -join ' ')
       try { $t2.Result.Dispose() } catch {}
       $ms.Dispose()
@@ -7846,6 +7848,7 @@ $CommScript = {
   } catch { $H.err = [string]$_ }
 }
 $CommR = @{ ps = $null; H = $null; wait = @{}; n = 0; lastErr = '' }
+$GldSeen = New-Object System.Collections.ArrayList
 $COMM_HID = '(커뮤니티 글 · 와우 화면에서 보여요)'
 function Comm-Start {
   if ($CommR.ps) { return }
@@ -7879,12 +7882,19 @@ function Comm-Read($f) {
   } catch { Log "커뮤니티 읽기: $_" }
   if (-not $ok) { Comm-Line $c $COMM_HID }
 }
+function Comm-Reset([string]$why) {
+  Log ('커뮤니티 읽기 다시 시작 · ' + $why)
+  try { $CommR.H.stop = $true } catch {}
+  $old = $CommR.ps; $CommR.ps = $null; $CommR.ar = $null
+  if ($old) { try { [void]$old.BeginStop($null, $null) } catch {} }
+}
 function Comm-Tick {
   if (-not $CommR.H) { return }
   if ($CommR.H.err -and $CommR.H.err -ne $CommR.lastErr) { $CommR.lastErr = $CommR.H.err; Log ('커뮤니티 읽기: ' + $CommR.H.err) }
+  if ($CommR.ps -and $CommR.ar -and $CommR.ar.IsCompleted) { Comm-Reset '멈춤' }
   foreach ($k in @($CommR.wait.Keys)) {
     $wt = $CommR.wait[$k]
-    if (([DateTime]::Now - $wt.at).TotalSeconds -gt 6) { $CommR.wait.Remove($k); Log ('커뮤니티 읽기 늦음 · ' + $CommR.H.st); Comm-Line $wt.c $COMM_HID }
+    if (([DateTime]::Now - $wt.at).TotalSeconds -gt 6) { $CommR.wait.Remove($k); Log ('커뮤니티 읽기 늦음 · ' + $CommR.H.st); if ($CommR.ps -and $CommR.H.st -ne 'ready') { Comm-Reset ('걸림 ' + $CommR.H.st) }; Comm-Line $wt.c $COMM_HID }
   }
   $o = $null
   while ($CommR.H.outq.TryDequeue([ref]$o)) {
@@ -8013,7 +8023,11 @@ function Bg-OcrParse([string]$txt) {
     if ($mine) { continue }
     $me = $(if ($state.me) { [string]$state.me } else { [string]$S.lastMe })
     if ($me -and [FTRO.Ocr]::Sim($me.ToLower(), ([string]$c.who).ToLower()) -ge 0.6) { continue }
-    if ([string]$c.t -match '^(GUILD|OFFICER)$') { continue }
+    if ([string]$c.t -match '^(GUILD|OFFICER)$') {
+      $gd = $false
+      foreach ($g0 in $GldSeen) { if (($now - $g0.t).TotalSeconds -le 120 -and ($g0.k.Contains($ck) -or $ck.Contains($g0.k) -or [FTRO.Ocr]::Sim([string]$g0.k, $ck) -ge 0.6)) { $gd = $true; break } }
+      if ($gd) { continue }
+    }
     try { Bg-OcrShow $c } catch { Log ("전장 읽기 번역: {0} @{1}" -f $_, $_.InvocationInfo.ScriptLineNumber) }
   }
   $BgO.first = $false
@@ -8036,6 +8050,13 @@ function Bg-OcrTick {
   if (-not $BgO.ent) { $BgO.ent = $true; if ($script:fedit) { FEd-End } }
   if (-not ('FTRO.Ocr' -as [type])) { return }
   Bg-OcrStart
+  $bb = $BgO.H.beat
+  if (($BgO.ar -and $BgO.ar.IsCompleted) -or ($BgO.H.run -and $bb -and ([DateTime]::Now - $bb).TotalSeconds -gt 20)) {
+    Log '전장 읽기 다시 시작'
+    $BgO.H.stop = $true; $old = $BgO.ps; $BgO.ps = $null; $BgO.ar = $null
+    if ($old) { try { [void]$old.BeginStop($null, $null) } catch {} }
+    Bg-OcrStart
+  }
   if ($BgO.H.err -and $BgO.H.err -ne $BgO.lastErr) { $BgO.lastErr = $BgO.H.err; Log ('전장 읽기: ' + $BgO.H.err) }
   if ([bool]$S.chatDual -and -not $script:ocrGeo) { if ($BgO.H) { $BgO.H.run = $false }; return }
   $w = [FTR]::FindWow(); $g = $(if ($script:ocrGeo) { $script:ocrGeo } else { $state.geo })

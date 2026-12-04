@@ -2744,6 +2744,7 @@ do
       "번역켬=" .. tostring(NT.trOn and NT.trOn()) .. " 연결=" .. tostring(NT.alive and NT.alive()) .. " 같이쓰기=" .. tostring(NT.chatDual and NT.chatDual()) .. " 기본창=" .. tostring(NT.chatNative and NT.chatNative()),
       "패드=" .. g("GamePadEnable") .. " Shift=" .. g("GamePadEmulateShift") .. " Ctrl=" .. g("GamePadEmulateCtrl"),
       "링크키설정=" .. tostring(GetModifiedClick and GetModifiedClick("CHATLINK")),
+      "잠긴 대화=" .. (function() local o = {} for k, v in pairs(NT.lockN or {}) do o[#o + 1] = k:gsub("CHAT_MSG_", "") .. " " .. v end return #o > 0 and table.concat(o, ", ") or "없음" end)() .. " · 화면읽기모드=" .. tostring(NT.db and NT.db().bgOff and true or false),
       "애드온: " .. table.concat(ads, ", "),
     }, "\n")
   end
