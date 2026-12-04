@@ -6910,6 +6910,13 @@ function Obs-Web([bool]$on) {
 }
 if ([bool]$S.obsOut) { try { [void](Obs-Web $true) } catch { Log "방송 화면: $_" } }
 
+$LkHoldT = New-Object Windows.Threading.DispatcherTimer; $LkHoldT.Interval = [TimeSpan]::FromMilliseconds(800)
+$LkHoldT.Add_Tick({
+  $LkHoldT.Stop()
+  if ($state.inputOn) { return }
+  if (-not $Inp.Text) { $PrevG.Visibility = 'Collapsed' }
+  try { CIn-Close } catch {}
+})
 $OnDeact = {
   param($snd)
   if ($CIn.on -and $snd -eq $win -and $script:enterAt -and ([DateTime]::Now - $script:enterAt).TotalMilliseconds -lt 600) { return }
@@ -6919,8 +6926,12 @@ $OnDeact = {
     $state.inputOn = $false
     $state.idle = 99
     [FTR]::NoActivate($script:hwnd, $true)
-    if (-not $Inp.Text) { $PrevG.Visibility = 'Collapsed' }
-    try { CIn-Close } catch {}
+    $lk = $CIn.on -and (([FTRK.Keys]::GetAsyncKeyState(0x10) -band 0x8000) -ne 0)
+    if ($lk) { $LkHoldT.Stop(); $LkHoldT.Start() }
+    else {
+      if (-not $Inp.Text) { $PrevG.Visibility = 'Collapsed' }
+      try { CIn-Close } catch {}
+    }
     if (-not $Inp.Text) { $state.deactTg = @{ tg = $state.target; at = [DateTime]::Now }; $state.target = $null }
   }
   try { [System.Windows.Input.FocusManager]::SetFocusedElement($win, $null); [System.Windows.Input.Keyboard]::ClearFocus() } catch {}
@@ -7044,7 +7055,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30526
+$APPV = 30527
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))

@@ -2484,6 +2484,11 @@ do
     cmdHide(eb)
     if not eb.__ntHook and eb.HookScript then eb.__ntHook = true eb:HookScript("OnEditFocusGained", function(self) self.__ntOpenAt = GetTime() end) end
   end
+  local function onWorld()
+    local fo = GetMouseFoci and GetMouseFoci() or nil
+    local f = fo and fo[1] or (GetMouseFocus and GetMouseFocus())
+    return f == nil or f == WorldFrame
+  end
   local function leave()
     if IsShiftKeyDown() or IsControlKeyDown() or IsAltKeyDown() then return end
     local cp = _G.NangmanTrChat
@@ -2500,7 +2505,7 @@ do
   if not pcall(f.RegisterEvent, f, "GLOBAL_MOUSE_DOWN") then
     if WorldFrame then WorldFrame:HookScript("OnMouseDown", leave) end
   end
-  NT.onEvent(f, function() C_Timer.After(0, leave) end)
+  NT.onEvent(f, function() if onWorld() then C_Timer.After(0, leave) end end)
 end
 
 do
@@ -2680,7 +2685,10 @@ do
   local function who()
     local st = debugstack and debugstack(4, 3, 0) or ""
     local out = {}
-    for f in st:gmatch("AddOns[\\/]([^\\/]+)") do if out[#out] ~= f then out[#out + 1] = f end end
+    for f, r, l in st:gmatch("AddOns[\\/]([^\\/]+)[\\/]([^:%]\"]-%.lua)\"?%]?:(%d+)") do
+      local k = f == "NangmanTranslator" and (f .. "/" .. r .. ":" .. l) or f
+      if out[#out] ~= k then out[#out + 1] = k end
+    end
     return #out > 0 and table.concat(out, ">") or "블리자드"
   end
   local function nm(t) if type(t) ~= "string" or NT.secret(t) then return "?" end return t:match("|h(%b[])|h") or t:sub(1, 30) end
@@ -2694,6 +2702,25 @@ do
   local off = ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat)
   if ChatEdit_ActivateChat then hooksecurefunc("ChatEdit_ActivateChat", function(eb) log("입력창 열림 " .. (eb and eb.GetName and eb:GetName() or "?") .. " by " .. who()) end) end
   if ChatEdit_DeactivateChat then hooksecurefunc("ChatEdit_DeactivateChat", function(eb) log("입력창 닫힘 " .. (eb and eb.GetName and eb:GetName() or "?") .. " by " .. who()) end) end
+  local U = ChatFrameUtil
+  if type(U) == "table" then
+    if type(U.ActivateChat) == "function" then hooksecurefunc(U, "ActivateChat", function(eb) log("입력창 열림(U) " .. (eb and eb.GetName and eb:GetName() or "?") .. " by " .. who()) end) end
+    if type(U.DeactivateChat) == "function" then hooksecurefunc(U, "DeactivateChat", function(eb) log("입력창 닫힘(U) " .. (eb and eb.GetName and eb:GetName() or "?") .. " by " .. who()) end) end
+    if type(U.InsertLink) == "function" then hooksecurefunc(U, "InsertLink", function(t) log("링크넣기(U) " .. nm(t) .. " 입력창=" .. active() .. " by " .. who()) end) end
+  end
+  do
+    local m = CreateFrame("Frame")
+    if pcall(m.RegisterEvent, m, "GLOBAL_MOUSE_DOWN") then
+      m:SetScript("OnEvent", function()
+        if active() == "없음" then return end
+        local fo = GetMouseFoci and GetMouseFoci() or nil
+        local f = fo and fo[1] or (GetMouseFocus and GetMouseFocus())
+        local ok, n = pcall(function() return f and (f:GetName() or (f.GetDebugName and f:GetDebugName())) or "없음" end)
+        if not ok or NT.secret(n) then n = "?" end
+        log("클릭 대상=" .. tostring(n) .. " 키=" .. mods())
+      end)
+    end
+  end
   if StackSplitFrame then
     StackSplitFrame:HookScript("OnShow", function() log("묶음나누기 창 뜸") end)
     StackSplitFrame:HookScript("OnHide", function() log("묶음나누기 창 닫힘 by " .. who()) end)
