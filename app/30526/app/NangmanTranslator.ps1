@@ -3583,7 +3583,7 @@ function In-Start($L) {
   if (-not $task) { Set-Sub $L $null ('(' + (Eng-Why) + ' - 이 줄은 원문 그대로)'); return }
   [void]$Pending.Add(@{ kind = 'in'; task = $task; L = $L; src = $p })
 }
-$ENG_BASIC = @{}; foreach ($w0 in @('lol', 'lmao', 'rofl', 'ty', 'tyty', 'thx', 'thanks', 'np', 'gg', 'ok', 'okay', 'k', 'kk', 'hi', 'hello', 'hey', 'yes', 'no', 'ya', 'yea', 'yeah', 'yep', 'nope', 'nice', 'gj', 'wp', 'gz', 'grats', 'sry', 'sorry', 'pls', 'plz', 'u', 'ur', 'r', 'y', 'im', 'omg', 'haha', 'xd', 'yo', 'sup', 'bye', 'cya')) { $ENG_BASIC[$w0] = 1 }
+$ENG_BASIC = @{}; foreach ($w0 in @('lol', 'lmao', 'rofl', 'ty', 'tyty', 'thx', 'thanks', 'np', 'gg', 'ok', 'okay', 'k', 'kk', 'hi', 'hello', 'hey', 'yes', 'no', 'ya', 'yea', 'yeah', 'yep', 'nope', 'nice', 'gj', 'wp', 'gz', 'grats', 'sry', 'sorry', 'pls', 'plz', 'u', 'ur', 'r', 'y', 'im', 'omg', 'haha', 'xd', 'yo', 'sup', 'bye', 'cya', 'whisper', 'whispers', 'party', 'guild', 'trade', 'raid', 'group', 'grp', 'invite', 'inv', 'tank', 'healer', 'healers', 'heal', 'heals', 'dps', 'summon', 'summ', 'sum', 'mage', 'priest', 'rogue', 'warrior', 'hunter', 'druid', 'paladin', 'pally', 'warlock', 'lock', 'shaman', 'quest', 'dungeon', 'boss', 'gold', 'buy', 'sell', 'help', 'ready', 'go', 'gogo', 'wait', 'brb', 'afk')) { $ENG_BASIC[$w0] = 1 }
 $ENG_FULL = @{ 'wts' = 'Want To Sell'; 'wtb' = 'Want To Buy'; 'wtt' = 'Want To Trade'; 'lfm' = 'Looking For More'; 'lfg' = 'Looking For Group'; 'lf' = 'Looking For'; 'lfw' = 'Looking For Work'; 'cd' = 'Cooldown'; 'cds' = 'Cooldowns'; 'oom' = 'Out Of Mana'; 'ms' = 'Main Spec'; 'os' = 'Off Spec'; 'bis' = 'Best In Slot'; 'dps' = 'Damage Per Second'; 'aoe' = 'Area Of Effect'; 'cc' = 'Crowd Control'; 'afk' = 'Away From Keyboard'; 'brb' = 'Be Right Back'; 'bbl' = 'Be Back Later'; 'pug' = 'Pick-Up Group'; 'dkp' = 'Dragon Kill Points'; 'gdkp' = 'Gold DKP'; 'sr' = 'Soft Reserve'; 'hr' = 'Hard Reserve'; 'boe' = 'Bind On Equip'; 'bop' = 'Bind On Pickup'; 'boa' = 'Bind On Account'; 'ah' = 'Auction House'; 'ilvl' = 'Item Level'; 'lvl' = 'Level'; 'mt' = 'Main Tank'; 'ot' = 'Off Tank'; 'inv' = 'Invite'; 'idk' = 'I Don''t Know'; 'imo' = 'In My Opinion'; 'tbh' = 'To Be Honest'; 'ofc' = 'Of Course'; 'omw' = 'On My Way'; 'rdy' = 'Ready'; 'pst' = 'Please Send Tell'; 'ffa' = 'Free For All'; 'wb' = 'Welcome Back'; 'gl' = 'Good Luck'; 'hf' = 'Have Fun'; 'glhf' = 'Good Luck, Have Fun'; 'nvm' = 'Never Mind'; 'btw' = 'By The Way'; 'fyi' = 'For Your Information'; 'irl' = 'In Real Life'; 'ppl' = 'People'; 'atm' = 'At The Moment'; 'asap' = 'As Soon As Possible'; 'dc' = 'Disconnect'; 'hp' = 'Health Points'; 'xp' = 'Experience'; 'mats' = 'Materials'; 'ench' = 'Enchant'; 'pvp' = 'Player Versus Player'; 'pve' = 'Player Versus Environment'; 'smh' = 'Shaking My Head'; 'iirc' = 'If I Recall Correctly'; 'afaik' = 'As Far As I Know'; 'rez' = 'Resurrect'; 'res' = 'Resurrect'; 'w/e' = 'Whatever'; 'w/' = 'With'; 'b4' = 'Before'; 'ty' = 'Thank You'; 'np' = 'No Problem' }
 function Eng-Full([string]$en) { $k = ($en.Trim().ToLower() -replace '\s+', ' '); if ($ENG_FULL.ContainsKey($k)) { return [string]$ENG_FULL[$k] }; return '' }
 $ENG_BAD = New-Object Text.RegularExpressions.Regex('(?i)(?<![a-z])(f+u+c*k+\w*|fck\w*|fk|wtf|stfu|gtfo|lmf?ao|shit\w*|bitch\w*|bastard\w*|dick\w*|cock\w*|puss(y|ies)|cunt\w*|ass|asses|asshole\w*|arse\w*|damn\w*|crap\w*|piss\w*|whore\w*|slut\w*|porn\w*|sex\w*|horny|nude\w*|naked|boob\w*|tits?|titties|nipple\w*|penis\w*|vagina\w*|cum|cumming|wank\w*|nigg\w*|fag\w*|retard\w*|rape\w*|kys|blowjob\w*|hooker\w*|milf|thicc)(?![a-z])|씨발|시발|ㅅㅂ|ㅆㅂ|좆|존나|졸라|개새|병신|ㅂㅅ|섹스|야동|자지|보지|꼴리|창녀|지랄|닥쳐|꺼져|미친')
@@ -3598,6 +3598,7 @@ try {
   }
 } catch { Log "영어 카드 읽기: $_" }
 $script:engSeen = New-Object 'System.Collections.Generic.HashSet[string]'; foreach ($x0 in $EngDB.seen) { [void]$script:engSeen.Add([string]$x0) }
+foreach ($h0 in @($EngDB.hist | Where-Object { $_ })) { foreach ($i0 in @($h0.items)) { if ($i0 -and $i0.k) { [void]$script:engSeen.Add([string]$i0.k) } } }
 $script:engSaveAt = [DateTime]::MinValue; $script:engChkAt = [DateTime]::MinValue; $script:engCard = $null; $script:engView = -1; $script:engHist = 0
 function Eng-Save {
   try {
@@ -3609,7 +3610,7 @@ function Eng-Save {
 function Eng-Day {
   $d = [DateTime]::Now.ToString('yyyy-MM-dd')
   if ([string]$EngDB.day -ne $d) {
-    try { $od = [string]$EngDB.day; if ($od -and $EngDB.items.Count -gt 0) { $hs = @($EngDB.hist | Where-Object { $_ }); if (@($hs | Where-Object { [string]$_.day -eq $od }).Count -eq 0) { $its = @(Eng-Pick); if ($its.Count -gt 0) { $EngDB.hist = @(@(@{ day = $od; lines = [int]$EngDB.lines; items = $its }) + $hs | Select-Object -First 30); $script:engPush = $true } } } } catch { Log "지난 카드 저장: $_" }
+    try { $od = [string]$EngDB.day; if ($od -and $EngDB.items.Count -gt 0) { $hs = @($EngDB.hist | Where-Object { $_ }); if (@($hs | Where-Object { [string]$_.day -eq $od }).Count -eq 0) { $its = @(Eng-Pick); if ($its.Count -gt 0) { foreach ($i0 in $its) { [void]$script:engSeen.Add([string]$i0.k) }; $EngDB.hist = @(@(@{ day = $od; lines = [int]$EngDB.lines; items = $its }) + $hs | Select-Object -First 30); $script:engPush = $true } } } } catch { Log "지난 카드 저장: $_" }
     $EngDB.day = $d; $EngDB.lines = 0; $EngDB.items = @{}; $script:engCard = $null
     if ($script:engPush) { $script:engPush = $false; Eng-Save }
   }
@@ -3618,7 +3619,7 @@ function Eng-Day {
 $ENG_STOP = @{}; foreach ($w0 in @('나도', '너도', '그냥', '진짜', '정말', '하는', '하다', '하기', '이다', '에서', '으로', '같은', '그리고', '것을', '있는', '하고')) { $ENG_STOP[$w0] = 1 }
 function Eng-Mean([string]$m) {
   if (-not $m) { return '' }
-  $a = ((($m -split '\s*·\s*')[0]) -replace '\s*\([^)]*\)', '').Trim()
+  $a = ((($m -split '\s*·\s*')[0]) -replace '\s*\([^)]*\)', '' -replace '\s*\(.*$', '').Trim()
   if ($a.Length -gt 28 -or $a -match '말 것|있을 때만|그대로|바꾸지 말|옮기|옮겨|쓰지 말|번역|(?<![가-힣])원문') { return '' }
   return $a
 }
@@ -3649,7 +3650,7 @@ function Eng-Note($L, [string]$lang, [string]$ko) {
   foreach ($x in $h) {
     $en = ([string]$x[0]).Trim(); $mn = Eng-Mean ([string]$x[1]); if (-not $mn) { continue }
     $k = ($en.ToLower() -replace '\s+', ' ')
-    if ($k.Length -lt 2 -or $ENG_BASIC.ContainsKey($k) -or $script:engSeen.Contains($k)) { continue }
+    if ($k.Length -lt 2 -or (Eng-Old $k)) { continue }
     if ($ENG_BAD.IsMatch($en) -or $ENG_BAD.IsMatch($mn)) { continue }
     if (-not (Eng-Fit $mn $ko)) { continue }
     $it = $EngDB.items[$k]
@@ -3665,16 +3666,23 @@ function Eng-Note($L, [string]$lang, [string]$ko) {
   }
   if ($new -or ([DateTime]::Now - $script:engSaveAt).TotalSeconds -gt 60) { Eng-Save }
 }
+function Eng-Old([string]$k) {
+  if ($script:engSeen.Contains($k) -or $ENG_BASIC.ContainsKey($k)) { return $true }
+  if ($k.Length -ge 3) { foreach ($s0 in $script:engSeen) { if ($s0.Length -ge 3 -and ($s0.StartsWith($k) -or $k.StartsWith($s0))) { return $true } } }
+  return $false
+}
 function Eng-Pick {
   $sc = @{}
   foreach ($k in @($EngDB.items.Keys)) {
-    $it = $EngDB.items[$k]; if (-not $it.ex -or -not (Eng-Mean ([string]$it.ko))) { continue }
+    $it = $EngDB.items[$k]; if (-not $it.ex -or -not (Eng-Mean ([string]$it.ko)) -or (Eng-Old ([string]$k))) { continue }
     $wc = $(if ($it.who -is [hashtable]) { $it.who.Count } else { 1 })
     $sc[[string]$k] = [int]$it.n * 2 + $wc * 3 + $(if ($it.mine) { 4 } else { 0 }) + $(if (([string]$it.ex.src).Length -le 60) { 2 } else { 0 })
   }
   $out = @(); $mean = @{}
   foreach ($k in @($sc.Keys | Sort-Object -Property @{ Expression = { $sc[$_] }; Descending = $true })) {
-    $it = $EngDB.items[$k]; $mk = ([string]$it.ko -replace '\s', ''); if ($mean.ContainsKey($mk)) { continue }; $mean[$mk] = 1
+    $it = $EngDB.items[$k]; $mk = (Eng-Mean ([string]$it.ko)) -replace '\s', ''; $m2 = [regex]::Match($mk, '[가-힣]{2}').Value; if ($m2) { $mk = $m2 }
+    $dup = $false; foreach ($o in $out) { if ($o.k.Length -ge 3 -and $k.Length -ge 3 -and ($o.k.StartsWith($k) -or $k.StartsWith($o.k))) { $dup = $true } }
+    if ($dup -or $mean.ContainsKey($mk)) { continue }; $mean[$mk] = 1
     $out += @{ k = [string]$k; en = [string]$it.en; ko = (Eng-Mean ([string]$it.ko)); src = [string]$it.ex.src; sko = [string]$it.ex.ko; ch = [string]$it.ex.ch; who = [string]$it.ex.who; at = [string]$it.ex.at }
     if ($out.Count -ge 5) { break }
   }
@@ -6523,10 +6531,10 @@ function Bar-Tick {
   $now = [DateTime]::Now
   if (($now - $Bar.at).TotalMilliseconds -lt 1000) { return }
   $Bar.at = $now
-  if ($script:hubOn) { if ($Bar.win -and $Bar.win.IsVisible) { $Bar.win.Hide() }; return }
-  Bar-Make
   $wow = [FTR]::FindWow(); $fg = [FTR]::Foreground()
   try { Hint-Tick $wow } catch {}
+  if ($script:hubOn) { if ($Bar.win -and $Bar.win.IsVisible) { $Bar.win.Hide() }; return }
+  Bar-Make
   $mine = ($fg -eq $script:hwnd -or $fg -eq $Bar.hwnd -or $fg -eq $Feed.hwnd -or ($CIn.hwnd -ne [IntPtr]::Zero -and $fg -eq $CIn.hwnd) -or ($FEd.barHwnd -ne [IntPtr]::Zero -and $fg -eq $FEd.barHwnd))
   if ($wow -eq [IntPtr]::Zero -or -not ($fg -eq $wow -or $mine)) { if ($Bar.win.IsVisible) { $Bar.win.Hide() }; return }
   try { [FTRK.Stats]::Poll() } catch {}
@@ -7036,7 +7044,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30525
+$APPV = 30526
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -8379,7 +8387,11 @@ if ($script:hubOn) {
         Remove-Item -LiteralPath $v -Force -ErrorAction SilentlyContinue
         if ($VoiceOK -and $want -ne [bool]$S.voice) { $S.voice = $want; try { [FTRVoice]::Enabled = $want } catch {}; Save-Cfg; try { Bar-VPaint } catch {}; Log ('도우미에서 음성 번역 ' + $(if ($want) { '켬' } else { '끔' })) }
       }
-      $t = $(if ($state.off) { '0' } else { '1' })
+      $sb = (-not [bool]$S.pause) -and ([FTR]::Packets -eq 0)
+      if ($sb) { if (-not $script:hubSigAt) { $script:hubSigAt = [DateTime]::Now } } else { $script:hubSigAt = $null }
+      $sg = $sb -and (([DateTime]::Now - $script:hubSigAt).TotalSeconds -gt 90)
+      if ($sg -and -not $script:hubSigBad) { $script:hubSigBad = $true; try { Sig-Diag } catch { Log "신호 진단: $_" } } elseif (-not $sg) { $script:hubSigBad = $false }
+      $t = $(if ($sg) { '2' } elseif ($state.off) { '0' } else { '1' })
       if ($t -ne $script:hubSt) { $script:hubSt = $t; [IO.File]::WriteAllText((Join-Path $Dir '번역상태.txt'), $t) }
       $vv = $(if ([bool]$S.voice) { '1' } else { '0' })
       if ($vv -ne $script:hubV) { $script:hubV = $vv; [IO.File]::WriteAllText((Join-Path $Dir '음성상태.txt'), $vv) }

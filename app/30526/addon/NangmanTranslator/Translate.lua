@@ -748,7 +748,7 @@ do
   T.linkSend = send
   local function onLink(text)
     if type(text) ~= "string" or secret(text) or not text:find("|H", 1, true) then return end
-    if gameTyping() then return end
+    if gameTyping() then if NT.lkLog then NT.lkLog("onLink: 게임 입력창 열림 → 통과") end return end
     local now = GetTime()
     if text == lastLink and now - lastAt < 0.1 then return end
     lastLink, lastAt = text, now
@@ -756,7 +756,8 @@ do
       local q = tonumber(text:match("|Hquest:(%d+):"))
       if q then T.qLink, T.qAt = q, now end
       send(text)
-    else pendLink, pendAt = text, now end
+      if NT.lkLog then NT.lkLog("onLink: 번역창으로 보냄") end
+    else pendLink, pendAt = text, now if NT.lkLog then NT.lkLog("onLink: 입력창 없음 → 대기") end end
   end
   do
     local busy = false

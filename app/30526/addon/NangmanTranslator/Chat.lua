@@ -2151,14 +2151,17 @@ do
       tr.pl = pill(tr, 19)
       tr.t = tr:CreateFontString(nil, "OVERLAY") tr.t:SetFont(UIFONT, 10.5, "") tr.t:SetPoint("CENTER", 0, 0)
       local function trOn2() return NT.trOn() end
+      local hinted, blinkT = false, nil
       local function paint()
         local fon = NT.feedEnabled and NT.feedEnabled() or false
         if fon then cen.pl.set({ 0.878, 0.725, 0.353, 1 }, nil) else cen.pl.set({ 0, 0, 0, 0.004 }, { 0.910, 0.780, 0.416, 0.35 }) end
         local c = fon and { 0.078, 0.078, 0.078, 1 } or { 0.741, 0.702, 0.604, 1 }
         for _, t in ipairs(cen.g) do t:SetVertexColor(c[1], c[2], c[3], c[4]) end
         local on = trOn2()
+        if on then hinted = false end
         tr.t:SetText(on and "번역 ON" or "번역 OFF")
         tr.pl.size(math.floor((tr.t:GetStringWidth() or 40) + 18 + 0.5))
+        if blinkT and not on then return end
         if on then tr.pl.set({ 0.725, 0.557, 0.373, 46 / 255 }, { 0.725, 0.557, 0.373, 204 / 255 }) tr.t:SetTextColor(0.890, 0.765, 0.604)
         else tr.pl.set({ 1, 1, 1, 10 / 255 }, { 1, 1, 1, 38 / 255 }) tr.t:SetTextColor(0.416, 0.416, 0.416) end
       end
@@ -2192,7 +2195,57 @@ do
         end)
       end
       tr:SetScript("OnClick", function() if NT.setTranslate then NT.setTranslate(not (NT.trOn and NT.trOn())) end paint() end)
-      tr:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:AddLine("번역", 1, 0.84, 0.42) GameTooltip:AddLine("클릭 = 번역창으로 (번역 프로그램이 켜져 있어야 해요)", 0.9, 0.9, 0.9) GameTooltip:Show() end)
+      tr:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        if trOn2() then GameTooltip:AddLine("번역", 1, 0.84, 0.42) GameTooltip:AddLine("클릭 = 번역창으로 (번역 프로그램이 켜져 있어야 해요)", 0.9, 0.9, 0.9)
+        else GameTooltip:AddLine("번역이 꺼져 있어요", 0.9, 0.9, 0.9) GameTooltip:AddLine("누르면 번역이 켜져요", 1, 0.84, 0.42) end
+        GameTooltip:Show()
+      end)
+      local function blink()
+        if blinkT then return end
+        blinkT = 0
+        tr:SetScript("OnUpdate", function(_, e)
+          blinkT = blinkT + e
+          if blinkT >= 2.4 or trOn2() then tr:SetScript("OnUpdate", nil) blinkT = nil paint() return end
+          local a = 0.35 + 0.65 * (0.5 - 0.5 * math.cos(blinkT / 0.8 * 2 * math.pi))
+          tr.pl.set({ 0.878, 0.725, 0.353, 0.10 * a }, { 0.878, 0.725, 0.353, a })
+          tr.t:SetTextColor(0.910, 0.769, 0.416)
+        end)
+      end
+      local hf = CreateFrame("Frame")
+      for _, ev in ipairs({ "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_GUILD", "CHAT_MSG_WHISPER", "CHAT_MSG_CHANNEL" }) do pcall(hf.RegisterEvent, hf, ev) end
+      local dg = { n = 0, why = "-", ev = "-", msg = "-" }
+      NT.onEvent(hf, function(_, e, msg, who)
+        dg.n = dg.n + 1 dg.ev = e
+        if type(msg) == "string" and not NT.secret(msg) then dg.msg = msg:sub(1, 60) end
+        if hinted then dg.why = "hinted" return end
+        if trOn2() then dg.why = "trOn" return end
+        if not tr:IsVisible() then dg.why = "hidden" return end
+        if type(msg) ~= "string" or NT.secret(msg) then dg.why = "secret" return end
+        if type(who) == "string" and not NT.secret(who) and Ambiguate and Ambiguate(who, "none") == UnitName("player") then dg.why = "self" return end
+        if msg:find("[\234-\237]") or not msg:find("%a%a+[%s%p]+%a%a") then dg.why = "filter" return end
+        dg.why = "blink" hinted = true blink()
+      end)
+      SLASH_NTOFFDIAG1 = "/번역알림"
+      SlashCmdList.NTOFFDIAG = function(a)
+        if a == "test" then hinted = false blink() return end
+        local t = table.concat({
+          "trOn=" .. tostring(trOn2()), "trShown=" .. tostring(tr:IsShown()), "trVisible=" .. tostring(tr:IsVisible()),
+          "capVisible=" .. tostring(cap:IsVisible()), "P=" .. tostring(P and P:IsVisible()),
+          "hinted=" .. tostring(hinted), "blinkT=" .. tostring(blinkT), "events=" .. dg.n, "lastEvent=" .. dg.ev, "lastWhy=" .. dg.why, "lastMsg=" .. dg.msg,
+        }, "\n")
+        local w = _G.NangmanOffDiag
+        if not w then
+          w = CreateFrame("Frame", "NangmanOffDiag", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+          w:SetSize(420, 240) w:SetPoint("CENTER") w:SetFrameStrata("DIALOG") w:EnableMouse(true) w:SetMovable(true)
+          w:RegisterForDrag("LeftButton") w:SetScript("OnDragStart", w.StartMoving) w:SetScript("OnDragStop", w.StopMovingOrSizing)
+          if w.SetBackdrop then w:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }) w:SetBackdropColor(0.05, 0.05, 0.05, 0.95) w:SetBackdropBorderColor(0.88, 0.73, 0.35, 0.8) end
+          local eb = CreateFrame("EditBox", nil, w) eb:SetMultiLine(true) eb:SetFontObject(ChatFontNormal) eb:SetPoint("TOPLEFT", 10, -10) eb:SetPoint("BOTTOMRIGHT", -10, 30) eb:SetAutoFocus(false)
+          eb:SetScript("OnEscapePressed", function() w:Hide() end) w.eb = eb
+          local x = CreateFrame("Button", nil, w, "UIPanelButtonTemplate") x:SetSize(60, 20) x:SetPoint("BOTTOMRIGHT", -8, 6) x:SetText("닫기") x:SetScript("OnClick", function() w:Hide() end)
+        end
+        w.eb:SetText(t) w:Show() w.eb:SetFocus() w.eb:HighlightText()
+      end
       tr:SetScript("OnLeave", function() GameTooltip:Hide() end)
       cap.paintBtns = paint
       local pt = CreateFrame("Frame", nil, cap) local acc = 0
@@ -2611,4 +2664,71 @@ do
     if not (NT.chatNative and NT.chatNative() and NT.chatCfg and NT.chatCfg().keep) then return end
     for i = 1, (NUM_CHAT_WINDOWS or 10) do local f = _G["ChatFrame" .. i] if f and f:IsShown() then pcall(keepNative, f) end end
   end)
+end
+
+do
+  local L, max = {}, 60
+  local function now() return string.format("%.2f", GetTime() % 1000) end
+  function NT.lkLog(m) L[#L + 1] = now() .. " " .. m if #L > max then table.remove(L, 1) end end
+  local log = NT.lkLog
+  local function active()
+    local f = ChatEdit_GetActiveWindow or (ChatFrameUtil and ChatFrameUtil.GetActiveWindow)
+    local ok, eb = pcall(f or function() end)
+    if not (ok and eb) then return "없음" end
+    return (eb.GetName and eb:GetName() or "?") .. (eb:IsVisible() and " 보임" or " 숨김") .. (eb:HasFocus() and " 포커스" or "")
+  end
+  local function who()
+    local st = debugstack and debugstack(4, 3, 0) or ""
+    local out = {}
+    for f in st:gmatch("AddOns[\\/]([^\\/]+)") do if out[#out] ~= f then out[#out + 1] = f end end
+    return #out > 0 and table.concat(out, ">") or "블리자드"
+  end
+  local function nm(t) if type(t) ~= "string" or NT.secret(t) then return "?" end return t:match("|h(%b[])|h") or t:sub(1, 30) end
+  local function mods() return (IsShiftKeyDown() and "S" or "-") .. (IsControlKeyDown() and "C" or "-") .. (IsAltKeyDown() and "A" or "-") end
+  if HandleModifiedItemClick then hooksecurefunc("HandleModifiedItemClick", function(link)
+    local cl = IsModifiedClick and IsModifiedClick("CHATLINK")
+    log("아이템클릭 " .. nm(link) .. " 키=" .. mods() .. " 링크키=" .. tostring(cl) .. " 입력창=" .. active())
+  end) end
+  if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", function(t) log("링크넣기 " .. nm(t) .. " 입력창=" .. active() .. " by " .. who()) end) end
+  local act = ChatEdit_ActivateChat or (ChatFrameUtil and ChatFrameUtil.ActivateChat)
+  local off = ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat)
+  if ChatEdit_ActivateChat then hooksecurefunc("ChatEdit_ActivateChat", function(eb) log("입력창 열림 " .. (eb and eb.GetName and eb:GetName() or "?") .. " by " .. who()) end) end
+  if ChatEdit_DeactivateChat then hooksecurefunc("ChatEdit_DeactivateChat", function(eb) log("입력창 닫힘 " .. (eb and eb.GetName and eb:GetName() or "?") .. " by " .. who()) end) end
+  if StackSplitFrame then
+    StackSplitFrame:HookScript("OnShow", function() log("묶음나누기 창 뜸") end)
+    StackSplitFrame:HookScript("OnHide", function() log("묶음나누기 창 닫힘 by " .. who()) end)
+  end
+  local function info()
+    local g = function(k) local ok, v = pcall(GetCVar, k) return ok and tostring(v) or "?" end
+    local ads = {}
+    local n = (C_AddOns and C_AddOns.GetNumAddOns or GetNumAddOns)()
+    for i = 1, n do
+      local name = (C_AddOns and C_AddOns.GetAddOnInfo or GetAddOnInfo)(i)
+      local on = (C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded)(i)
+      if on and name then ads[#ads + 1] = name end
+    end
+    return table.concat({
+      "번역켬=" .. tostring(NT.trOn and NT.trOn()) .. " 연결=" .. tostring(NT.alive and NT.alive()) .. " 같이쓰기=" .. tostring(NT.chatDual and NT.chatDual()) .. " 기본창=" .. tostring(NT.chatNative and NT.chatNative()),
+      "패드=" .. g("GamePadEnable") .. " Shift=" .. g("GamePadEmulateShift") .. " Ctrl=" .. g("GamePadEmulateCtrl"),
+      "링크키설정=" .. tostring(GetModifiedClick and GetModifiedClick("CHATLINK")),
+      "애드온: " .. table.concat(ads, ", "),
+    }, "\n")
+  end
+  SLASH_NTLINKDIAG1 = "/링크진단"
+  SlashCmdList.NTLINKDIAG = function(a)
+    if a == "clear" then wipe(L) print("|cffe6c066낭만|r 링크진단 기록을 비웠어요") return end
+    local t = info() .. "\n----\n" .. (#L > 0 and table.concat(L, "\n") or "(기록 없음 — 링크를 한 번 걸어 본 뒤 다시 입력해 주세요)")
+    local w = _G.NangmanLinkDiag
+    if not w then
+      w = CreateFrame("Frame", "NangmanLinkDiag", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+      w:SetSize(520, 360) w:SetPoint("CENTER") w:SetFrameStrata("DIALOG") w:EnableMouse(true) w:SetMovable(true)
+      w:RegisterForDrag("LeftButton") w:SetScript("OnDragStart", w.StartMoving) w:SetScript("OnDragStop", w.StopMovingOrSizing)
+      if w.SetBackdrop then w:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }) w:SetBackdropColor(0.05, 0.05, 0.05, 0.95) w:SetBackdropBorderColor(0.88, 0.73, 0.35, 0.8) end
+      local sf = CreateFrame("ScrollFrame", nil, w, "UIPanelScrollFrameTemplate") sf:SetPoint("TOPLEFT", 10, -10) sf:SetPoint("BOTTOMRIGHT", -30, 32)
+      local eb = CreateFrame("EditBox", nil, sf) eb:SetMultiLine(true) eb:SetFontObject(ChatFontNormal) eb:SetWidth(470) eb:SetAutoFocus(false)
+      eb:SetScript("OnEscapePressed", function() w:Hide() end) sf:SetScrollChild(eb) w.eb = eb
+      local x = CreateFrame("Button", nil, w, "UIPanelButtonTemplate") x:SetSize(60, 20) x:SetPoint("BOTTOMRIGHT", -8, 6) x:SetText("닫기") x:SetScript("OnClick", function() w:Hide() end)
+    end
+    w.eb:SetText(t) w:Show() w.eb:SetFocus() w.eb:HighlightText()
+  end
 end
