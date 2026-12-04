@@ -736,6 +736,23 @@ do
     return ok and eb and eb.IsVisible and eb:IsVisible() and true or false
   end
   local function hideSplit() if StackSplitFrame and StackSplitFrame:IsShown() then StackSplitFrame:Hide() end end
+  local shutEb, shutAt, sentAt = nil, 0, 0
+  local function onShut(eb) if eb and eb.GetName then shutEb, shutAt = eb, GetTime() end end
+  if ChatEdit_DeactivateChat then hooksecurefunc("ChatEdit_DeactivateChat", onShut) end
+  if ChatFrameUtil and type(ChatFrameUtil.DeactivateChat) == "function" then hooksecurefunc(ChatFrameUtil, "DeactivateChat", onShut) end
+  if type(ChatEdit_ParseText) == "function" then hooksecurefunc("ChatEdit_ParseText", function(_, sd) if sd == 1 then sentAt = GetTime() end end) end
+  local function reopen(text)
+    local now = GetTime()
+    if not shutEb or now - shutAt > 0.6 or now - sentAt < 1 then return false end
+    local eb = shutEb shutEb = nil
+    local act = ChatEdit_ActivateChat or (ChatFrameUtil and ChatFrameUtil.ActivateChat)
+    local ins = ChatEdit_InsertLink or (ChatFrameUtil and ChatFrameUtil.InsertLink)
+    if not (act and ins) then return false end
+    pcall(act, eb)
+    if not gameTyping() then return false end
+    lastLink, lastAt = text, now
+    return pcall(ins, text)
+  end
   local function send(text)
     if NangmanTranslator_LinkEN then text = NangmanTranslator_LinkEN(text, true) end
     nid = nid % 99 + 1
@@ -757,6 +774,8 @@ do
       if q then T.qLink, T.qAt = q, now end
       send(text)
       if NT.lkLog then NT.lkLog("onLink: 번역창으로 보냄") end
+    elseif reopen(text) then
+      if NT.lkLog then NT.lkLog("onLink: 방금 닫힌 입력창 다시 열고 넣음") end
     else pendLink, pendAt = text, now if NT.lkLog then NT.lkLog("onLink: 입력창 없음 → 대기") end end
   end
   do
