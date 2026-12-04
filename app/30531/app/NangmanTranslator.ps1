@@ -4299,7 +4299,7 @@ function Parse-Slash {
       $m2 = [regex]::Match($rest, '^(\S+) (.*)$', 'Singleline')
       if (-not $m2.Success) { return $false }
       $m3 = [regex]::Match($rest, '^(\S+ \S+) (.*)$', 'Singleline')
-      if (-not $BnId[$m2.Groups[1].Value] -and $m3.Success -and $BnId[$m3.Groups[1].Value]) { $m2 = $m3 }
+      if (-not $BnId[$m2.Groups[1].Value] -and $m3.Success -and $BnId[$m3.Groups[1].Value]) { $m2 = $m3 } elseif (-not $state.retail -and -not $BnId[$m2.Groups[1].Value]) { if (-not $m3.Success) { return $false }; $m2 = $m3 }
       $tg = Tell-Tg $m2.Groups[1].Value; $rest = $m2.Groups[2].Value
     }
     '^\d+$' { $tg = @{ t = 'CHANNEL'; cnum = $cmd; cname = (Chan-Name $cmd) } }
@@ -7055,7 +7055,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30530
+$APPV = 30531
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
