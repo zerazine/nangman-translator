@@ -1,11 +1,11 @@
 {
- "v": 30529,
+ "v": 30530,
  "ver": "3.05",
  "date": "2026-12-05",
  "files": [
   {
    "p": "app/NangmanTranslator.ps1",
-   "sha256": "c05cae990314ddb45d5b1349e714c1e7529a6ddc56d588218dd445eab1469dba",
+   "sha256": "edf63efbf8c8b57247f2ca8f50d5eb1388fdafbaf1f07d16cb289d3f7b5bfc2a",
    "size": 692830
   },
   {
@@ -75,8 +75,8 @@
   },
   {
    "p": "addon/NangmanTranslator/Chat.lua",
-   "sha256": "0f122c15db3ddc812ff3a3c2cd428d6f620c73a114fd16c7c9cfe4eeb1ebb3a5",
-   "size": 161233
+   "sha256": "a394e29f1b17b7d0a0c4eac52a92ff2acfeb8fe335a592f4835e2a4f0b6413a2",
+   "size": 161175
   },
   {
    "p": "addon/NangmanTranslator/Core.lua",
@@ -115,8 +115,8 @@
   },
   {
    "p": "addon/NangmanTranslator/Translate.lua",
-   "sha256": "cf7b7e1b5f999b652954313fc6ac4775cc09f3448f0ee0adbc6ffc415e8a0dce",
-   "size": 66262
+   "sha256": "80737cf9fca6ab36d68d0efcce23a5f4854ffc72c62c52a41f3a0575571d9bb8",
+   "size": 64571
   },
   {
    "p": "addon/NangmanTranslator/media/GJ_Binggrae.ttf",

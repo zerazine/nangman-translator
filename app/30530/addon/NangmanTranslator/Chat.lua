@@ -2496,7 +2496,6 @@ do
     for _, eb in ipairs(boxes()) do
       hookOpen(eb)
       if eb:HasFocus() and not (eb.__ntOpenAt and GetTime() - eb.__ntOpenAt < 1.0) and not (eb.IsMouseOver and eb:IsMouseOver()) then
-        if NT.chatShutByUser then NT.chatShutByUser() end
         local off = ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat) if off then pcall(off, eb) else eb:ClearFocus() end
       end
     end
