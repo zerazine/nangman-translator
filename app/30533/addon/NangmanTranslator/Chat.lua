@@ -14,7 +14,7 @@ do
   local function apply(tex)
     local q = list[tex] if not q then return end
     local par = tex:GetParent()
-    local _, ph = GetPhysicalScreenSize()
+    local ph = NT.screenH()
     local ppu = (par and par:GetEffectiveScale() or 1) * (ph or 768) / 768
     local n = math.max(12, math.min(40, math.floor(q.nom * ppu + 0.5)))
     tex:SetTexture(MEDIA .. q.name .. "_px", "CLAMP", "CLAMP", "NEAREST")
@@ -1068,6 +1068,9 @@ do
     elseif cmd == "feedpos" then
       local x, y, w, h = rest:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%S+)$")
       if x and NT.feedSetPx then NT.feedSetPx(tonumber(x), tonumber(y), tonumber(w), tonumber(h)) end
+    elseif cmd == "ph" then
+      local v = tonumber(rest)
+      if v and v >= 300 and v <= 10000 and NT.setScreenH then NT.setScreenH(math.floor(v)) end
     elseif cmd == "feedreset" then
       if NT.feedReset then NT.feedReset() end
     elseif cmd == "join" and rest ~= "" then
@@ -2046,7 +2049,7 @@ do
   end
   function NT.undockGeo()
     if not P then return "" end
-    local _, ph = GetPhysicalScreenSize()
+    local ph = NT.screenH()
     local sh = (UIParent:GetTop() or 768) * UIParent:GetEffectiveScale() * ph / 768
     local out = {}
     for _, w in ipairs(UD.list()) do

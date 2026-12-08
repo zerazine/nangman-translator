@@ -148,7 +148,7 @@ function NT.feedEnabled() local D = NT.db() return D.partyFeedOn == true end
 function NT.feedGeo()
   local l, b, w = feed:GetLeft(), feed:GetBottom(), feed:GetWidth()
   if not (l and b and w) then return nil end
-  local _, ph = GetPhysicalScreenSize()
+  local ph = NT.screenH()
   local k = (ph or 1080) / 768
   local es = feed:GetEffectiveScale()
   local h1 = (UIParent:GetTop() or 768) * UIParent:GetEffectiveScale()
@@ -157,7 +157,7 @@ function NT.feedGeo()
 end
 function NT.feedSetPx(x, y, w, h)
   if not (x and y and w and h) or w <= 0 or h <= 0 then return end
-  local _, ph = GetPhysicalScreenSize()
+  local ph = NT.screenH()
   local k = (ph or 1080) / 768
   local es = feed:GetEffectiveScale()
   local h1 = (UIParent:GetTop() or 768) * UIParent:GetEffectiveScale()

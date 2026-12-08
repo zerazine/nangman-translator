@@ -23,6 +23,29 @@ public static class FTR {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
+  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr v);
+  delegate bool MonEnumProc(IntPtr hMon, IntPtr hdc, IntPtr rect, IntPtr data);
+  [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, MonEnumProc cb, IntPtr data);
+  [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr hMon, int type, out uint x, out uint y);
+  public static int MonitorDpis = 0;
+  static bool MixedDpi() {
+    IntPtr old;
+    try { old = SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch { return false; }
+    if (old == IntPtr.Zero) return false;
+    var dpis = new HashSet<uint>();
+    try {
+      MonEnumProc cb = (h, d, r, p) => { uint x, y; try { if (GetDpiForMonitor(h, 0, out x, out y) == 0) dpis.Add(x); } catch { } return true; };
+      EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, cb, IntPtr.Zero);
+      GC.KeepAlive(cb);
+    } catch { } finally { try { SetThreadDpiAwarenessContext(old); } catch { } }
+    MonitorDpis = dpis.Count;
+    return dpis.Count > 1;
+  }
+  public static string DpiAware() {
+    try { if (MixedDpi() && SetProcessDpiAwarenessContext(new IntPtr(-4))) return "monitor"; } catch { }
+    return SetProcessDPIAware() ? "system" : "none";
+  }
   [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
   [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
@@ -145,27 +168,49 @@ public static class FTR {
     if (worker != null) return;
     worker = new Thread(Loop); worker.IsBackground = true; worker.Priority = ThreadPriority.AboveNormal; worker.Start();
   }
+  static double pitch = CELL;
+  static int noSig = 0;
+  static bool wantWide = false;
+  public static double Pitch { get { return pitch; } }
+  const int CAPH = 12, MAXP = 9;
   static void Loop() {
-    int w = (HEAD + PAYLOAD) * CELL;
-    Bitmap bmp = new Bitmap(w, CELL, PixelFormat.Format32bppArgb);
+    int maxW = (HEAD + PAYLOAD) * MAXP + 4;
+    Bitmap bmp = new Bitmap(maxW, CAPH, PixelFormat.Format32bppArgb);
     Graphics g = Graphics.FromImage(bmp);
     while (true) {
       try {
         IntPtr wow = FindWow();
         if (wow == IntPtr.Zero) { Status = "와우 없음"; Thread.Sleep(1000); continue; }
         int[] cr = ClientRect(wow);
-        if (cr == null || cr[2] < w) { Thread.Sleep(500); continue; }
-        g.CopyFromScreen(cr[0], cr[1] + cr[3] - CELL, 0, 0, new Size(w, CELL), CopyPixelOperation.SourceCopy);
-        Read(bmp);
+        if (cr == null || cr[2] < (HEAD + PAYLOAD) * 2 || cr[3] < CAPH) { Thread.Sleep(500); continue; }
+        bool search = noSig >= 80;
+        int w = (search || wantWide) ? maxW : (int)Math.Ceiling(pitch * (HEAD + PAYLOAD)) + 4;
+        wantWide = false;
+        w = Math.Min(Math.Min(w, maxW), cr[2]);
+        g.CopyFromScreen(cr[0], cr[1] + cr[3] - CAPH, 0, 0, new Size(w, CAPH), CopyPixelOperation.SourceCopy);
+        Read(bmp, w, search);
       } catch (Exception e) { Status = "읽기 오류: " + e.Message; Thread.Sleep(300); }
       Thread.Sleep(25);
     }
   }
-  static int[] Px(BitmapData d, int x) {
-    int o = d.Stride * (CELL / 2) + x * 4;
+  static int[] Px(BitmapData d, int x, int y) {
+    int o = d.Stride * y + x * 4;
     return new int[] { Marshal.ReadByte(d.Scan0, o + 2), Marshal.ReadByte(d.Scan0, o + 1), Marshal.ReadByte(d.Scan0, o) };
   }
-  static bool Try(BitmapData d, int[][] cal, int m, out int[] vals, out int seq, out int n, out int sum, ref bool lenBad, ref bool dup) {
+  static int Row(double p) { return Math.Max(0, CAPH - 1 - (int)(p / 2)); }
+  static int Cx(double p, int i) { return (int)(i * p + p / 2); }
+  static int[][] Cal(BitmapData d, double p, int w) {
+    if (Cx(p, HEAD + PAYLOAD - 1) >= w) return null;
+    int y = Row(p);
+    int[][] cal = new int[4][];
+    for (int k = 0; k < 4; k++) cal[k] = Px(d, Cx(p, k), y);
+    for (int c = 0; c < 3; c++) {
+      if (!(cal[0][c] < cal[1][c] - 14 && cal[1][c] < cal[2][c] - 14 && cal[2][c] < cal[3][c] - 14)) return null;
+      if (Math.Abs(cal[0][c] - cal[0][0]) > 30 || Math.Abs(cal[3][c] - cal[3][0]) > 30) return null;
+    }
+    return cal;
+  }
+  static bool Try(BitmapData d, double p, int[][] cal, int m, bool peek, out int[] vals, out int seq, out int n, out int sum, ref bool lenBad, ref bool dup) {
     vals = null; seq = -1; n = 0; sum = 0;
     int[][] pal = null;
     if (m > 0) {
@@ -177,68 +222,111 @@ public static class FTR {
         pal[v] = new int[] { (int)r, (int)Math.Max(0, Math.Min(255, g2)), (int)Math.Max(0, Math.Min(255, b2)) };
       }
     }
+    int y = Row(p);
     Func<int, int> V = delegate(int i) {
-      int[] p = Px(d, i * CELL + CELL / 2);
+      int[] px = Px(d, Cx(p, i), y);
       if (pal == null) {
         int v = 0;
         for (int c = 0; c < 3; c++) {
           int lv = 0, best = 9999;
-          for (int k = 0; k < 4; k++) { int dd = Math.Abs(p[c] - cal[k][c]); if (dd < best) { best = dd; lv = k; } }
+          for (int k = 0; k < 4; k++) { int dd = Math.Abs(px[c] - cal[k][c]); if (dd < best) { best = dd; lv = k; } }
           v = v * 4 + lv;
         }
         return v;
       }
       int bv = 0, bd = int.MaxValue;
-      for (int v = 0; v < 64; v++) { int dr = p[0] - pal[v][0], dg = p[1] - pal[v][1], db = p[2] - pal[v][2]; int dd = dr * dr + dg * dg + db * db; if (dd < bd) { bd = dd; bv = v; } }
+      for (int v = 0; v < 64; v++) { int dr = px[0] - pal[v][0], dg = px[1] - pal[v][1], db = px[2] - pal[v][2]; int dd = dr * dr + dg * dg + db * db; if (dd < bd) { bd = dd; bv = v; } }
       return bv;
     };
     seq = V(4) * 64 + V(5);
     n = V(6) * 64 + V(7);
     sum = V(8) * 64 + V(9);
     if (n <= 0 || n > PAYLOAD) { lenBad = true; return false; }
-    if (seq == lastSeq) { dup = true; return false; }
+    if (!peek && seq == lastSeq) { dup = true; return false; }
     vals = new int[n]; int s2 = 0;
     for (int i = 0; i < n; i++) { vals[i] = V(HEAD + i); s2 = (s2 + vals[i] * (((i + 1) % 7) + 1)) % 4096; }
     return s2 == sum;
   }
-  static void Read(Bitmap bmp) {
-    BitmapData d = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-    try {
-      int[][] cal = new int[4][];
-      for (int k = 0; k < 4; k++) cal[k] = Px(d, k * CELL + CELL / 2);
-      for (int c = 0; c < 3; c++) {
-        if (!(cal[0][c] < cal[1][c] - 14 && cal[1][c] < cal[2][c] - 14 && cal[2][c] < cal[3][c] - 14)) { Status = "신호 없음"; return; }
-        if (Math.Abs(cal[0][c] - cal[0][0]) > 30 || Math.Abs(cal[3][c] - cal[3][0]) > 30) { Status = "신호 없음"; return; }
-      }
-      int[] tries = Mode == 0 ? new int[] { 0 } : new int[] { Mode, 0 };
-      int[] vals = null; int seq = -1, n = 0, sum = 0, used = -1; bool lenBad = false, dup = false;
-      for (int ti = 0; ti < tries.Length && used < 0; ti++) {
-        int m = tries[ti];
-        if (Try(d, cal, m, out vals, out seq, out n, out sum, ref lenBad, ref dup)) used = m;
-        if (dup) { Status = "연결됨"; return; }
-      }
-      if (used < 0 && Mode == 0 && Packets == 0) {
-        if (++FailStreak >= 15) {
-          for (int m = 1; m <= 4 && used < 0; m++) {
-            if (Try(d, cal, m, out vals, out seq, out n, out sum, ref lenBad, ref dup)) used = m;
-            if (dup) { Status = "연결됨"; return; }
-          }
+  static bool Fits(BitmapData d, double p, int w) {
+    int[][] cal = Cal(d, p, w);
+    if (cal == null) return false;
+    int[] vals; int seq, n, sum; bool lb = false, dp = false;
+    for (int m = 0; m <= 4; m++) if (Try(d, p, cal, m, true, out vals, out seq, out n, out sum, ref lb, ref dp)) return true;
+    return false;
+  }
+  static double Guess(BitmapData d, int w) {
+    int y = CAPH - 1, lim = Math.Min(w, 60);
+    int[] p0 = Px(d, 0, y);
+    if (p0[0] > 20 || Math.Abs(p0[1] - p0[0]) > 20 || Math.Abs(p0[2] - p0[0]) > 20) return 0;
+    int x1 = -1, x2 = -1, x3 = -1;
+    for (int x = 1; x < lim; x++) {
+      int r = Px(d, x, y)[0];
+      if (x1 < 0 && r >= 20) x1 = x;
+      if (x2 < 0 && r >= 60) x2 = x;
+      if (x3 < 0 && r >= 100) { x3 = x; break; }
+    }
+    if (x1 < 1 || x2 <= x1 || x3 <= x2) return 0;
+    return (x1 + x2 + x3) / 6.0;
+  }
+  static double Find(BitmapData d, int w, bool full) {
+    double g0 = Guess(d, w);
+    if (g0 > 0 && Math.Ceiling(g0 + 0.8) * (HEAD + PAYLOAD) + 4 > w) { wantWide = true; return 0; }
+    double a = 1.5, b = MAXP;
+    if (g0 > 0) { a = Math.Max(1.5, g0 - 0.8); b = Math.Min(MAXP, g0 + 0.8); }
+    else if (!full) return 0;
+    for (double q = a; q <= b; q += 0.0025) {
+      if (!Fits(d, q, w)) continue;
+      double hi = q;
+      while (hi + 0.0025 <= MAXP && Fits(d, hi + 0.0025, w)) hi += 0.0025;
+      return Math.Round((q + hi) / 2, 4);
+    }
+    return 0;
+  }
+  static int Decode(BitmapData d, int[][] cal) {
+    int[] tries = Mode == 0 ? new int[] { 0 } : new int[] { Mode, 0 };
+    int[] vals = null; int seq = -1, n = 0, sum = 0, used = -1; bool lenBad = false, dup = false;
+    for (int ti = 0; ti < tries.Length && used < 0; ti++) {
+      int m = tries[ti];
+      if (Try(d, pitch, cal, m, false, out vals, out seq, out n, out sum, ref lenBad, ref dup)) used = m;
+      if (dup) { Status = "연결됨"; return 1; }
+    }
+    if (used < 0 && Mode == 0 && Packets == 0) {
+      if (++FailStreak >= 15) {
+        for (int m = 1; m <= 4 && used < 0; m++) {
+          if (Try(d, pitch, cal, m, false, out vals, out seq, out n, out sum, ref lenBad, ref dup)) used = m;
+          if (dup) { Status = "연결됨"; return 1; }
         }
       }
-      if (used < 0) { Status = lenBad ? "잘못된 길이" : "검산 틀림"; return; }
-      if (used != Mode) { Mode = used; FailStreak = 0; }
-      bool gap = lastSeq >= 0 && seq != (lastSeq + 1) % 4096;
-      lastSeq = seq; Packets++;
-      LastPacketTick = Environment.TickCount;
-      Status = "연결됨";
-      List<byte> bs = new List<byte>(n);
-      int acc = 0, bits = 0;
-      for (int i = 0; i < n; i++) {
-        acc = (acc << 6) | vals[i]; bits += 6;
-        if (bits >= 8) { bits -= 8; bs.Add((byte)((acc >> bits) & 0xFF)); }
-      }
-      if (gap) { Drops++; buf.Clear(); skipToNl = !(bs.Count >= 2 && bs[0] >= 65 && bs[0] <= 90 && (bs[1] == 9 || bs[1] == 10)); }
-      foreach (byte b in bs) Feed(b);
+    }
+    if (used < 0) { Status = lenBad ? "잘못된 길이" : "검산 틀림"; return -1; }
+    if (used != Mode) { Mode = used; FailStreak = 0; }
+    bool gap = lastSeq >= 0 && seq != (lastSeq + 1) % 4096;
+    lastSeq = seq; Packets++;
+    LastPacketTick = Environment.TickCount;
+    Status = "연결됨";
+    List<byte> bs = new List<byte>(n);
+    int acc = 0, bits = 0;
+    for (int i = 0; i < n; i++) {
+      acc = (acc << 6) | vals[i]; bits += 6;
+      if (bits >= 8) { bits -= 8; bs.Add((byte)((acc >> bits) & 0xFF)); }
+    }
+    if (gap) { Drops++; buf.Clear(); skipToNl = !(bs.Count >= 2 && bs[0] >= 65 && bs[0] <= 90 && (bs[1] == 9 || bs[1] == 10)); }
+    foreach (byte b in bs) Feed(b);
+    return 1;
+  }
+  static void Read(Bitmap bmp, int w, bool full) {
+    BitmapData d = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+    try {
+      int[][] cal = Cal(d, pitch, w);
+      if (cal != null && Decode(d, cal) > 0) { noSig = 0; return; }
+      if (cal == null) Status = "신호 없음";
+      noSig++;
+      if (full) noSig = 1;
+      double np = Find(d, w, full);
+      if (np <= 0 || Math.Abs(np - pitch) < 0.001) return;
+      pitch = np;
+      cal = Cal(d, pitch, w);
+      if (cal != null && Decode(d, cal) > 0) noSig = 0;
     } finally { bmp.UnlockBits(d); }
   }
   static void Feed(byte b) {

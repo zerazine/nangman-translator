@@ -35,7 +35,7 @@ local HOLD = 0.1
 local LV = { 0, 40 / 255, 80 / 255, 120 / 255 }
 local strip, cells
 NT.stripY = function(f, x, y)
-  local _, ph = GetPhysicalScreenSize()
+  local ph = NT.screenH()
   if not (ph and ph > 0 and x and y and f) then return y end
   local es = f:GetEffectiveScale()
   local u = 768 / ph
@@ -48,7 +48,7 @@ local pendBytes = ""
 local pendMid = ""
 
 local function layout()
-  local _, ph = GetPhysicalScreenSize()
+  local ph = NT.screenH()
   if not ph or ph <= 0 then ph = 1080 end
   local sz = (768 / ph) * CELLPX
   strip:ClearAllPoints()
@@ -418,7 +418,7 @@ local lastGeo = ""
 local function geo()
   local p = chatPanel()
   if not p or not p:GetLeft() then return end
-  local _, ph = GetPhysicalScreenSize()
+  local ph = NT.screenH()
   local s = p:GetEffectiveScale() * ph / 768
   local sh = (UIParent:GetTop() or 768) * UIParent:GetEffectiveScale() * ph / 768
   local L, Tp = p:GetLeft() * s, sh - p:GetTop() * s
@@ -557,11 +557,23 @@ NT.onEvent(ld, function(_, ev)
     do local d = db() d.test = false end
     infoAt = 0
   elseif strip then
+    if ev == "DISPLAY_SIZE_CHANGED" then NT.physH = nil end
     layout()
     lastGeo = ""
     T.lastFeed = nil
   end
 end)
+function NT.setScreenH(h)
+  if NT.physH == h then return end
+  NT.physH = h
+  if strip then
+    layout()
+    lastGeo = ""
+    T.lastFeed = nil
+    pcall(geo)
+  end
+  if NT.feedNow then pcall(NT.feedNow) end
+end
 
 do
   local jf = CreateFrame("Frame")

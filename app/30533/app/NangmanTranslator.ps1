@@ -317,7 +317,7 @@ public static class Stats {
 }
 '@ } catch { Log "도우미 바 상태 준비: $_" }
 try { Add-Type -AssemblyName System.Security } catch { Log "암호화 준비: $_" }
-[FTR]::SetProcessDPIAware() | Out-Null
+$script:dpiMode = [FTR]::DpiAware(); Log ("화면 배율 방식: " + $script:dpiMode + " · 배율 종류 " + [FTR]::MonitorDpis)
 $fontInfo = [FTRText]::Init((Join-Path $A 'GJ_MapleBold.ttf')); if ($fontInfo -notmatch 'Maple') { Log "글꼴: $fontInfo" }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -3991,7 +3991,7 @@ function Handle($line) {
     'Q' { $state.combat = ([string]$f[1] -eq '1'); $state.combatAt = [DateTime]::Now }
     'U' { $state.popup = ([string]$f[1] -eq '1') }
     'L' { Lfg-Show $f }
-    'W' { try { Sync-Game } catch {}; Game-Cmd '/ntchat hi' }
+    'W' { try { Sync-Game } catch {}; $script:phSent = 0; Game-Cmd '/ntchat hi' }
     'F' {
       $Feed.geo = @{ x = [int]$f[1]; y = [int]$f[2]; w = [int]$f[3]; s = [double]::Parse($f[4], [Globalization.CultureInfo]::InvariantCulture); edit = ($f[5] -eq '1'); h = $(if ($f.Count -gt 6 -and $f[6]) { [int]$f[6] } else { 0 }); mv = ($f.Count -gt 9 -and [string]$f[9] -eq '1') }
       $fHold = ([DateTime]::Now -lt $script:feedHold)
@@ -5828,18 +5828,50 @@ function Cen-ChOff($nm) { $b = Cen-ChBase $nm; if (-not $b) { return $false }; r
 $Feed = @{ win = $null; hwnd = [IntPtr]::Zero; geo = $null; grid = $null; list = (New-Object System.Collections.ArrayList); ct = $true; mask = $null; font = 13.0; hist = (New-Object System.Collections.ArrayList); histOn = $false; off = 0; histAt = [DateTime]::MinValue; bgOn = $false }
 function FeedFz { if ($Feed -and $Feed.font -gt 0) { [double]$Feed.font } else { 13.0 } }
 function Feed-Max { $n = 7; try { if ([int]$S.feedLines -ge 1) { $n = [math]::Min(12, [int]$S.feedLines) } } catch {}; return $n }
-$script:fMoved = $false; $script:fSyncAt = [DateTime]::MinValue; $script:fSyncN = 0
+$script:fMoved = $false; $script:fSyncAt = [DateTime]::MinValue; $script:fSyncN = 0; $script:fbKey = $null
+function Feed-ScrKey {
+  try { $wow = [FTR]::FindWow(); if ($wow -eq [IntPtr]::Zero) { return $null }; $cr = [FTR]::ClientRect($wow); if (-not $cr -or $cr[2] -lt 200 -or $cr[3] -lt 200) { return $null }; return ([double]$cr[2] / [double]$cr[3]).ToString('0.00', [Globalization.CultureInfo]::InvariantCulture) } catch { return $null }
+}
+function Feed-ScrCheck {
+  $k = Feed-ScrKey; if (-not $k -or $k -eq $script:fbKey) { return }
+  if (-not ($S.feedBoxes -is [hashtable])) { $S.feedBoxes = @{} }
+  if ($script:fbKey -and $S.feedBox -is [hashtable]) { $S.feedBoxes[$script:fbKey] = $S.feedBox.Clone() }
+  $first = ($null -eq $script:fbKey); $script:fbKey = $k
+  if ($first -and $S.feedBoxes.Count -eq 0 -and $S.feedBox -is [hashtable]) { $S.feedBoxes[$k] = $S.feedBox.Clone() }
+  $nb = $S.feedBoxes[$k]
+  if ($nb -is [hashtable]) { $S.feedBox = $nb.Clone() } elseif ($S.ContainsKey('feedBox')) { [void]$S.Remove('feedBox') }
+  $script:fSyncN = 0; $script:fSyncAt = [DateTime]::MinValue; $script:fMoved = $false
+  Save-Cfg
+  if (-not $first) { Log ('화면이 바뀌어 집중 대화창 자리를 이 화면 것으로: ' + $k) }
+}
+function Feed-BoxStore { if ($script:fbKey) { if (-not ($S.feedBoxes -is [hashtable])) { $S.feedBoxes = @{} }; if ($S.feedBox -is [hashtable]) { $S.feedBoxes[$script:fbKey] = $S.feedBox.Clone() } else { [void]$S.feedBoxes.Remove($script:fbKey) } } }
 function Feed-Sync([bool]$hold) {
   $g = $Feed.geo; if (-not $g -or $script:fedit) { return }
+  Feed-ScrCheck
   if ($g.mv -or $g.edit) { $script:fMoved = $true; return }
   $b = $S.feedBox; if (-not ($b -is [hashtable])) { $script:fMoved = $false; return }
   $diff = ([math]::Abs([int]$b.x - [int]$g.x) -gt 3) -or ([math]::Abs([int]$b.y - [int]$g.y) -gt 3) -or ([math]::Abs([int]$b.w - [int]$g.w) -gt 3) -or ([int]$g.h -gt 0 -and [math]::Abs([int]$b.h - [int]$g.h) -gt 3)
-  if ($script:fMoved) { $script:fMoved = $false; if ($diff) { [void]$S.Remove('feedBox'); Save-Cfg; Log '게임에서 파티글 자리를 옮겨서 그 자리를 따름' }; return }
+  if ($script:fMoved) { $script:fMoved = $false; if ($diff) { [void]$S.Remove('feedBox'); Feed-BoxStore; Save-Cfg; Log '게임에서 파티글 자리를 옮겨서 그 자리를 따름' }; return }
   if (-not $diff -or $hold) { return }
   if (([DateTime]::Now - $script:fSyncAt).TotalSeconds -lt 30 -or $script:fSyncN -ge 3) { return }
   $script:fSyncAt = [DateTime]::Now; $script:fSyncN++
   Game-Cmd ('/ntchat feedpos {0} {1} {2} {3}' -f [int]$b.x, [int]$b.y, [int]$b.w, [int]$b.h)
 }
+$script:phSent = 0; $script:phAt = [DateTime]::MinValue; $script:pxLast = 3.0; $script:pxPk = 0
+function Px-Sync {
+  $p = [double][FTR]::Pitch
+  if ($p -ne $script:pxLast) { $script:pxLast = $p; $script:pxPk = [FTR]::Packets; Dbg ('신호 칸 크기: ' + $p.ToString('0.000', [Globalization.CultureInfo]::InvariantCulture)) }
+  if ([math]::Abs($p - [FTR]::CELL) -lt 0.25 -or [string][FTR]::Status -ne '연결됨' -or ([FTR]::Packets - $script:pxPk) -lt 3) { return }
+  $wow = [FTR]::FindWow(); if ($wow -eq [IntPtr]::Zero) { return }
+  $cr = [FTR]::ClientRect($wow); if (-not $cr -or $cr[3] -lt 300) { return }
+  $h = [int]$cr[3]
+  if ($h -eq $script:phSent -and ([DateTime]::Now - $script:phAt).TotalSeconds -lt 15) { return }
+  $script:phSent = $h; $script:phAt = [DateTime]::Now
+  Game-Cmd ('/ntchat ph ' + $h)
+  Log ('게임 신호 칸 {0}px → 화면 높이 {1} 알림' -f $p.ToString('0.00', [Globalization.CultureInfo]::InvariantCulture), $h)
+}
+$PxT = New-Object Windows.Threading.DispatcherTimer; $PxT.Interval = [TimeSpan]::FromSeconds(1)
+$PxT.Add_Tick({ try { Px-Sync } catch {} }); $PxT.Start()
 function FGeo {
   $g = $Feed.geo
   $b = $S.feedBox
@@ -6179,6 +6211,7 @@ function FEd-Btn([string]$t) {
     'b+' { $S.feedBg = [math]::Min(90, (Feed-Bg) + 10); Save-Cfg; Feed-BgApply }
     'reset' {
       if ($S.ContainsKey('feedBox')) { [void]$S.Remove('feedBox') }
+      Feed-BoxStore
       $S.feedLines = 7; Save-Cfg; $script:fdirty = $false
       Game-Cmd '/ntchat feedreset'
       $g = $Feed.geo
@@ -6221,7 +6254,7 @@ function FEd-Tick {
 }
 function FEd-End {
   if (-not $script:fedit) { return }
-  if ($script:fdirty -and $script:fbox) { $S.feedBox = $script:fbox.Clone(); Save-Cfg; Game-Cmd ('/ntchat feedpos {0} {1} {2} {3}' -f [int]$script:fbox.x, [int]$script:fbox.y, [int]$script:fbox.w, [int]$script:fbox.h); Log ('집중 대화창 자리 저장: x {0} · y {1} · 폭 {2} · 높이 {3}' -f $script:fbox.x, $script:fbox.y, $script:fbox.w, $script:fbox.h) }
+  if ($script:fdirty -and $script:fbox) { Feed-ScrCheck; $S.feedBox = $script:fbox.Clone(); Feed-BoxStore; Save-Cfg; Game-Cmd ('/ntchat feedpos {0} {1} {2} {3}' -f [int]$script:fbox.x, [int]$script:fbox.y, [int]$script:fbox.w, [int]$script:fbox.h); Log ('집중 대화창 자리 저장: x {0} · y {1} · 폭 {2} · 높이 {3}' -f $script:fbox.x, $script:fbox.y, $script:fbox.w, $script:fbox.h) }
   $script:fedit = $false; $script:fdrag = $null; $script:fbox = $null
   try { $Feed.win.ReleaseMouseCapture() } catch {}
   try { if ($FEd.ov -and $Feed.grid.Children.Contains($FEd.ov)) { [void]$Feed.grid.Children.Remove($FEd.ov) } } catch {}
@@ -6796,7 +6829,7 @@ function Is-AutoStart {
 }
 
 $TrOut = Join-Path $env:TEMP 'wowhelper_tr.json'
-$script:trLastW = [DateTime]::MinValue; $script:obsChk = [DateTime]::MinValue; $script:obsOn = $false; $script:trDir = $null; $script:trWeb = $false; $script:trPop = $false; $script:trPopFiles = @{}; $script:trPopAt = @{}; $script:trPngT = @{}; $script:trMd5 = [Security.Cryptography.MD5]::Create(); $script:trDpi = 0; $script:trPopSig = ''
+$script:trLastW = [DateTime]::MinValue; $script:trUiSig = ''; $script:obsChk = [DateTime]::MinValue; $script:obsOn = $false; $script:trDir = $null; $script:trWeb = $false; $script:trPop = $false; $script:trPopFiles = @{}; $script:trPopAt = @{}; $script:trPngT = @{}; $script:trMd5 = [Security.Cryptography.MD5]::Create(); $script:trDpi = 0; $script:trPopSig = ''
 function Ms([DateTime]$d) { return [long](($d.ToUniversalTime() - [DateTime]'1970-01-01').TotalMilliseconds) }
 function Runs-Of($tb) {
   $out = New-Object System.Collections.ArrayList
@@ -7056,7 +7089,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30532
+$APPV = 30533
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -7858,7 +7891,7 @@ function Comm-Start {
 }
 function Comm-Line($c, [string]$msg) {
   $who = [string]$c[3]
-  if ($who -match '\|K') { $m = [regex]::Match($msg, '^\s*\[?([^:\]\[]{1,40})\]?\s*:\s*(.*)$'); if ($m.Success) { $who = $m.Groups[1].Value.Trim(); $msg = $m.Groups[2].Value } else { $who = ''; $msg = $COMM_HID } }
+  if ($who -match '\|K') { $msg = Strip-Ts $msg; $m = [regex]::Match($msg, '^\s*\[?([^:\]\[]{1,40})\]?\s*:\s*(.*)$'); if ($m.Success) { $who = $m.Groups[1].Value.Trim(); $msg = $m.Groups[2].Value } else { $who = ''; $msg = $COMM_HID } }
   Handle ((@('C', [string]$c[0], [string]$c[1], [string]$c[2], $who, [string]$c[4], [string]$c[5], ($msg -replace "`t", ' '), [string]$c[6], '0', [string]$c[7], [string]$c[8], '0') -join "`t"))
 }
 function Comm-Read($f) {
@@ -7972,10 +8005,11 @@ function Bg-OcrFix([string]$t, [bool]$snap = $true) {
   if ($snap) { $t = [regex]::Replace($t, '[A-Za-z0-9]+', { param($m) Bg-Snap $m.Value }) }
   return (($t -replace '\s{2,}', ' ').Trim(' ', '.', ',', '~', '-'))
 }
+function Strip-Ts([string]$t) { return ($t -replace '^\s*[\[\(]?\s*(?:오전|오후|AM|PM|am|pm)?\s*\d{1,2}\s*[:：.;]\s*\d{2}(?:\s*[:：.;]\s*\d{2})?\s*(?:AM|PM|am|pm|오전|오후)?\s*[\]\)]?\s*', '') }
 function Bg-OcrParse([string]$txt) {
   $msgs = New-Object System.Collections.ArrayList; $cur = $null
   foreach ($ln in ($txt -split "`n")) {
-    $t = $ln.Trim(); if (-not $t) { continue }
+    $t = Strip-Ts $ln.Trim(); if (-not $t) { continue }
     $m = [regex]::Match($t, '^[\[\(（{]?\s*(인스\S*|인던\S*|전장\S*|파티\S*|공격대\S*|공대\S*|길\S{0,2}|[로린][드듸]|관리자\S*)(\s+[가-힣]{2,4})?\s*[\]\)）}]?\s*[\[\(（{]?\s*([^\]\)）}:：;；•·]{2,40}?)\s*[\]\)）}]?\s*[:：;；•·]\s*(.+)$')
     if ($m.Success) { $g3 = $m.Groups[3]; $br = ($g3.Index -gt 0 -and '[(（{'.Contains([string]$t[$g3.Index - 1])); $g1 = $m.Groups[1].Value; $ty = $(if ($g1 -like '파티*') { 'PARTY' } elseif ($g1 -like '공*') { 'RAID' } elseif ($g1 -match '^(길|[로린][드듸])') { 'GUILD' } elseif ($g1 -like '관리자*') { 'OFFICER' } else { 'INSTANCE_CHAT' }); $cur = @{ who = (Bg-OcrWho $g3.Value $br); msg = $m.Groups[4].Value.Trim(); t = $ty }; [void]$msgs.Add($cur); continue }
     $m = [regex]::Match($t, '^[\[\(（{]?\s*(\d{1,2})\s*[.,]\s*([^\]\)）}\[]{1,30}?)\s*[\]\)）}]\s*[\[\(（{]?\s*([A-Za-z][^\]\)）}:：;；•·]{1,39}?)\s*[\]\)）}]?\s*[:：;；]\s*(.+)$')
@@ -8065,7 +8099,7 @@ function Bg-OcrTick {
   $BgO.H.rect = @{ x = [int]($cr[0] + $g.x); y = [int]($cr[1] + $g.y); w = [int][Math]::Max(50, $g.w); h = [int][Math]::Max(50, $g.h) }
   $BgO.H.run = $true; $BgO.on = $true
   $txt = $null; while ($BgO.H.q.TryDequeue([ref]$txt)) {
-    foreach ($l0 in ($txt -split "`n")) { $l1 = $l0.Trim(); if ($l1.Length -lt 4) { continue }; $hit = $false; foreach ($s1 in $BgO.dl) { if ([FTRO.Ocr]::Sim([string]$s1, $l1) -ge 0.7) { $hit = $true; break } }; if ($hit) { continue }; [void]$BgO.dl.Add($l1); while ($BgO.dl.Count -gt 120) { $BgO.dl.RemoveAt(0) }; Dbg ('전장 줄 · ' + $l1) }
+    foreach ($l0 in ($txt -split "`n")) { $l1 = Strip-Ts $l0.Trim(); if ($l1.Length -lt 4) { continue }; $hit = $false; foreach ($s1 in $BgO.dl) { if ([FTRO.Ocr]::Sim([string]$s1, $l1) -ge 0.7) { $hit = $true; break } }; if ($hit) { continue }; [void]$BgO.dl.Add($l1); while ($BgO.dl.Count -gt 120) { $BgO.dl.RemoveAt(0) }; Dbg ('전장 줄 · ' + $l1) }
     Bg-OcrParse $txt
   }
 }
@@ -8207,6 +8241,8 @@ $Main.Add_Tick({
       $nowW = [DateTime]::Now
       $sgNow = ''; try { $sgNow = Tr-PopSig } catch {}
       $popChg = ($sgNow -ne $script:trPopSig); $script:trPopSig = $sgNow
+      $uiNow = [string]$state.inputOn + '|' + [string]$Inp.Text.Length + '|' + [string]$win.IsVisible
+      if ($uiNow -ne $script:trUiSig) { $script:trUiSig = $uiNow; $script:trDirty = $true }
       if ($popChg -or (($script:trDirty -or $script:trPop) -and ($nowW - $script:trLastW).TotalMilliseconds -ge 250) -or ($nowW - $script:trLastW).TotalMilliseconds -ge 500) {
         $script:trDirty = $false; $script:trLastW = $nowW
         try { Export-Tr } catch { Log "방송용 내보내기: $_" }

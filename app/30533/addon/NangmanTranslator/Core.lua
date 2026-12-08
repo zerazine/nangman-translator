@@ -1,6 +1,12 @@
 local NT = {}
 NangmanTr = NT
 
+function NT.screenH()
+  if NT.physH then return NT.physH end
+  local _, ph = GetPhysicalScreenSize()
+  return ph
+end
+
 NT.MEDIA = "Interface\\AddOns\\NangmanTranslator\\media\\"
 pcall(function()
   local hold = {}
