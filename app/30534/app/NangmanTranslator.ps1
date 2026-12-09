@@ -5556,7 +5556,7 @@ function Tip-Mode([string]$m) {
   if ($isSys) { $tipT1.Text = [string]$script:sysNote.t1; $tipT2.Text = [string]$script:sysNote.t2; $tipIc.Visibility = 'Collapsed'; if ($script:sysNote.url) { $tipT3.Text = '여기를 누르면 받는 곳이 열려요'; $tipT3.Foreground = Br '#FF7FC3FF'; $tipT3.Visibility = 'Visible'; $tipB.Cursor = [System.Windows.Input.Cursors]::Hand }; return }
   if ($isTip) {
     $tipT1.Text = [string]$script:tipCur.t1; $tipT2.Text = [string]$script:tipCur.t2; $tipIc.Visibility = 'Collapsed'
-    if ([string]$script:tipCur.kind -eq 'news') { $tipBt.Text = 'NEW' }
+    if ([string]$script:tipCur.kind -eq 'news') { $tipBt.Text = 'NEW' } elseif ([string]$script:tipCur.kind -eq 'notice') { $tipBt.Text = '알림' }
     $script:tipBarAt = [DateTime]::Now; Tip-Segs 5; $TipBarT.Start()
     return
   }
@@ -5609,7 +5609,7 @@ function Tip-List {
   if (-not $script:tipList -and -not $script:tipReq -and ([DateTime]::Now - $script:appStart).TotalSeconds -gt 20) { try { $script:tipReq = $DictHttp.GetStringAsync('https://zerazine.github.io/nangman-translator/tips.json?t=' + [DateTime]::UtcNow.Ticks) } catch { $script:tipList = $TIPS0 } }
   if ($script:tipReq -and $script:tipReq.IsCompleted) {
     $L = @()
-    try { if ($script:tipReq.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion) { $tj = [string]$script:tipReq.Result | ConvertFrom-Json; foreach ($x in @(@($tj.tips2) + @($tj.tips))) { if ($x.id -and $x.t1) { $L += @{ id = [string]$x.id; t1 = [string]$x.t1; t2 = [string]$x.t2; need = [string]$x.need; kind = [string]$x.kind; now = [bool]$x.now } } } } } catch {}
+    try { if ($script:tipReq.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion) { $tj = [string]$script:tipReq.Result | ConvertFrom-Json; foreach ($x in @(@($tj.tips2) + @($tj.tips))) { if ($x.id -and $x.t1) { $L += @{ id = [string]$x.id; t1 = [string]$x.t1; t2 = [string]$x.t2; need = [string]$x.need; kind = [string]$x.kind; now = [bool]$x.now; dow = -1 } } }; foreach ($x in @($tj.timed)) { if ($x.id -and $x.t1 -and $null -ne $x.dow -and $x.from -and $x.to) { $L += @{ id = [string]$x.id; t1 = [string]$x.t1; t2 = [string]$x.t2; need = [string]$x.need; kind = [string]$x.kind; now = $true; dow = [int]$x.dow; hm1 = [string]$x.from; hm2 = [string]$x.to; tz = [string]$x.tz } } } } } catch {}
     $script:tipList = $(if ($L.Count -gt 0) { $L } else { $TIPS0 }); $script:tipReq = $null
   }
   if ($script:tipList) { return $script:tipList }
@@ -5619,11 +5619,27 @@ function Tip-Daily {
   $now = [DateTime]::Now
   if ($script:tipCur) { if (($now - $script:tipCur.at).TotalSeconds -lt 15) { return $script:tipCur }; $script:tipCur = $null; return $null }
   $list = Tip-List
+  if ($list -and -not $state.combat -and -not $state.inputOn -and -not $state.off) {
+    foreach ($t in $list) {
+      if ($null -eq $t.dow -or $t.dow -lt 0) { continue }
+      $k = [DateTime]::UtcNow.AddHours(9)
+      if ($t.tz) { try { $k = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, [string]$t.tz) } catch { continue } }
+      $hm = $k.ToString('HH:mm')
+      if ([int]$k.DayOfWeek -ne $t.dow -or $hm -lt $t.hm1 -or $hm -ge $t.hm2) { continue }
+      $wk = [string]$t.id + '@' + $k.ToString('yyyyMMdd')
+      $seen0 = @($S.tipSeen | Where-Object { $_ })
+      if ($seen0 -contains $wk) { continue }
+      $script:tipCur = @{ id = $t.id; t1 = $t.t1; t2 = $t.t2; kind = [string]$t.kind; at = $now }
+      $S.tipSeen = @(@($seen0 | Where-Object { $_ -notlike ([string]$t.id + '@*') }) + $wk); try { Save-Cfg } catch {}
+      return $script:tipCur
+    }
+  }
   if (-not $list -or $script:noticeShown -or $state.combat -or $state.inputOn -or $state.off) { return $null }
   if (($now - $script:appStart).TotalSeconds -lt 90) { return $null }
   $today = $now.ToString('yyyy-MM-dd'); $dayDone = ([string]$S.tipDay -eq $today)
   $seen = @($S.tipSeen | Where-Object { $_ })
   foreach ($t in $list) {
+    if ($null -ne $t.dow -and $t.dow -ge 0) { continue }
     if ($seen -contains $t.id) { continue }
     if ($dayDone -and -not $t.now) { continue }
     if ($t.need -eq 'voice' -and -not $VoiceOK) { continue }
@@ -7089,7 +7105,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30533
+$APPV = 30534
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
