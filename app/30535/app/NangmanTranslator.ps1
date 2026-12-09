@@ -7105,7 +7105,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30534
+$APPV = 30535
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -7755,9 +7755,11 @@ $BgOScript = {
     $null = [Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]
     $null = [Windows.Graphics.Imaging.SoftwareBitmap, Windows.Graphics, ContentType = WindowsRuntime]
     $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
-    $eng = $null; try { $eng = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage((New-Object Windows.Globalization.Language 'en-US')) } catch {}
-    if (-not $eng) { $eng = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages() }
+    $eng = $null; try { $eng = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage((New-Object Windows.Globalization.Language 'ko')) } catch {}
+    if (-not $eng) { try { $eng = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages() } catch {} }
+    if (-not $eng) { try { $eng = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage((New-Object Windows.Globalization.Language 'en-US')) } catch {} }
     if (-not $eng) { $H.err = 'none'; return }
+    $H.lang = [string]$eng.RecognizerLanguage.LanguageTag
     $mx = [int][Windows.Media.Ocr.OcrEngine]::MaxImageDimension
     $last = 0; $lastTxt = $null; $rep = $true
     while (-not $H.stop) {
@@ -8026,12 +8028,18 @@ function Bg-OcrParse([string]$txt) {
   $msgs = New-Object System.Collections.ArrayList; $cur = $null
   foreach ($ln in ($txt -split "`n")) {
     $t = Strip-Ts $ln.Trim(); if (-not $t) { continue }
-    $m = [regex]::Match($t, '^[\[\(（{]?\s*(인스\S*|인던\S*|전장\S*|파티\S*|공격대\S*|공대\S*|길\S{0,2}|[로린][드듸]|관리자\S*)(\s+[가-힣]{2,4})?\s*[\]\)）}]?\s*[\[\(（{]?\s*([^\]\)）}:：;；•·]{2,40}?)\s*[\]\)）}]?\s*[:：;；•·]\s*(.+)$')
-    if ($m.Success) { $g3 = $m.Groups[3]; $br = ($g3.Index -gt 0 -and '[(（{'.Contains([string]$t[$g3.Index - 1])); $g1 = $m.Groups[1].Value; $ty = $(if ($g1 -like '파티*') { 'PARTY' } elseif ($g1 -like '공*') { 'RAID' } elseif ($g1 -match '^(길|[로린][드듸])') { 'GUILD' } elseif ($g1 -like '관리자*') { 'OFFICER' } else { 'INSTANCE_CHAT' }); $cur = @{ who = (Bg-OcrWho $g3.Value $br); msg = $m.Groups[4].Value.Trim(); t = $ty }; [void]$msgs.Add($cur); continue }
+    $m = [regex]::Match($t, '^[\[\(（{]?\s*(인스\S*|인던\S*|전장\S*|파티\S*|공격대\S*|공대\S*|길\S{0,2}|[로린][드듸]|관리자\S*|Instance|Battleground|Party|Raid|Guild|Officer)(\s+[가-힣]{2,4}|\s+Leader)?\s*[\]\)）}]?\s*[\[\(（{]?\s*([^\]\)）}:：;；•·]{2,40}?)\s*[\]\)）}]?\s*[:：;；•·]\s*(.+)$')
+    if ($m.Success) { $g3 = $m.Groups[3]; $br = ($g3.Index -gt 0 -and '[(（{'.Contains([string]$t[$g3.Index - 1])); $g1 = $m.Groups[1].Value; $ty = $(if ($g1 -like '파티*' -or $g1 -eq 'Party') { 'PARTY' } elseif ($g1 -like '공*' -or $g1 -eq 'Raid') { 'RAID' } elseif ($g1 -match '^(길|[로린][드듸]|Guild)') { 'GUILD' } elseif ($g1 -like '관리자*' -or $g1 -eq 'Officer') { 'OFFICER' } else { 'INSTANCE_CHAT' }); $cur = @{ who = (Bg-OcrWho $g3.Value $br); msg = $m.Groups[4].Value.Trim(); t = $ty }; [void]$msgs.Add($cur); continue }
     $m = [regex]::Match($t, '^[\[\(（{]?\s*(\d{1,2})\s*[.,]\s*([^\]\)）}\[]{1,30}?)\s*[\]\)）}]\s*[\[\(（{]?\s*([A-Za-z][^\]\)）}:：;；•·]{1,39}?)\s*[\]\)）}]?\s*[:：;；]\s*(.+)$')
     if ($m.Success) { $cur = @{ who = (Bg-OcrWho $m.Groups[3].Value $true); msg = $m.Groups[4].Value.Trim(); t = 'CHANNEL'; cnum = $m.Groups[1].Value; cname = $m.Groups[2].Value.Trim() }; [void]$msgs.Add($cur); continue }
+    if ([string]$BgO.lang -notlike 'ko*') {
+      $m = [regex]::Match($t, '^[\[\(（{][^\]\)）}\[]{1,24}[\]\)）}]\s*[\[\(（{]\s*([A-Za-z][^\]\)）}:：;；•·]{1,39}?)\s*[\]\)）}]?\s*[:：;；]\s*(.+)$')
+      if ($m.Success) { $cur = @{ who = (Bg-OcrWho $m.Groups[1].Value $true); msg = $m.Groups[2].Value.Trim(); t = 'INSTANCE_CHAT' }; [void]$msgs.Add($cur); continue }
+    }
     $m = [regex]::Match($t, '^[\[\(（{]?\s*([A-Za-z][^\]\)）}:：;；]{1,39}?)\s*[\]\)）}]?\s*님의\s*(귓속말|외침)\s*[:：;；』•·]\s*(.+)$')
     if ($m.Success) { $cur = @{ who = (Bg-OcrWho $m.Groups[1].Value $true); msg = $m.Groups[3].Value.Trim(); t = $(if ($m.Groups[2].Value -eq '외침') { 'YELL' } else { 'WHISPER' }) }; [void]$msgs.Add($cur); continue }
+    $m = [regex]::Match($t, '^[\[\(（{]?\s*([A-Za-z][^\]\)）}:：;；]{1,39}?)\s*[\]\)）}]?\s*(whispers|yells|says)\s*[:：;；]\s*(.+)$')
+    if ($m.Success) { $cur = @{ who = (Bg-OcrWho $m.Groups[1].Value $true); msg = $m.Groups[3].Value.Trim(); t = @{ whispers = 'WHISPER'; yells = 'YELL'; says = 'SAY' }[$m.Groups[2].Value.ToLower()] }; [void]$msgs.Add($cur); continue }
     $m = [regex]::Match($t, '^[\[\(（{]\s*([A-Za-z][^\]\)）}:：;；•·]{1,39}?)\s*[\]\)）}]?\s*[:：;；]\s*(.+)$')
     if ($m.Success) { $cur = @{ who = (Bg-OcrWho $m.Groups[1].Value $true); msg = $m.Groups[2].Value.Trim(); t = 'SAY' }; [void]$msgs.Add($cur); continue }
     if ($cur -and $t -notmatch '[:：]' -and (Bg-OcrClean $t) -ge 0.85 -and ([regex]::Matches($t, '[A-Za-z]').Count -ge 2)) { $cur.msg += ' ' + $t } else { $cur = $null }
@@ -8108,6 +8116,7 @@ function Bg-OcrTick {
     Bg-OcrStart
   }
   if ($BgO.H.err -and $BgO.H.err -ne $BgO.lastErr) { $BgO.lastErr = $BgO.H.err; Log ('전장 읽기: ' + $BgO.H.err) }
+  if ($BgO.H.lang -and $BgO.H.lang -ne $BgO.lang) { $BgO.lang = [string]$BgO.H.lang; Log ('전장 읽기 글자 인식: ' + $BgO.lang) }
   if ([bool]$S.chatDual -and -not $script:ocrGeo) { if ($BgO.H) { $BgO.H.run = $false }; return }
   $w = [FTR]::FindWow(); $g = $(if ($script:ocrGeo) { $script:ocrGeo } else { $state.geo })
   if ($w -eq [IntPtr]::Zero -or -not $g -or [FTR]::Foreground() -ne $w) { $BgO.H.run = $false; return }
