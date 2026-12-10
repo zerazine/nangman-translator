@@ -242,7 +242,7 @@ public static class FTRVoice {
         return true;
       }
       Status = sawWin ? "자막 기다리는 중" : "라이브 캡션 창 찾는 중";
-      if (sawWin && (voiceSince <= 8000 || unchecked(Environment.TickCount - restartAt) <= 60000)) { findFail = 0; return false; }
+      if (sawWin && (ShowLC || voiceSince <= 8000 || unchecked(Environment.TickCount - restartAt) <= 60000)) { findFail = 0; return false; }
       if (sawWin) { restartAt = Environment.TickCount; voiceSince = 0; findFail = Environment.TickCount - 9000; }
       if (findFail == 0) findFail = Environment.TickCount;
       else if (unchecked(Environment.TickCount - findFail) > 8000) {
@@ -461,7 +461,7 @@ public static class FTRVoice {
             Scan();
             FlushIfOld();
             int nowT = Environment.TickCount;
-            if (!AnyAudio && voiceSince > 8000 && unchecked(nowT - restartAt) > 60000) {
+            if (!AnyAudio && !ShowLC && voiceSince > 8000 && unchecked(nowT - restartAt) > 60000) {
               restartAt = nowT; LastError = "자막이 멈춰서 다시 켬";
               try { foreach (Process p in Process.GetProcessesByName("LiveCaptions")) { p.Kill(); p.Dispose(); } } catch { }
               lcWin = null; lcText = null; lcHwnd = IntPtr.Zero; startedLC = true; findAt = nowT - 1500; changeTick = nowT; voiceSince = 0;

@@ -7105,7 +7105,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30535
+$APPV = 30536
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -8192,7 +8192,7 @@ $Main.Add_Tick({
     }
     if ($VoiceOK) {
       $vs = $null; $vn = 0
-      $gameTr = (-not $state.off) -and ([FTR]::SincePacket() -lt 40000)
+      $gameTr = ((-not $state.off) -or [bool]$state.bgOcr) -and ([FTR]::SincePacket() -lt 40000)
       try { Voice-SetupTick } catch { Log "자막 설정 안내: $_" }
       while ($vn -lt 5 -and [FTRVoice]::Sentences.TryDequeue([ref]$vs)) { $vn++; try { Voice-LangCheck $vs } catch {}; if (-not $gameTr) { continue }; if (Voice-Junk $vs) { VoiceLog ("헛소리 버림 · " + $vs); continue }; try { Voice-Feed $vs } catch { Log "음성: $_" } }
       try { Voice-HoldTick } catch {}
