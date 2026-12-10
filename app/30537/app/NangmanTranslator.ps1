@@ -7105,7 +7105,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30536
+$APPV = 30537
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -7260,7 +7260,7 @@ $UpdT.Add_Tick({
       try { Upd-Apply } catch { Log ('프로그램 업데이트 실패 (그대로 씀): ' + $_) }
       Upd-Reset; return
     }
-    if (-not $Upd.task) { if ($Upd.queue.Count -eq 0 -and ([DateTime]::Now - $Upd.checkAt).TotalHours -ge 3) { Upd-Check }; return }
+    if (-not $Upd.task) { if ($Upd.queue.Count -eq 0 -and ([DateTime]::Now - $Upd.checkAt).TotalMinutes -ge 30) { Upd-Check }; return }
     if (-not $Upd.task.IsCompleted) { return }
     $t = $Upd.task; $Upd.task = $null
     if ($t.Status -ne [System.Threading.Tasks.TaskStatus]::RanToCompletion) { $why = ''; try { $why = [string]$t.Exception.InnerException.Message } catch {}; Log ('프로그램 업데이트 ' + $Upd.kind + ' 받기 실패: ' + $why); Upd-Reset; return }
@@ -7488,7 +7488,7 @@ $CtlT.Add_Tick({
       if ($t.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion) { $j = $null; try { $j = ([string]$t.Result) | ConvertFrom-Json } catch {}; if ($j) { Ctl-Apply $j } }
       return
     }
-    if ([DateTime]::Now -ge $Ctl.next) { $Ctl.next = [DateTime]::Now.AddHours(3); $Ctl.task = $DictHttp.GetStringAsync($AppBase + 'control.json?t=' + [DateTime]::UtcNow.Ticks) }
+    if ([DateTime]::Now -ge $Ctl.next) { $Ctl.next = [DateTime]::Now.AddMinutes(30); $Ctl.task = $DictHttp.GetStringAsync($AppBase + 'control.json?t=' + [DateTime]::UtcNow.Ticks) }
   } catch { $Ctl.task = $null }
 })
 $CtlT.Start()
