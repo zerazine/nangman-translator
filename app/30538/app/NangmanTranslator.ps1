@@ -2495,6 +2495,7 @@ function Build-Sub($L) {
 function Set-Sub($L, $tag, $text) {
   $L.subTag = $tag; $L.subText = $text
   Build-Sub $L
+  if ($L.feed) { Feed-Fail $L.feed ($tag -eq '⚠ 전송 안 됨') }
   try { UW-Refresh $L } catch {}
   if ($Sv.VerticalOffset -ge $Sv.ScrollableHeight - 40) { $Sv.ScrollToEnd() }
 }
@@ -4107,7 +4108,7 @@ function Handle($line) {
           Build-Line $LL; Apply-TabTo $LL; try { UW-Refresh $LL } catch {}
           if ([string]$LL.subTag -eq '⚠ 전송 안 됨') { Set-Sub $LL '보냄' $LL.subText }
           try { [void](Ctx-Take $rec $pk) } catch {}
-          if ((Feed-Want $rec) -and -not $state.off) { $LL.feed = Feed-Add $rec }
+          if (-not $LL.feed -and (Feed-Want $rec) -and -not $state.off) { $LL.feed = Feed-Add $rec }
           try { Echo-Seen $pk } catch {}
           return
         }
@@ -4685,7 +4686,7 @@ function Local-Echo($tg, [string]$msg, [string]$ko) {
   Set-Sub $L '보냄' $ko
   $LocalEcho[$msg] = $L; $script:echoL = $L
   if ($LocalEcho.Count -gt 30) { $LocalEcho.Clear() }
-  if ($state.bgOcr) { try { $FL = Feed-Add $rec; if ($FL -and $ko) { Feed-Tr $FL $ko $msg } } catch { Log "전장 내 글 표시: $_" } }
+  if ($state.bgOcr -or ((Feed-Want $rec) -and -not $state.off)) { try { $FL = Feed-Add $rec; $L.feed = $FL; if ($FL -and $ko -and $state.bgOcr) { Feed-Tr $FL $ko $msg } } catch { Log "집중 대화창 내 글: $_" } }
 }
 function Split-Msg($pre, $text) {
   $max = 244 - [Text.Encoding]::UTF8.GetByteCount($pre)
@@ -6055,6 +6056,13 @@ function Feed-Tr($FL, [string]$ko, [string]$src) {
   Feed-Text $FL $ko
   $FL.sub.Text = $src; $FL.sub.Visibility = 'Visible'
 }
+function Feed-Fail($FL, [bool]$on) {
+  if (-not $FL -or -not $FL.sub) { return }
+  if ($on) {
+    if (-not $FL.failed) { $FL.failed = @{ t = $FL.sub.Text; v = $FL.sub.Visibility; c = $FL.sub.Foreground } }
+    $FL.sub.Text = '⚠ 전송 안 됨'; $FL.sub.Foreground = HexBr 'ff8a6a'; $FL.sub.Visibility = 'Visible'
+  } elseif ($FL.failed) { $FL.sub.Text = $FL.failed.t; $FL.sub.Visibility = $FL.failed.v; $FL.sub.Foreground = $FL.failed.c; $FL.failed = $null }
+}
 function Feed-WheelOff { try { if ([FTRK.Wheel]::On) { [FTRK.Wheel]::On = $false }; [FTRK.Wheel]::Want($false); [void][FTRK.Wheel]::Take() } catch {}; $Feed.region = $false }
 function Feed-Tick {
   if ($script:fedit) { try { FEd-Tick } catch { Log "파티글 조절: $_" }; return }
@@ -7105,7 +7113,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30537
+$APPV = 30538
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -8359,7 +8367,7 @@ $Main.Add_Tick({
       $hov = ($c[0] -ge $p0.X -and $c[0] -le $p1.X -and $c[1] -ge $p0.Y -and $c[1] -le $p1.Y)
       if ($hov -and -not $state.hover -and -not $script:uiDrag -and -not $script:tdrag -and ((([FTRK.Keys]::GetAsyncKeyState(0x01) -band 0x8000) -ne 0) -or (([FTRK.Keys]::GetAsyncKeyState(0x02) -band 0x8000) -ne 0))) { $hov = $false }
     }
-    $inUse = ($state.inputOn -and -not ($CIn.on -and -not $state.vis)) -or [bool]$script:uiDrag
+    $inUse = ($state.inputOn -and -not $CIn.on) -or [bool]$script:uiDrag
     $lmb = (([FTRK.Keys]::GetAsyncKeyState(0x01) -band 0x8000) -ne 0)
     $pz = $null; if ($show -and $hov -and -not $script:mir) { $pz = Pass-Zone }
     if ($pz -and $lmb -and -not $script:lmbPrev -and (([FTRK.Keys]::GetAsyncKeyState(0x11) -band 0x8000) -eq 0)) { Mir-Begin $pz }

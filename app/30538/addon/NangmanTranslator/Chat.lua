@@ -2412,7 +2412,9 @@ do
           self:SetSize(math.max(260, math.min(math.max(1000, UIParent:GetWidth()), sizing.w + (x - sizing.x) / es)), math.max(120, math.min(math.max(700, UIParent:GetHeight()), sizing.h + (y - sizing.y) / es)))
         end
       end
-      local typing = eb and eb:HasFocus() and not (NT.machBusy and NT.machBusy())
+      local cin = _G.NangmanTrCenterInput
+      local centered = not NT.trOn() and NT.feedEnabled and NT.feedEnabled() and _G.NangmanTrPartyFeed and _G.NangmanTrPartyFeed:GetLeft() and true or false
+      local typing = eb and eb:HasFocus() and not (NT.machBusy and NT.machBusy()) and not centered and not (cin and eb:GetParent() == cin)
       local want = (typing or self:IsMouseOver(6, -4, -4, 4) or (settings and settings:IsShown()) or (fpop and fpop:IsShown()) or sizing or self.gripping or UD.tdrag or UD.mv) and 1 or nil
       if want then idle = 0 else idle = idle + el end
       local target = want or ((cfg().keep or idle <= 4 or NT.tr().bgOff) and 1 or 0)
