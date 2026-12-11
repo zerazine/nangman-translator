@@ -166,10 +166,10 @@ do
     { k = "system", n = "시스템 알림", t = { "SYSTEM" } },
     { k = "other", n = "그 밖 (애드온 알림 등)", t = {} },
   }
-  local TK = { "party", "raid", "inst", "whisper", "guild", "say", "lfg", "general", "trade", "otherch", "sys", "loot", "xp", "npc" }
+  local TK = { "party", "raid", "inst", "whisper", "guild", "say", "lfg", "general", "trade", "otherch", "sys", "loot", "xp", "npc", "voice" }
   local TDEF = {
-    all = { party = true, raid = true, inst = true, whisper = true, guild = true, say = true, lfg = true, general = true, trade = true, otherch = true, sys = true, loot = true, xp = true, npc = true },
-    party = { party = true, raid = true, inst = true },
+    all = { party = true, raid = true, inst = true, whisper = true, guild = true, say = true, lfg = true, general = true, trade = true, otherch = true, sys = true, loot = true, xp = true, npc = true, voice = true },
+    party = { party = true, raid = true, inst = true, voice = true },
     guild = { guild = true },
     whisper = { whisper = true },
   }
@@ -280,7 +280,7 @@ do
     return noteChan(id, nm)
   end
   local G2K = { say = "say", party = "party", raid = "raid", inst = "inst", guild = "guild", whisper = "whisper", system = "sys", other = "sys", loot = "loot", xp = "xp", npc = "npc", channel = "otherch" }
-  local CODE = { party = "p", raid = "r", inst = "i", whisper = "w", guild = "g", say = "s", lfg = "l", general = "n", trade = "t", otherch = "o", sys = "y", loot = "b", xp = "x", npc = "m",
+  local CODE = { party = "p", raid = "r", inst = "i", whisper = "w", guild = "g", say = "s", lfg = "l", general = "n", trade = "t", otherch = "o", sys = "y", loot = "b", xp = "x", npc = "m", voice = "v",
     ["ch:general"] = "G", ["ch:trade"] = "T", ["ch:localdefense"] = "D", ["ch:lookingforgroup"] = "L", ["ch:worlddefense"] = "W" }
   local UNCODE = {} for k, v in pairs(CODE) do UNCODE[v] = k end
   local function tclean(s) return (tostring(s or ""):gsub("%s", "_"):gsub("[/~,=#;%+%-|]", "")) end
@@ -660,9 +660,9 @@ do
   local rebuildTabs
   local fpop
   local CATS1 = { { "party", "파티" }, { "raid", "공격대" }, { "inst", "인던" }, { "whisper", "귓말" }, { "guild", "길드" }, { "say", "일반 · 외침" } }
-  local CATS3 = { { "sys", "시스템" }, { "loot", "전리품 · 돈" }, { "xp", "경험치 · 숙련도" }, { "npc", "NPC 대사" } }
+  local CATS3 = { { "sys", "시스템" }, { "loot", "전리품 · 돈" }, { "xp", "경험치 · 숙련도" }, { "npc", "NPC 대사" }, { "voice", "디코 음성" } }
   local KCOL = { party = { 0.67, 0.67, 1 }, raid = { 1, 0.5, 0 }, inst = { 0.67, 0.83, 1 }, whisper = { 1, 0.5, 1 }, guild = { 0.25, 1, 0.25 }, say = { 1, 1, 1 },
-    sys = { 1, 1, 0 }, loot = { 0, 0.67, 0 }, xp = { 0.43, 0.43, 1 }, npc = { 1, 1, 0.62 } }
+    sys = { 1, 1, 0 }, loot = { 0, 0.67, 0 }, xp = { 0.43, 0.43, 1 }, npc = { 1, 1, 0.62 }, voice = { 1, 0.91, 0.72 } }
   local CHCOL = { 1, 0.75, 0.75 }
   local function tabLabel(k)
     local base = { all = "전체", party = "파티", guild = "길드", whisper = "귓말" }

@@ -1476,7 +1476,7 @@ $GcT.Add_Tick({
   } catch { Log "대화창 설정 보내기: $_" }
 })
 $TCF = New-Object 'System.Collections.Generic.Dictionary[string,string]'
-foreach ($kv in @(@('party','p'),@('raid','r'),@('inst','i'),@('whisper','w'),@('guild','g'),@('say','s'),@('lfg','l'),@('general','n'),@('trade','t'),@('otherch','o'),@('sys','y'),@('loot','b'),@('xp','x'),@('npc','m'),@('ch:general','G'),@('ch:trade','T'),@('ch:localdefense','D'),@('ch:lookingforgroup','L'),@('ch:worlddefense','W'))) { $TCF[$kv[0]] = $kv[1] }
+foreach ($kv in @(@('party','p'),@('raid','r'),@('inst','i'),@('whisper','w'),@('guild','g'),@('say','s'),@('lfg','l'),@('general','n'),@('trade','t'),@('otherch','o'),@('sys','y'),@('loot','b'),@('xp','x'),@('npc','m'),@('voice','v'),@('ch:general','G'),@('ch:trade','T'),@('ch:localdefense','D'),@('ch:lookingforgroup','L'),@('ch:worlddefense','W'))) { $TCF[$kv[0]] = $kv[1] }
 $TCR = New-Object 'System.Collections.Generic.Dictionary[string,string]'
 foreach ($k0 in @($TCF.Keys)) { $TCR[$TCF[$k0]] = $k0 }
 function Tabs-Clean([string]$s) { $s = [regex]::Replace([string]$s, '\s', '_'); return [regex]::Replace($s, '[/~,=#;+\-|]', '') }
@@ -2011,11 +2011,11 @@ $TABCATS = @(
   @{ k = 'guild'; n = '길드 · 관리자' }, @{ k = 'say'; n = '일반 대화 · 외침' }, @{ k = 'lfg'; n = '파티찾기 채널' },
   @{ k = 'general'; n = '공개 · 일반 채널' }, @{ k = 'trade'; n = '거래 채널' }, @{ k = 'otherch'; n = '그 밖의 채널' },
   @{ k = 'sys'; n = '시스템 · 그 밖 알림' },
-  @{ k = 'loot'; n = '전리품 · 돈' }, @{ k = 'xp'; n = '경험치 · 숙련도' }, @{ k = 'npc'; n = 'NPC 대사' }
+  @{ k = 'loot'; n = '전리품 · 돈' }, @{ k = 'xp'; n = '경험치 · 숙련도' }, @{ k = 'npc'; n = 'NPC 대사' }, @{ k = 'voice'; n = '디코 음성' }
 )
 $TABDEF = @{
-  all = @{ party = $true; raid = $true; inst = $true; whisper = $true; guild = $true; say = $true; lfg = $true; general = $true; trade = $true; otherch = $true; sys = $true; loot = $true; xp = $true; npc = $true }
-  party = @{ party = $true; raid = $true; inst = $true }
+  all = @{ party = $true; raid = $true; inst = $true; whisper = $true; guild = $true; say = $true; lfg = $true; general = $true; trade = $true; otherch = $true; sys = $true; loot = $true; xp = $true; npc = $true; voice = $true }
+  party = @{ party = $true; raid = $true; inst = $true; voice = $true }
   guild = @{ guild = $true }
   whisper = @{ whisper = $true }
 }
@@ -2046,6 +2046,7 @@ function Tab-Filt($tab) {
     $h = @{}; foreach ($c in $TABCATS) { $h[$c.k] = [bool]$d[$c.k] }
     $S.tabf[$tab] = $h
   }
+  if (-not $S.tabf[$tab].ContainsKey('voice')) { $d = $TABDEF[$tab]; $S.tabf[$tab]['voice'] = [bool]($d -and $d['voice']) }
   return $S.tabf[$tab]
 }
 function Pop-Title($text) {
@@ -2056,8 +2057,8 @@ function Pop-Sep {
   $sep = New-Object System.Windows.Controls.Border; $sep.Height = 1; $sep.Background = Br '#1FFFFFFF'; $sep.Margin = New-Object System.Windows.Thickness(0, 6, 0, 4)
   [void]$popS.Children.Add($sep)
 }
-$TABCOL = @{ party = '#FFAAAAFF'; raid = '#FFFF7F00'; inst = '#FFAAD4FF'; whisper = '#FFFF80FF'; guild = '#FF40FF40'; say = '#FFFFFFFF'; lfg = '#FFFFC0C0'; general = '#FFFFC0C0'; trade = '#FFFFC0C0'; otherch = '#FFFFC0C0'; sys = '#FFFFFF00'; loot = '#FF00AA00'; xp = '#FF6E6EFF'; npc = '#FFFFFF9E' }
-$TABSHORT = @{ party = '파티'; raid = '공격대'; inst = '인던'; whisper = '귓말'; guild = '길드'; say = '일반 · 외침'; lfg = '파티찾기'; general = '공개 채널'; trade = '거래'; otherch = '그 밖 채널'; sys = '시스템'; loot = '전리품 · 돈'; xp = '경험치 · 숙련도'; npc = 'NPC 대사' }
+$TABCOL = @{ party = '#FFAAAAFF'; raid = '#FFFF7F00'; inst = '#FFAAD4FF'; whisper = '#FFFF80FF'; guild = '#FF40FF40'; say = '#FFFFFFFF'; lfg = '#FFFFC0C0'; general = '#FFFFC0C0'; trade = '#FFFFC0C0'; otherch = '#FFFFC0C0'; sys = '#FFFFFF00'; loot = '#FF00AA00'; xp = '#FF6E6EFF'; npc = '#FFFFFF9E'; voice = '#FFFFE9B8' }
+$TABSHORT = @{ party = '파티'; raid = '공격대'; inst = '인던'; whisper = '귓말'; guild = '길드'; say = '일반 · 외침'; lfg = '파티찾기'; general = '공개 채널'; trade = '거래'; otherch = '그 밖 채널'; sys = '시스템'; loot = '전리품 · 돈'; xp = '경험치 · 숙련도'; npc = 'NPC 대사'; voice = '디코 음성' }
 function Tab-Row($key, $label, $col, $tip) {
   $f = Tab-Filt $script:popTab
   $on = Tab-On $f $key
@@ -2150,6 +2151,7 @@ function Build-TabMenu {
   $ug3 = New-Object System.Windows.Controls.Primitives.UniformGrid; $ug3.Columns = 3
   [void]$ug3.Children.Add((Tab-Row 'sys' $TABSHORT['sys'] $TABCOL['sys'] '시스템 · 그 밖 알림'))
   foreach ($q in @('loot', 'xp', 'npc')) { [void]$ug3.Children.Add((Tab-Row $q $TABSHORT[$q] $TABCOL[$q] '게임 대화창에 나오는 글 (게임 대화창과 설정을 같이 씀)')) }
+  [void]$ug3.Children.Add((Tab-Row 'voice' $TABSHORT['voice'] $TABCOL['voice'] '디스코드 음성 번역'))
   [void]$popS.Children.Add($ug3)
   $ft = New-Object System.Windows.Controls.DockPanel; $ft.LastChildFill = $false; $ft.Margin = New-Object System.Windows.Thickness(0, 8, 0, 0)
   if ($isC) {
@@ -7113,7 +7115,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30538
+$APPV = 30539
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -7693,7 +7695,7 @@ function Voice-Show([string]$ko, [string]$en) {
   if ($ko -match '아래는 번역할|번역할 채팅 원문|원문이 |ko를|군말|너에게 하는 말') { Log ("음성 번역에 지시문이 섞여 나와 원문으로 보여 줌: " + $en); $ko = [string]$en }
   if (-not $ko) { return }
   if ($script:noteDir) { Note-Log 'voice' '' $en $ko }
-  try { $VL = Add-Line @{ kind = 'S'; col = 'ffe9b8'; text = ('[음성] ' + $ko) }; Set-Sub $VL $null $en } catch { Log "음성 목록: $_" }
+  try { $VL = Add-Line @{ kind = 'S'; scat = 'voice'; col = 'ffe9b8'; text = ('[음성] ' + $ko) }; Set-Sub $VL $null $en } catch { Log "음성 목록: $_" }
   if (($state.off -and -not [bool]$state.bgOcr) -or $S.voiceCen -eq $false -or -not $Feed.geo -or $Feed.geo.edit) { return }
   Feed-Make
   $k = $(if ($Feed.k) { $Feed.k } else { 1.2 })
