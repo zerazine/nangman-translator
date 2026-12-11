@@ -112,6 +112,13 @@ local function playHalf(id)
     if restoreAt and GetTime() >= restoreAt then SetCVar("Sound_AmbienceVolume", feed.ntAmbWas or "0.6") restoreAt = nil end
   end)
 end
+do
+  local lo = CreateFrame("Frame")
+  lo:RegisterEvent("PLAYER_LOGOUT")
+  lo:SetScript("OnEvent", function()
+    if restoreAt and SetCVar then SetCVar("Sound_AmbienceVolume", feed.ntAmbWas or "0.6") restoreAt = nil end
+  end)
+end
 local SOUNDS = { { 3081, "귓말 (작음)" }, { 3175, "지도 핑" }, { 18019, "배틀넷 알림 띵 (중간)" }, { 880, "파티 초대 종" }, { 8960, "전투 준비 종" }, { 12867, "자명종 띵 (큼)" } }
 local function sndId() local D = NangmanTranslatorDB local sd = SOUNDS[D and D.partyFeedSnd or 0] return sd and sd[1] end
 SLASH_NTPARTYFEEDSND1 = "/파티글소리"

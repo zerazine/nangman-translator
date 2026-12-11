@@ -228,6 +228,7 @@ do
     nm = nm:gsub("^%s*%d+%.%s*", "")
     nm = nm:match("^(.-) %- ") or nm
     nm = nm:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+%d+$", "")
+    nm = nm:match("%(([Ss]ervices)%)") or nm:match("%((서비스)%)") or nm
     if nm == "" then return end
     return nm
   end
@@ -280,7 +281,7 @@ do
     return noteChan(id, nm)
   end
   local G2K = { say = "say", party = "party", raid = "raid", inst = "inst", guild = "guild", whisper = "whisper", system = "sys", other = "sys", loot = "loot", xp = "xp", npc = "npc", channel = "otherch" }
-  local CODE = { party = "p", raid = "r", inst = "i", whisper = "w", guild = "g", say = "s", lfg = "l", general = "n", trade = "t", otherch = "o", sys = "y", loot = "b", xp = "x", npc = "m", voice = "v",
+  local CODE = { party = "p", raid = "r", inst = "i", whisper = "w", guild = "g", say = "s", lfg = "l", general = "n", trade = "t", otherch = "o", sys = "y", loot = "b", xp = "x", npc = "m", voice = "v", ext = "e",
     ["ch:general"] = "G", ["ch:trade"] = "T", ["ch:localdefense"] = "D", ["ch:lookingforgroup"] = "L", ["ch:worlddefense"] = "W" }
   local UNCODE = {} for k, v in pairs(CODE) do UNCODE[v] = k end
   local function tclean(s) return (tostring(s or ""):gsub("%s", "_"):gsub("[/~,=#;%+%-|]", "")) end
@@ -2302,6 +2303,10 @@ do
       local function centerOK() return not NT.trOn() and NT.feedEnabled and NT.feedEnabled() and _G.NangmanTrPartyFeed and _G.NangmanTrPartyFeed:GetLeft() and eb:HasFocus() end
       local function ebSkin(on)
         for _, r in ipairs({ eb:GetRegions() }) do if r.GetObjectType and r:GetObjectType() == "Texture" then r:SetAlpha(on and 0 or 1) end end
+        local nm = eb:GetName()
+        for _, h in ipairs({ eb.header or (nm and _G[nm .. "Header"]) or false, eb.headerSuffix or (nm and _G[nm .. "HeaderSuffix"]) or false }) do
+          if h and h.SetAlpha then h:SetAlpha(on and 0 or 1) end
+        end
         local lang = _G["ChatFrame1EditBoxLanguage"] if lang then lang:SetAlpha(on and 0 or 1) lang:EnableMouse(not on) end
       end
       local function placeEB0()
