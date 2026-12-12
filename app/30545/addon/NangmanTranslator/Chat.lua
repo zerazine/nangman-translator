@@ -2316,6 +2316,13 @@ do
           if h and h.SetAlpha then h:SetAlpha(on and 0 or 1) end
         end
         local lang = _G["ChatFrame1EditBoxLanguage"] if lang then lang:SetAlpha(on and 0 or 1) lang:EnableMouse(not on) end
+        if on then pcall(eb.SetTextInsets, eb, 2, 2, 0, 0)
+        else local upd = ChatEdit_UpdateHeader or (ChatFrameUtil and ChatFrameUtil.UpdateHeader) if upd then pcall(upd, eb) end end
+      end
+      do
+        local function hdr(b) if b == eb and not NT.chatNative() then pcall(eb.SetTextInsets, eb, 2, 2, 0, 0) end end
+        if ChatEdit_UpdateHeader then hooksecurefunc("ChatEdit_UpdateHeader", hdr) end
+        if ChatFrameUtil and type(ChatFrameUtil.UpdateHeader) == "function" then hooksecurefunc(ChatFrameUtil, "UpdateHeader", hdr) end
       end
       local function placeEB0()
         if NT.chatNative() then
@@ -2346,7 +2353,7 @@ do
         else
           CIN:Hide() chHome()
           if eb:GetParent() ~= P then pcall(eb.SetParent, eb, P) eb:SetFrameLevel(cap:GetFrameLevel() + 3) end
-          eb:SetPoint("TOPLEFT", cap, "TOPLEFT", 44, -4) eb:SetPoint("BOTTOMRIGHT", cap, "BOTTOMRIGHT", -112, 4)
+          eb:SetPoint("TOPLEFT", cap.ch, "TOPRIGHT", 6, 1.5) eb:SetPoint("BOTTOMRIGHT", cap, "BOTTOMRIGHT", -112, 4)
         end
       end
       local function placeEB()
@@ -2392,8 +2399,11 @@ do
         local par = eb:GetParent()
         local want = not nat and centerOK() and true or false
         if (par == CIN) ~= want then pcall(placeEB) return end
-        if nat or eb:HasFocus() then return end
-        if par ~= P then pcall(placeEB) end
+        if nat then return end
+        if par ~= P and par ~= CIN then pcall(placeEB) return end
+        for _, r in ipairs({ eb:GetRegions() }) do
+          if r.GetObjectType and r:GetObjectType() == "Texture" and r:GetAlpha() > 0 then pcall(ebSkin, true) break end
+        end
       end)
       NT.hsf(eb, "SetPoint", function() if not guard then C_Timer.After(0, placeEB) end end)
     end
