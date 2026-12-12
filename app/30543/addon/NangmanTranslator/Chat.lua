@@ -2300,6 +2300,14 @@ do
       local CIN = CreateFrame("Frame", "NangmanTrCenterInput")
       CIN:SetFrameStrata("DIALOG") CIN:SetHeight(32) CIN:Hide()
       for _, tx in ipairs(plate(CIN, "BACKGROUND", 6, R_ALL)) do tx:SetVertexColor(0.067, 0.067, 0.071, 0.88) end
+      CIN.ph = CIN:CreateFontString(nil, "OVERLAY") CIN.ph:SetFont(UIFONT, 11.5, "") CIN.ph:SetTextColor(MUTED, MUTED, MUTED) CIN.ph:SetText("메시지 입력…")
+      CIN.ph:SetPoint("LEFT", cap.ch, "RIGHT", 8, 0)
+      local function chHome()
+        local chp = cap.ch
+        if chp:GetParent() ~= cap then chp:SetParent(cap) chp:ClearAllPoints() chp:SetPoint("LEFT", cap, "LEFT", 6, 0) chp:SetFrameLevel(cap:GetFrameLevel() + 1) end
+      end
+      local function phPaint() CIN.ph:SetShown((eb:GetText() or "") == "") end
+      eb:HookScript("OnTextChanged", phPaint)
       local function centerOK() return not NT.trOn() and NT.feedEnabled and NT.feedEnabled() and _G.NangmanTrPartyFeed and _G.NangmanTrPartyFeed:GetLeft() and eb:HasFocus() end
       local function ebSkin(on)
         for _, r in ipairs({ eb:GetRegions() }) do if r.GetObjectType and r:GetObjectType() == "Texture" then r:SetAlpha(on and 0 or 1) end end
@@ -2311,7 +2319,7 @@ do
       end
       local function placeEB0()
         if NT.chatNative() then
-          CIN:Hide()
+          CIN:Hide() chHome()
           if eb.__ntPar and eb:GetParent() ~= eb.__ntPar then
             pcall(eb.SetParent, eb, eb.__ntPar)
             if eb.__ntPts then eb:ClearAllPoints() for _, pt in ipairs(eb.__ntPts) do pcall(eb.SetPoint, eb, unpack(pt)) end end
@@ -2329,10 +2337,14 @@ do
           CIN:ClearAllPoints() CIN:SetPoint("TOP", fd, "BOTTOM", 0, -14)
           CIN:Show()
           if eb:GetParent() ~= CIN then pcall(eb.SetParent, eb, CIN) end
+          local chp = cap.ch
+          if chp:GetParent() ~= CIN then chp:SetParent(CIN) chp:ClearAllPoints() chp:SetPoint("LEFT", CIN, "LEFT", 6, 0) end
+          chp:SetFrameLevel(CIN:GetFrameLevel() + 2)
           eb:SetFrameLevel(CIN:GetFrameLevel() + 3)
-          eb:SetPoint("TOPLEFT", CIN, "TOPLEFT", 10, -2) eb:SetPoint("BOTTOMRIGHT", CIN, "BOTTOMRIGHT", -10, 2)
+          eb:SetPoint("TOPLEFT", chp, "TOPRIGHT", 6, 4) eb:SetPoint("BOTTOMRIGHT", CIN, "BOTTOMRIGHT", -10, 2)
+          phPaint()
         else
-          CIN:Hide()
+          CIN:Hide() chHome()
           if eb:GetParent() ~= P then pcall(eb.SetParent, eb, P) eb:SetFrameLevel(cap:GetFrameLevel() + 3) end
           eb:SetPoint("TOPLEFT", cap, "TOPLEFT", 44, -4) eb:SetPoint("BOTTOMRIGHT", cap, "BOTTOMRIGHT", -112, 4)
         end
@@ -2375,10 +2387,13 @@ do
       end
       if ChatEdit_ActivateChat then NT.hsf("ChatEdit_ActivateChat", oneBox) end
       if ChatFrameUtil and type(ChatFrameUtil.ActivateChat) == "function" then NT.hsf(ChatFrameUtil, "ActivateChat", oneBox) end
-      C_Timer.NewTicker(1, function()
-        if NT.chatNative() or eb:HasFocus() then return end
+      C_Timer.NewTicker(0.25, function()
+        local nat = NT.chatNative()
         local par = eb:GetParent()
-        if par ~= P and par ~= CIN then pcall(placeEB) end
+        local want = not nat and centerOK() and true or false
+        if (par == CIN) ~= want then pcall(placeEB) return end
+        if nat or eb:HasFocus() then return end
+        if par ~= P then pcall(placeEB) end
       end)
       NT.hsf(eb, "SetPoint", function() if not guard then C_Timer.After(0, placeEB) end end)
     end
@@ -2428,7 +2443,7 @@ do
         if not NT.trOn() then chrome:SetAlpha(a) end
       end
       if P.grip then P.grip:SetShown(not cfg().locked and (self:IsMouseOver() or self.gripping) and true or false) end
-      cap.ph:SetShown(not (eb and eb:IsShown() and (typing or (eb:GetText() or "") ~= "")))
+      cap.ph:SetShown(not (eb and eb:IsShown() and (typing or (eb:GetText() or "") ~= "")) and not (cin and cap.ch:GetParent() == cin))
       acc = acc + el
       if acc > 0.2 then
         acc = 0

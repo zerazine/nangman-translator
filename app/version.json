@@ -1,12 +1,12 @@
 {
- "v": 30542,
+ "v": 30543,
  "ver": "3.05",
  "date": "2026-12-12",
  "files": [
   {
    "p": "app/NangmanTranslator.ps1",
-   "sha256": "416867405b81eeaee26ed0ec20bd34fb228c5195e28bf4a68b63b9280826403a",
-   "size": 717902
+   "sha256": "ea362763b53e8dd9369857bc799b2e36de20a2a1487a7cafe5985b5c11263ba2",
+   "size": 717968
   },
   {
    "p": "app/obs.html",
@@ -75,8 +75,8 @@
   },
   {
    "p": "addon/NangmanTranslator/Chat.lua",
-   "sha256": "8683f75505e23b7939a0e5f9be0fd70df8ef4717f004bc4f96eec470b04e8dac",
-   "size": 162292
+   "sha256": "5363238e3c1d130d621f5b47bcdd9d37f37cb3d432582cd14ee5c4237b627240",
+   "size": 163292
   },
   {
    "p": "addon/NangmanTranslator/Core.lua",

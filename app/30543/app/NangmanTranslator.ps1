@@ -4072,7 +4072,7 @@ function Handle($line) {
       if ($f.Count -gt 7 -and $f[7] -and -not $fHold) { $gm = [string]$f[7]; if ($script:maskWant -and ((@($gm.Trim('-').ToCharArray() | Sort-Object) -join '') -ne (@(([string]$script:maskWant).Trim('-').ToCharArray() | Sort-Object) -join '')) -and ([DateTime]::Now - $script:maskAt).TotalSeconds -lt 30) { } else { $script:maskWant = $null; $Feed.mask = $gm } }
       if ($f.Count -gt 8 -and $f[8] -and -not $fHold) { $fz = 0.0; if ([double]::TryParse([string]$f[8], [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$fz) -and $fz -gt 0) { $Feed.font = $fz } }
       if ($Feed.geo.edit -and $Feed.win) { $Feed.sp.Children.Clear(); $Feed.list.Clear(); $Feed.win.Hide() }
-      if ($f.Count -gt 10 -and $f[10] -and -not $fHold) { $gOn = ([string]$f[10] -eq '1'); $gPrev = $script:feedGameLast; $script:feedGameLast = $gOn; $gAge = ([DateTime]::Now - $script:feedSyncAt).TotalSeconds; $gMoved = ($null -ne $gPrev -and $gPrev -ne $gOn); if ($gOn -ne (-not [bool]$S.feedOff) -and ($gAge -gt 3 -or $gMoved)) { if ($script:bgIn -or $S.bgFeedForced -or -not ($gMoved -or $null -eq $gPrev)) { if ($gAge -gt 3) { Feed-GameSync } } elseif ($gMoved -or $gAge -gt 30) { $S.feedOff = -not $gOn; $S.bgFeedForced = $false; Save-Cfg; Pills-Paint; try { Cen-Moved } catch {}; if ($Pop.IsOpen -and $script:popMode -eq 'tr') { try { Build-Menu } catch {} } } } }
+      if ($f.Count -gt 10 -and $f[10] -and -not $fHold) { $gOn = ([string]$f[10] -eq '1'); $gPrev = $script:feedGameLast; $script:feedGameLast = $gOn; $gAge = ([DateTime]::Now - $script:feedSyncAt).TotalSeconds; $gMoved = ($null -ne $gPrev -and $gPrev -ne $gOn); if ($gOn -ne (-not [bool]$S.feedOff) -and ($gAge -gt 3 -or $gMoved)) { if ($script:bgIn -or -not ($gMoved -or $null -eq $gPrev)) { if ($gAge -gt 3) { Feed-GameSync } } elseif ($gMoved -or $gAge -gt 30) { $S.feedOff = -not $gOn; $S.bgFeedForced = $false; Save-Cfg; Pills-Paint; try { Cen-Moved } catch {}; if ($Pop.IsOpen -and $script:popMode -eq 'tr') { try { Build-Menu } catch {} } } } }
       try { Feed-Sync $fHold } catch { Log "파티글 자리 맞추기: $_" }
       Feed-Make; Feed-Place
     }
@@ -7203,7 +7203,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30542
+$APPV = 30543
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -8295,6 +8295,7 @@ function Bg-OcrParse([string]$txt) {
   $BgO.first = $false
 }
 function Feed-NoAuto { if ($S.feedOff) { if ($script:bgIn) { $S.feedNoAuto = $true } } else { $S.feedNoAuto = $false } }
+if ([bool]$S.bgFeedForced) { $S.bgFeedForced = $false; $S.feedOff = $true; Save-Cfg }
 function Bg-FeedAuto {
   $inBg = [bool]$state.bgOcr -and $state.off -and -not [bool]$S.feedNoAuto -and -not [bool]$S.chatDual
   if ($inBg -and -not $script:bgIn) {
