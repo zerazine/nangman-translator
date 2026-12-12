@@ -6591,12 +6591,15 @@ function Bar-Sig {
   if ($bad) { if (-not $Bar.sigAt) { $Bar.sigAt = [DateTime]::Now } } else { $Bar.sigAt = $null }
   $show = $bad -and (([DateTime]::Now - $Bar.sigAt).TotalSeconds -gt 90)
   if ($show) {
-    if (-not $Bar.sigBad) { $Bar.sigBad = $true; $Bar.hubIt.Width = [double]::NaN; $Bar.hubIt.Padding = New-Object System.Windows.Thickness(8, 3, 9, 3); $Bar.hubT.Text = '신호 없음'; try { Sig-Diag } catch { Log "신호 진단 시작: $_" } }
+    $framed = $false; try { $framed = [FTR]::Framed([FTR]::FindWow()) } catch {}
+    if (-not $Bar.sigBad) { $Bar.sigBad = $true; $Bar.hubIt.Width = [double]::NaN; $Bar.hubIt.Padding = New-Object System.Windows.Thickness(8, 3, 9, 3); try { Sig-Diag } catch { Log "신호 진단 시작: $_" } }
+    $st0 = $(if ($framed) { '창 모드 확인' } else { '신호 없음' })
+    if ($Bar.hubT.Text -ne $st0) { $Bar.hubT.Text = $st0; if ($framed) { Log '신호 없음 · 와우가 창 모드 (전체 화면(창 모드) 안내)' } }
     if ($Bar.dot.Fill.ToString() -ne '#FFF0A040') {
       $Bar.hubT.Foreground = Br '#FFF0B060'; $Bar.dot.Fill = Br '#FFF0A040'
       $g = New-Object System.Windows.Media.Effects.DropShadowEffect; $g.Color = [System.Windows.Media.Color]::FromRgb(0xF0, 0xA0, 0x40); $g.ShadowDepth = 0; $g.BlurRadius = 8; $g.Opacity = 0.9; $Bar.dot.Effect = $g
     }
-    $Bar.hub.ToolTip = ("⚠ 게임 신호가 안 들어와요 (상태: {0})`n번역기가 와우 화면 왼쪽 맨 아래의 얇은 색 점 줄을 못 읽고 있어요.`n`n· 노트북에 모니터를 연결해 쓰면: 와우를 띄운 모니터를 윈도우 설정 → 디스플레이에서 '주 디스플레이로 만들기'`n· 와우 설정 → 접근성 → 색상: '색각 보정 모드' 끄고 와우를 완전히 껐다 켜기`n· 와우 설정 → 그래픽: 밝기·대비·감마를 기본값으로`n· 윈도우 설정 → 디스플레이: HDR 끄기`n· 화면 왼쪽 맨 아래를 가리는 애드온·액션바 치우기`n· 바꾼 뒤 와우 채팅창에 /reload`n`n지금 클릭하면 번역이 꺼지고 와우 기본 대화창이 돌아와요.`n(문의할 땐 {1} 폴더의 '신호캡처.png'와 'translate-error.log'를 같이 보내 주세요)" -f [FTR]::Status, $Dir)
+    $Bar.hub.ToolTip = ($(if ($framed) { "⚠ 와우가 '창 모드'라서 화면 모서리에 번역기 신호가 가려져요`n와우 ESC → 설정 → 그래픽 → 디스플레이 모드를 '전체 화면(창 모드)'로 바꿔 주세요`n`n" } else { '' }) + "⚠ 게임 신호가 안 들어와요 (상태: {0})`n번역기가 와우 화면 왼쪽 맨 아래의 얇은 색 점 줄을 못 읽고 있어요.`n`n· 노트북에 모니터를 연결해 쓰면: 와우를 띄운 모니터를 윈도우 설정 → 디스플레이에서 '주 디스플레이로 만들기'`n· 와우 설정 → 접근성 → 색상: '색각 보정 모드' 끄고 와우를 완전히 껐다 켜기`n· 와우 설정 → 그래픽: 밝기·대비·감마를 기본값으로`n· 윈도우 설정 → 디스플레이: HDR 끄기`n· 화면 왼쪽 맨 아래를 가리는 애드온·액션바 치우기`n· 바꾼 뒤 와우 채팅창에 /reload`n`n지금 클릭하면 번역이 꺼지고 와우 기본 대화창이 돌아와요.`n(문의할 땐 {1} 폴더의 '신호캡처.png'와 'translate-error.log'를 같이 보내 주세요)" -f [FTR]::Status, $Dir)
   } elseif ($Bar.sigBad) {
     $Bar.sigBad = $false
     $Bar.hubT.Text = '번역'; $Bar.hubIt.Width = 58; $Bar.hubIt.Padding = New-Object System.Windows.Thickness(0, 3, 0, 3)
@@ -7132,7 +7135,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30540
+$APPV = 30541
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))

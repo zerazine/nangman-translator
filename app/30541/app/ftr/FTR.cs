@@ -103,6 +103,7 @@ public static class FTR {
     wowCache = found;
     return found;
   }
+  public static bool Framed(IntPtr h) { return h != IntPtr.Zero && (GetWindowLong(h, -16) & 0x00C00000) == 0x00C00000; }
   public static int[] ClientRect(IntPtr h) {
     RECT r; if (!GetClientRect(h, out r)) return null;
     POINT p = new POINT(); p.X = 0; p.Y = 0; ClientToScreen(h, ref p);
@@ -204,11 +205,16 @@ public static class FTR {
     int y = Row(p);
     int[][] cal = new int[4][];
     for (int k = 0; k < 4; k++) cal[k] = Px(d, Cx(p, k), y);
+    if (CalOk(cal)) return cal;
+    for (int c = 0; c < 3; c++) cal[0][c] = Math.Max(0, 2 * cal[1][c] - cal[2][c]);
+    return CalOk(cal) ? cal : null;
+  }
+  static bool CalOk(int[][] cal) {
     for (int c = 0; c < 3; c++) {
-      if (!(cal[0][c] < cal[1][c] - 14 && cal[1][c] < cal[2][c] - 14 && cal[2][c] < cal[3][c] - 14)) return null;
-      if (Math.Abs(cal[0][c] - cal[0][0]) > 30 || Math.Abs(cal[3][c] - cal[3][0]) > 30) return null;
+      if (!(cal[0][c] < cal[1][c] - 14 && cal[1][c] < cal[2][c] - 14 && cal[2][c] < cal[3][c] - 14)) return false;
+      if (Math.Abs(cal[0][c] - cal[0][0]) > 30 || Math.Abs(cal[3][c] - cal[3][0]) > 30) return false;
     }
-    return cal;
+    return true;
   }
   static bool Try(BitmapData d, double p, int[][] cal, int m, bool peek, out int[] vals, out int seq, out int n, out int sum, ref bool lenBad, ref bool dup) {
     vals = null; seq = -1; n = 0; sum = 0;
