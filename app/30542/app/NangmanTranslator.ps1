@@ -1086,6 +1086,7 @@ function Place-Plus {
   $n = @($script:TABS).Count; $x = 8 + $n * 52
   $pw0 = $(if ($script:PWnow) { [double]$script:PWnow } else { [double]$PW })
   $lim = $pw0 - 64; try { if ($TrLab -and $TrLab.ActualWidth -gt 0) { $lim -= $TrLab.ActualWidth } else { $lim -= 50 } } catch { $lim -= 50 }
+  if ($script:vhpOn) { $lim -= 24 }
   [System.Windows.Controls.Canvas]::SetLeft($script:PlusM.root, $x); [System.Windows.Controls.Canvas]::SetTop($script:PlusM.root, 0)
   $room = (($x + 26) -le $lim) -and ((CTabs).Count -lt 4)
   $script:PlusM.root.Visibility = $(if ($room) { 'Visible' } else { 'Collapsed' })
@@ -1180,6 +1181,24 @@ $LkB.arc = New-Object System.Windows.Controls.Border; $LkB.arc.Width = 6.5; $LkB
 [System.Windows.Controls.Canvas]::SetLeft($LkB.root, $PW - 28); [System.Windows.Controls.Canvas]::SetTop($LkB.root, 0)
 $LkB.root.Add_MouseLeftButtonUp({ param($snd, $e) try { Ui-LockToggle } catch { Log "잠금 버튼: $_" }; $e.Handled = $true })
 [void]$TabCanvas.Children.Add($LkB.root)
+function Vhp-Geo { return 'M2,8 L2,7 A5,5 0 0 1 12,7 L12,8 M1,9.2 A1.2,1.2 0 0 1 2.2,8 L2.8,8 A1.2,1.2 0 0 1 4,9.2 L4,11.8 A1.2,1.2 0 0 1 2.8,13 L2.2,13 A1.2,1.2 0 0 1 1,11.8 Z M10,9.2 A1.2,1.2 0 0 1 11.2,8 L11.8,8 A1.2,1.2 0 0 1 13,9.2 L13,11.8 A1.2,1.2 0 0 1 11.8,13 L11.2,13 A1.2,1.2 0 0 1 10,11.8 Z' }
+$VHp = New-Object System.Windows.Controls.Grid; $VHp.Width = 24; $VHp.Height = 28; $VHp.Background = Br '#01000000'; $VHp.Cursor = [System.Windows.Input.Cursors]::Hand; $VHp.Visibility = 'Collapsed'
+$VHpI = New-Object System.Windows.Shapes.Path; $VHpI.Data = [System.Windows.Media.Geometry]::Parse((Vhp-Geo)); $VHpI.Width = 13; $VHpI.Height = 13; $VHpI.Stretch = 'Uniform'; $VHpI.Stroke = Br '#FFE0B95A'; $VHpI.Fill = Br '#FFE0B95A'; $VHpI.StrokeThickness = 1.4; $VHpI.HorizontalAlignment = 'Center'; $VHpI.VerticalAlignment = 'Center'; $VHpI.IsHitTestVisible = $false
+[void]$VHp.Children.Add($VHpI)
+$VHp.ToolTip = '디스코드 음성 우선 · 켠 채널만 번역 (톱니 → 번역할 대화)'
+$VHp.Add_MouseLeftButtonUp({ param($snd, $e) try { Show-Menu $TrM.root } catch { Log "음성 표시: $_" }; $e.Handled = $true })
+[System.Windows.Controls.Canvas]::SetLeft($VHp, $PW - 100); [System.Windows.Controls.Canvas]::SetTop($VHp, 0)
+[void]$TabCanvas.Children.Add($VHp)
+$script:vhpOn = $false
+function Vhp-Paint {
+  $on = (Voice-Pri) -and -not [bool]$S.pause
+  $pw0 = $(if ($script:PWnow) { [double]$script:PWnow } else { [double]$PW })
+  [System.Windows.Controls.Canvas]::SetLeft($VHp, $pw0 - 100)
+  $script:vhpOn = $on
+  $VHp.Visibility = $(if ($on) { 'Visible' } else { 'Collapsed' })
+  try { [System.Windows.Controls.Canvas]::SetLeft($TrLab, $pw0 - $(if ($on) { 108 } else { 84 }) - $TrLab.ActualWidth) } catch {}
+  try { Place-Plus } catch {}
+}
 function Lock-Icon {
   $on = [bool]$S.uiLock; $c = $(if ($on) { Br '#FFBDB39A' } else { Br '#FFB98E5F' })
   $LkB.body.Fill = $c; $LkB.arc.BorderBrush = $c
@@ -1191,7 +1210,7 @@ $TrLab = TB '번역 켜짐' 10 $MUTED
 $TrLab.HorizontalAlignment = 'Right'; $TrLab.IsHitTestVisible = $false
 [System.Windows.Controls.Canvas]::SetTop($TrLab, 7)
 [void]$TabCanvas.Children.Add($TrLab)
-$TrLab.Add_SizeChanged({ $pw0 = $(if ($script:PWnow) { [double]$script:PWnow } else { [double]$PW }); [System.Windows.Controls.Canvas]::SetLeft($TrLab, $pw0 - 84 - $TrLab.ActualWidth) })
+$TrLab.Add_SizeChanged({ $pw0 = $(if ($script:PWnow) { [double]$script:PWnow } else { [double]$PW }); [System.Windows.Controls.Canvas]::SetLeft($TrLab, $pw0 - $(if ($script:vhpOn) { 108 } else { 84 }) - $TrLab.ActualWidth) })
 $Cap = New-Object System.Windows.Controls.Grid
 $Cap.Height = 30; $Cap.VerticalAlignment = 'Bottom'; $Cap.Margin = New-Object System.Windows.Thickness(0)
 $Cap.Cursor = [System.Windows.Input.Cursors]::IBeam
@@ -1464,6 +1483,7 @@ $GcT.Add_Tick({
     if ($autoOnly -and (($script:wowFgAt -and ([DateTime]::Now - $script:wowFgAt).TotalMilliseconds -lt 1500) -or $idle -lt 1200) -and ([DateTime]::Now - $script:gcBusy0).TotalSeconds -lt 20) { foreach ($l in $ls) { if (-not $GC.lines.Contains($l)) { [void]$GC.lines.Add($l) } }; $GcT.Start(); return }
     if ((($state.editing -and ([DateTime]::Now - $script:gcBusy0).TotalSeconds -lt 60) -or ($state.kb -and -not $state.editing -and ([DateTime]::Now - $script:gcBusy0).TotalSeconds -lt 600))) { foreach ($l in $ls) { if (-not $GC.lines.Contains($l)) { [void]$GC.lines.Add($l) } }; $GcT.Start(); return }
     if ([FTR]::FindWow() -eq [IntPtr]::Zero) { Set-Prev '게임이 안 켜져 있어요'; $PrevG.Visibility = 'Visible'; return }
+    if (($script:tabRen -or ($state.inputOn -and [FTR]::Foreground() -ne [FTR]::FindWow())) -and ([DateTime]::Now - $script:gcBusy0).TotalSeconds -lt 120) { foreach ($l in $ls) { if (-not $GC.lines.Contains($l)) { [void]$GC.lines.Add($l) } }; $GcT.Start(); return }
     if (-not (Safe-Front ([FTR]::FindWow()))) { foreach ($l in $ls) { if (-not $GC.lines.Contains($l)) { [void]$GC.lines.Add($l) } }; $GcT.Start(); return }
     if (@($ls | Where-Object { [string]$_ -match '^/\w+ hi$' }).Count -gt 0) { $script:hiAt = [DateTime]::Now }
     $ls = @($ls | ForEach-Object { Gc-Tag ([string]$_) })
@@ -1631,6 +1651,7 @@ function Sx-Do($t) {
     'pause' { Tr-Set ([bool]$S.pause) }
     'feed' { $S.feedOff = -not [bool]$S.feedOff; Feed-NoAuto; $S.bgFeedForced = $false; Save-Cfg; Pills-Paint; Feed-GameSync; try { Cen-Moved } catch {} }
     'tr' { $S.tr[[string]$t.k] = -not [bool]$S.tr[[string]$t.k]; Save-Cfg }
+    'vtr' { if (-not ($S.vtr -is [hashtable])) { $S.vtr = @{} }; $S.vtr[[string]$t.k] = -not [bool]$S.vtr[[string]$t.k]; Save-Cfg }
     'trch' { $k = [string]$t.k; $cur = (Och-On $k $k.Substring(4)); $S.tr[$k] = -not $cur; Save-Cfg }
     'tab' { $ff = Tab-Filt ([string]$S.tab); $ff[[string]$t.k] = -not (Tab-On $ff ([string]$t.k)); Save-Cfg; Tabs-Changed; Apply-AllTabs }
     'cen' { Center-Toggle ([string]$t.k) }
@@ -1678,7 +1699,8 @@ function Sx-Do($t) {
     'extapi' { $S.extApi = [string]$t.v; $S.extNote = $null; $script:gemErr = $null; $script:gemNet = 0; $script:gemQ = 0; Save-Cfg; Eng-Build; try { Paint-Status } catch {}; if (-not (Api-Key)) { $Pop.IsOpen = $false; Key-Dialog; return } }
     'donate' { $script:dnOpen = -not [bool]$script:dnOpen; Build-Menu; if ($script:dnOpen) { try { [void]$popSv.Dispatcher.BeginInvoke([System.Action]{ try { $popSv.ScrollToEnd() } catch {} }, [System.Windows.Threading.DispatcherPriority]::Loaded) } catch {} }; return }
   }
-  if (-not $script:fromGame -and [string]$t.kind -in @('origoff', 'voice', 'calloff', 'tr', 'trch', 'sendeng', 'vcen', 'engoff', 'lockcen')) { TrSt-Push $false }
+  if (-not $script:fromGame -and [string]$t.kind -in @('origoff', 'voice', 'dvoice', 'calloff', 'tr', 'trch', 'sendeng', 'vcen', 'engoff', 'lockcen')) { TrSt-Push $false }
+  if ([string]$t.kind -eq 'dvoice') { try { Vhp-Paint } catch {} }
   Menu-After ([string]$t.kind)
 }
 $script:sxEl = $null
@@ -1765,6 +1787,34 @@ function Sx-Switch([string]$label, [bool]$on, $tag, [string]$sub = '') {
   [void]$d.Children.Add($sp)
   $b.Child = $d; Sx-Click $b $tag
   return $b
+}
+function Sx-VChip([string]$label, [string]$color, [bool]$on, [string]$k) {
+  if ($on) { return (Sx-Chip $label $color $true @{ kind = 'vtr'; k = $k }) }
+  $b = New-Object System.Windows.Controls.Border; $b.Height = 26; $b.CornerRadius = New-Object System.Windows.CornerRadius(13); $b.Padding = New-Object System.Windows.Thickness(10, 0, 11, 0); $b.Margin = New-Object System.Windows.Thickness(0, 0, 6, 6)
+  $b.Background = Br '#0DFFFFFF'; $b.BorderThickness = New-Object System.Windows.Thickness(0)
+  $g = New-Object System.Windows.Controls.Grid
+  $r = New-Object System.Windows.Shapes.Rectangle; $r.RadiusX = 13; $r.RadiusY = 13; $r.Stroke = Br '#59E0B95A'; $r.StrokeThickness = 1; $r.StrokeDashArray = New-Object System.Windows.Media.DoubleCollection; $r.StrokeDashArray.Add(3); $r.StrokeDashArray.Add(2.5); $r.Margin = New-Object System.Windows.Thickness(-10, 0, -11, 0); $r.IsHitTestVisible = $false
+  [void]$g.Children.Add($r)
+  $sp = New-Object System.Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'; $sp.VerticalAlignment = 'Center'
+  if ($color) { $dt = New-Object System.Windows.Shapes.Ellipse; $dt.Width = 8; $dt.Height = 8; $dt.Fill = Br $color; $dt.VerticalAlignment = 'Center'; $dt.Margin = New-Object System.Windows.Thickness(0, 0, 6, 0); $dt.Opacity = 0.45; [void]$sp.Children.Add($dt) }
+  $l = TB $label 11.5 $MUTED; $l.FontWeight = 'Bold'; $l.VerticalAlignment = 'Center'; [void]$sp.Children.Add($l)
+  [void]$g.Children.Add($sp); $b.Child = $g; Sx-Click $b @{ kind = 'vtr'; k = $k }
+  $b.ToolTip = '디스코드 음성이 켜진 동안 원문 그대로 · 누르면 이 채널도 번역'
+  return $b
+}
+function Sx-VNote {
+  $bd = New-Object System.Windows.Controls.Border; $bd.CornerRadius = New-Object System.Windows.CornerRadius(7); $bd.BorderThickness = New-Object System.Windows.Thickness(1); $bd.BorderBrush = Br '#55E0B95A'
+  $gb = New-Object System.Windows.Media.LinearGradientBrush(([System.Windows.Media.ColorConverter]::ConvertFromString('#26E0B95A')), ([System.Windows.Media.ColorConverter]::ConvertFromString('#0AE0B95A')), 0.0); $gb.Freeze(); $bd.Background = $gb
+  $bd.Padding = New-Object System.Windows.Thickness(10, 7, 10, 8); $bd.Margin = New-Object System.Windows.Thickness(0, 0, 0, 8)
+  $g = New-Object System.Windows.Controls.Grid
+  [void]$g.ColumnDefinitions.Add((New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = [System.Windows.GridLength]::Auto }))
+  [void]$g.ColumnDefinitions.Add((New-Object System.Windows.Controls.ColumnDefinition))
+  $ic = New-Object System.Windows.Shapes.Path; $ic.Data = [System.Windows.Media.Geometry]::Parse((Vhp-Geo)); $ic.Width = 13; $ic.Height = 13; $ic.Stretch = 'Uniform'; $ic.Stroke = Br '#FFFFD98A'; $ic.Fill = Br '#FFFFD98A'; $ic.StrokeThickness = 1.4; $ic.VerticalAlignment = 'Top'; $ic.Margin = New-Object System.Windows.Thickness(0, 2, 8, 0)
+  [void]$g.Children.Add($ic)
+  $sp = New-Object System.Windows.Controls.StackPanel; [System.Windows.Controls.Grid]::SetColumn($sp, 1); [void]$g.Children.Add($sp)
+  $t1 = TB '디스코드 음성 켜짐 · 음성 우선' 11.5 (Br '#FFFFD98A'); $t1.FontWeight = 'Bold'; [void]$sp.Children.Add($t1)
+  $t2 = TB "채널 대화는 기본으로 원문 그대로 둬요.`n번역해서 보고 싶은 채널만 눌러서 켜 주세요." 10.5 (Br '#FFD8D2C2'); $t2.TextWrapping = 'Wrap'; $t2.LineHeight = 16; $t2.Margin = New-Object System.Windows.Thickness(0, 2, 0, 0); [void]$sp.Children.Add($t2)
+  $bd.Child = $g; [void]$popS.Children.Add($bd)
 }
 function Sx-Chip([string]$label, [string]$color, [bool]$on, $tag) {
   $b = New-Object System.Windows.Controls.Border; $b.Height = 26; $b.CornerRadius = New-Object System.Windows.CornerRadius(13); $b.Padding = New-Object System.Windows.Thickness(10, 0, 11, 0); $b.Margin = New-Object System.Windows.Thickness(0, 0, 6, 6)
@@ -1892,7 +1942,7 @@ function Build-Menu {
   Sx-Head '번역'
   $ug = New-Object System.Windows.Controls.Primitives.UniformGrid; $ug.Columns = 2; $ug.Margin = New-Object System.Windows.Thickness(0, 0, -8, 0)
   [void]$ug.Children.Add((Sx-Switch '번역 표시' (-not [bool]$S.origOff) @{ kind = 'origoff' } $(if ($S.origOff) { '번역된 글만 보기' } else { '원문과 함께 보기' })))
-  [void]$ug.Children.Add((Sx-Switch '디스코드 음성 번역' ($VoiceOK -and [bool]$S.voice) @{ kind = 'dvoice' } $(if (-not $VoiceOK) { $VoiceWhy } elseif ($S.voice -and $S.pause) { '번역을 켜면 같이 켜져요' } elseif ($S.voice) { '켜짐 · 공개·거래 등 채널 대화는 원문 그대로 (음성 우선)' } else { '디스코드 영어 말을 화면 가운데에' })))
+  [void]$ug.Children.Add((Sx-Switch '디스코드 음성 번역' ($VoiceOK -and [bool]$S.voice) @{ kind = 'dvoice' } $(if (-not $VoiceOK) { $VoiceWhy } elseif ($S.voice -and $S.pause) { '번역을 켜면 같이 켜져요' } elseif ($S.voice) { '켜짐 · 채널은 켠 것만 번역 (음성 우선)' } else { '디스코드 영어 말을 화면 가운데에' })))
   [void]$ug.Children.Add((Sx-Switch '내 이름 부르면 강조' (-not [bool]$S.callOff) @{ kind = 'calloff' } $(if ($S.callOff) { '강조 안 함' } else { '주황색 · 가운데에도 띄움' })))
   $esw = Sx-Switch '영어 표현 학습' (-not [bool]$S.engOff) @{ kind = 'engoff' } ('카드 보기 ' + [string][char]0x203A)
   try { $esp = $esw.Child.Children[1]; $el0 = $esp.Children[0]; $esp.Children.RemoveAt(0); $hz = New-Object System.Windows.Controls.StackPanel; $hz.Orientation = 'Horizontal'; [void]$hz.Children.Add($el0); $nb = New-Object System.Windows.Controls.Border; $nb.CornerRadius = New-Object System.Windows.CornerRadius(6); $nb.Background = Br '#FFE3C39A'; $nb.Padding = New-Object System.Windows.Thickness(4, 0, 4, 1); $nb.Margin = New-Object System.Windows.Thickness(6, 0, 0, 0); $nb.VerticalAlignment = 'Center'; $nb.Child = (TB 'NEW' 7.5 (Br '#FF141518')); [void]$hz.Children.Add($nb); $esp.Children.Insert(0, $hz); $lk = $esp.Children[1]; $lk.Foreground = $GOLD; $lk.FontSize = 10.5; Sx-Click $lk @{ kind = 'engshow' } } catch {}
@@ -1904,14 +1954,18 @@ function Build-Menu {
   if ($script:modeCur) { Sx-ModeNote; Sx-Seg @(@(0, '낭만 대화창'), @(1, '와우 기본 대화창 같이 쓰기', 'new')) 1 'chatdual' $true }
   else { Sx-Seg @(@(0, '낭만 대화창'), @(1, '와우 기본 대화창 같이 쓰기', 'new')) $(if ([bool]$S.chatDual) { 1 } else { 0 }) 'chatdual' }
   Sx-Head '번역할 대화' '모든 탭 공통' '' $false
+  $vp = Voice-Pri
+  if ($vp) { Sx-VNote }
   $wp = New-Object System.Windows.Controls.WrapPanel
   $och = @(); foreach ($j in @($script:Chans.joined)) { $b0 = [string](Cen-ChBase $j.name); if (-not $b0) { continue }; if ((TrCat 'CHANNEL' $b0) -ne 'otherch') { continue }; if (@($och | Where-Object { $_.b -eq $b0 }).Count -gt 0) { continue }; $och += @{ n = $j.n; b = $b0 } }
   foreach ($c in $TRCATS) {
     if ($c.k -eq 'otherch' -and $och.Count -gt 0) {
-      foreach ($o in $och) { $ok = 'och:' + $o.b.ToLower(); $on0 = (Och-On $ok $o.b); [void]$wp.Children.Add((Sx-Chip ('{0}. {1}' -f $o.n, $o.b) $TABCOL['otherch'] $on0 @{ kind = 'trch'; k = $ok })) }
+      foreach ($o in $och) { $ok = 'och:' + $o.b.ToLower(); if ($vp) { [void]$wp.Children.Add((Sx-VChip ('{0}. {1}' -f $o.n, $o.b) $TABCOL['otherch'] (Vtr-On $ok) $ok)); continue }; $on0 = (Och-On $ok $o.b); [void]$wp.Children.Add((Sx-Chip ('{0}. {1}' -f $o.n, $o.b) $TABCOL['otherch'] $on0 @{ kind = 'trch'; k = $ok })) }
       continue
     }
-    $nm = $TABSHORT[$c.k]; if (-not $nm) { $nm = $c.n }; [void]$wp.Children.Add((Sx-Chip $nm $TABCOL[$c.k] ([bool]$S.tr[$c.k]) @{ kind = 'tr'; k = $c.k }))
+    $nm = $TABSHORT[$c.k]; if (-not $nm) { $nm = $c.n }
+    if ($vp -and $c.k -in @('lfg', 'general', 'trade', 'otherch')) { [void]$wp.Children.Add((Sx-VChip $nm $TABCOL[$c.k] (Vtr-On $c.k) $c.k)); continue }
+    [void]$wp.Children.Add((Sx-Chip $nm $TABCOL[$c.k] ([bool]$S.tr[$c.k]) @{ kind = 'tr'; k = $c.k }))
   }
   [void]$popS.Children.Add($wp)
   Sx-FeedCard {
@@ -1979,7 +2033,7 @@ function Build-Menu {
   if ($Pop.IsOpen -and $script:menuAbs -and $script:popMode -in @('tr', 'set')) { [void](Menu-Place) }
 }
 function Build-SetMenu { Build-Menu }
-$Pop.Add_Closed({ $script:dnOpen = $false; try { $Pop.Placement = 'Top' } catch {}; try { $Pop.StaysOpen = $false } catch {}; try { if ($script:tabNameBox) { Tab-NameEnd $script:tabNameBox $true; $script:tabNameBox = $null } } catch {} })
+$Pop.Add_Closed({ $script:dnOpen = $false; try { $Pop.Placement = 'Top' } catch {}; try { $Pop.StaysOpen = $false } catch {} })
 function Show-Menu($anchor) {
   if (Pop-Again ('tr' + $anchor.GetHashCode())) { return }
   $script:popMode = 'tr'; $script:fontOpen = $false
@@ -2089,13 +2143,30 @@ function Tab-Row($key, $label, $col, $tip) {
 function Tab-Grp([string]$text) {
   $g = TB $text 10.5 $MUTED; $g.Margin = New-Object System.Windows.Thickness(0, 6, 0, 3); [void]$popS.Children.Add($g)
 }
-function Tab-NameEnd($tbx, [bool]$back) {
-  if (-not $tbx -or $tbx.Tag.done) { return }
-  $tbx.Tag.done = $true
-  try { Set-CTabLabel ([string]$tbx.Tag.k) ([string]$tbx.Text) $false } catch {}
-  try { [FTR]::NoActivate($script:hwnd, $true) } catch {}
-  try { $Pop.StaysOpen = $false } catch {}
-  if ($back -and -not $state.inputOn) { try { $w = [FTR]::FindWow(); if ($w -ne [IntPtr]::Zero) { [FTR]::Focus($w) } } catch {} }
+$script:tabRen = $null
+function Tab-Rename([string]$k) {
+  $m = $Medals[$k]; if (-not $m -or $script:tabRen) { return }
+  $tb = New-Object System.Windows.Controls.TextBox; $tb.Width = 50; $tb.Height = 22; $tb.MaxLength = 4; $tb.Text = (Tab-Label $k); $tb.FontSize = 11.5; $tb.FontFamily = $m.text.FontFamily
+  $tb.Foreground = Br '#FFFFE7B0'; $tb.CaretBrush = Br '#FFFFE7B0'; $tb.Background = Br '#FF0C0C0D'; $tb.BorderBrush = Br '#FFB98E5F'; $tb.BorderThickness = New-Object System.Windows.Thickness(1)
+  $tb.HorizontalContentAlignment = 'Center'; $tb.VerticalContentAlignment = 'Center'; $tb.Padding = New-Object System.Windows.Thickness(0); $tb.VerticalAlignment = 'Center'
+  $tb.Tag = @{ k = $k; done = $false; m = $m }
+  $tb.Add_KeyDown({ param($snd, $e) if ($e.Key -eq 'Return') { Tab-RenEnd $snd $true; $e.Handled = $true } elseif ($e.Key -eq 'Escape') { Tab-RenEnd $snd $false; $e.Handled = $true } })
+  $tb.Add_LostKeyboardFocus({ param($snd, $e) Tab-RenEnd $snd $true })
+  $m.text.Visibility = 'Hidden'
+  [void]$m.root.Children.Add($tb)
+  $script:tabRen = $tb
+  try { [FTR]::NoActivate($script:hwnd, $false); [FTR]::Focus($script:hwnd); $win.Activate() | Out-Null } catch {}
+  [void]$win.Dispatcher.BeginInvoke([Action]{ try { $script:tabRen.Focus() | Out-Null; [System.Windows.Input.Keyboard]::Focus($script:tabRen) | Out-Null; $script:tabRen.SelectAll() } catch {} }, [System.Windows.Threading.DispatcherPriority]::Input)
+}
+function Tab-RenEnd($tb, [bool]$save) {
+  if (-not $tb -or $tb.Tag.done) { return }
+  $tb.Tag.done = $true
+  $m = $tb.Tag.m; $v = [string]$tb.Text
+  try { $m.root.Children.Remove($tb) } catch {}
+  $m.text.Visibility = 'Visible'
+  $script:tabRen = $null
+  if ($save) { try { Set-CTabLabel ([string]$tb.Tag.k) $v $false } catch { Log "탭 이름: $_" } }
+  if (-not $state.inputOn) { try { [FTR]::NoActivate($script:hwnd, $true); $w = [FTR]::FindWow(); if ($w -ne [IntPtr]::Zero) { [FTR]::Focus($w) } } catch {} }
 }
 function Build-TabMenu {
   $popS.Children.Clear(); $popS.Width = [double]::NaN
@@ -2107,21 +2178,14 @@ function Build-TabMenu {
   if ($isC) {
     $nb = New-Object System.Windows.Controls.Border; $nb.CornerRadius = New-Object System.Windows.CornerRadius(6); $nb.BorderThickness = New-Object System.Windows.Thickness(1); $nb.BorderBrush = Br '#FFB98E5F'; $nb.Background = Br '#FF0C0C0D'; $nb.Margin = New-Object System.Windows.Thickness(10, 0, 0, 0); $nb.Padding = New-Object System.Windows.Thickness(6, 1, 6, 1); $nb.VerticalAlignment = 'Center'
     $nsp = New-Object System.Windows.Controls.StackPanel; $nsp.Orientation = 'Horizontal'
-    $tbx = New-Object System.Windows.Controls.TextBox; $tbx.Width = 64; $tbx.MaxLength = 4; $tbx.Background = $null; $tbx.BorderThickness = New-Object System.Windows.Thickness(0); $tbx.Foreground = Br '#FFFFE7B0'; $tbx.CaretBrush = Br '#FFFFE7B0'; $tbx.FontSize = 12; $tbx.VerticalAlignment = 'Center'
-    $tbx.Text = (Tab-Label $k); $tbx.Tag = @{ k = $k; done = $false }
-    $tbx.Add_PreviewMouseLeftButtonDown({ param($snd, $e)
-      try { $Pop.StaysOpen = $true } catch {}
-      try { [FTR]::NoActivate($script:hwnd, $false); [FTR]::Focus($script:hwnd); $win.Activate() | Out-Null } catch {}
-      $snd.Tag.done = $false
-      if (-not $snd.IsKeyboardFocusWithin) { $snd.Focus() | Out-Null; $snd.SelectAll(); $e.Handled = $true } })
-    $tbx.Add_KeyDown({ param($snd, $e) if ($e.Key -eq 'Return' -or $e.Key -eq 'Escape') { Tab-NameEnd $snd $true; $e.Handled = $true } })
-    $tbx.Add_LostKeyboardFocus({ param($snd, $e) Tab-NameEnd $snd $false })
-    $script:tabNameBox = $tbx
+    $tbx = TB (Tab-Label $k) 12 (Br '#FFFFE7B0'); $tbx.Width = 64; $tbx.VerticalAlignment = 'Center'
+    $nb.Cursor = [System.Windows.Input.Cursors]::IBeam; $nb.Tag = $k
+    $nb.Add_MouseLeftButtonDown({ param($snd, $e) $e.Handled = $true })
+    $nb.Add_MouseLeftButtonUp({ param($snd, $e) $e.Handled = $true; $Pop.IsOpen = $false; try { Tab-Rename ([string]$snd.Tag) } catch { Log "탭 이름: $_" } })
     [void]$nsp.Children.Add($tbx)
     $pen = TB ([string][char]0x270E + ' 이름') 10 $MUTED; $pen.VerticalAlignment = 'Center'; $pen.IsHitTestVisible = $false; $pen.Margin = New-Object System.Windows.Thickness(4, 0, 0, 0); [void]$nsp.Children.Add($pen)
     $nb.Child = $nsp; [void]$hd.Children.Add($nb)
   } else {
-    $script:tabNameBox = $null
     $hc = New-Object System.Windows.Controls.Border; $hc.CornerRadius = New-Object System.Windows.CornerRadius(8); $hc.Background = Br '#2EB98E5F'; $hc.Padding = New-Object System.Windows.Thickness(7, 1, 7, 1); $hc.Margin = New-Object System.Windows.Thickness(8, 0, 0, 0); $hc.VerticalAlignment = 'Center'
     $hc.Child = (TB ((Tab-Label $k) + ' 탭만') 10.5 (Br '#FFE3C39A')); [void]$hd.Children.Add($hc)
   }
@@ -3516,10 +3580,12 @@ function Kr-Chan($cname) { return ([string]$cname) -match '(?i)(^|[^a-z])(krus|k
 function Och-On($k, $base) { if ($S.tr.ContainsKey($k)) { return [bool]$S.tr[$k] }; if (Kr-Chan $base) { return $false }; return [bool]$S.tr['otherch'] }
 function Tr-Key($t, $cname) { $c = TrCat $t $cname; if ($c -eq 'otherch') { $b = [string](Cen-ChBase $cname); $k = 'och:' + $b.ToLower(); if ($S.tr.ContainsKey($k) -or (Kr-Chan $b)) { return $k } }; return $c }
 function Tr-Out($tg) { if ($tg -and $tg.t -eq 'LINK') { return $false }; return ((-not [bool]$S.pause) -and [bool]$S.tr[(Tr-Key $tg.t $tg.cname)]) }
+function Voice-Pri { return ($VoiceOK -and [bool]$S.voice) }
+function Vtr-On([string]$k) { if (-not ($S.vtr -is [hashtable])) { return $false }; return [bool]$S.vtr[$k] }
 function Want-Tr($rec) {
   if ($S.pause) { return $false }
   $c = Tr-Key $rec.t $rec.cname
-  if ($VoiceOK -and [bool]$S.voice -and $c -notin @('say', 'party', 'raid', 'inst', 'whisper')) { return $false }
+  if (Voice-Pri) { if ($c -notin @('say', 'party', 'raid', 'inst', 'whisper', 'guild')) { return (Vtr-On $c) } }
   return [bool]$S.tr[$c]
 }
 function In-Way($rec) { return 'in' }
@@ -4000,6 +4066,7 @@ function Handle($line) {
     'L' { Lfg-Show $f }
     'W' { try { Sync-Game } catch {}; $script:phSent = 0; Game-Cmd '/ntchat hi' }
     'F' {
+      if (-not ([string]$f[1] -match '^-?\d+$' -and [string]$f[2] -match '^-?\d+$' -and [string]$f[3] -match '^-?\d+$')) { return }
       $Feed.geo = @{ x = [int]$f[1]; y = [int]$f[2]; w = [int]$f[3]; s = [double]::Parse($f[4], [Globalization.CultureInfo]::InvariantCulture); edit = ($f[5] -eq '1'); h = $(if ($f.Count -gt 6 -and $f[6]) { [int]$f[6] } else { 0 }); mv = ($f.Count -gt 9 -and [string]$f[9] -eq '1') }
       $fHold = ([DateTime]::Now -lt $script:feedHold)
       if ($f.Count -gt 7 -and $f[7] -and -not $fHold) { $gm = [string]$f[7]; if ($script:maskWant -and ((@($gm.Trim('-').ToCharArray() | Sort-Object) -join '') -ne (@(([string]$script:maskWant).Trim('-').ToCharArray() | Sort-Object) -join '')) -and ([DateTime]::Now - $script:maskAt).TotalSeconds -lt 30) { } else { $script:maskWant = $null; $Feed.mask = $gm } }
@@ -5128,7 +5195,8 @@ function Place-Win {
   [System.Windows.Controls.Canvas]::SetLeft($TrM.root, $Panel.Width - 52)
   try { [System.Windows.Controls.Canvas]::SetLeft($FrB.root, $Panel.Width - 76) } catch {}
   try { [System.Windows.Controls.Canvas]::SetLeft($LkB.root, $Panel.Width - 28) } catch {}
-  [System.Windows.Controls.Canvas]::SetLeft($TrLab, $Panel.Width - 84 - $TrLab.ActualWidth)
+  [System.Windows.Controls.Canvas]::SetLeft($TrLab, $Panel.Width - $(if ($script:vhpOn) { 108 } else { 84 }) - $TrLab.ActualWidth)
+  try { [System.Windows.Controls.Canvas]::SetLeft($VHp, $Panel.Width - 100) } catch {}
   try { Place-Plus } catch {}
   $topPx = [int](($TOP + $script:tipU) * $g.s)
   $key = "$($cr[0]),$($cr[1]),$($g.x),$($g.y),$($g.w),$($g.h)"
@@ -6527,7 +6595,7 @@ function Bar-VPaint {
   if ([bool]$S.voice -and -not [bool]$S.pause) {
     $Bar.vDot.Fill = Br '#FF6FE08A'
     $g = New-Object System.Windows.Media.Effects.DropShadowEffect; $g.Color = [System.Windows.Media.Color]::FromRgb(0x6F, 0xE0, 0x8A); $g.ShadowDepth = 0; $g.BlurRadius = 8; $g.Opacity = 0.9; $Bar.vDot.Effect = $g
-    $Bar.vT.Foreground = Br '#FFF3E2B3'; $Bar.vh.ToolTip = '디스코드 음성 번역 · 켜짐 (공개·거래 등 채널 대화는 원문 그대로 · 클릭 = 끄기)'
+    $Bar.vT.Foreground = Br '#FFF3E2B3'; $Bar.vh.ToolTip = '디스코드 음성 번역 · 켜짐 (채널은 켠 것만 번역 · 클릭 = 끄기)'
   } else {
     $Bar.vDot.Fill = Br '#FF4A4D55'; $Bar.vDot.Effect = $null
     $Bar.vT.Foreground = Br '#FF8C7A52'
@@ -6587,7 +6655,7 @@ function Sig-Diag {
 }
 function Bar-Sig {
   if (-not $Bar.hubT) { return }
-  $bad = (-not [bool]$S.pause) -and ([FTR]::Packets -eq 0)
+  $bad = (-not [bool]$S.pause) -and (([FTR]::Packets -eq 0) -or ([FTR]::Drops -gt 20 -and [FTR]::Drops * 2 -gt [FTR]::Packets))
   if ($bad) { if (-not $Bar.sigAt) { $Bar.sigAt = [DateTime]::Now } } else { $Bar.sigAt = $null }
   $show = $bad -and (([DateTime]::Now - $Bar.sigAt).TotalSeconds -gt 90)
   if ($show) {
@@ -7135,7 +7203,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30541
+$APPV = 30542
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -8497,7 +8565,7 @@ $Main.Add_Tick({
       $hov = ($c[0] -ge $p0.X -and $c[0] -le $p1.X -and $c[1] -ge $p0.Y -and $c[1] -le $p1.Y)
       if ($hov -and -not $state.hover -and -not $script:uiDrag -and -not $script:tdrag -and ((([FTRK.Keys]::GetAsyncKeyState(0x01) -band 0x8000) -ne 0) -or (([FTRK.Keys]::GetAsyncKeyState(0x02) -band 0x8000) -ne 0))) { $hov = $false }
     }
-    $inUse = ($state.inputOn -and -not $CIn.on) -or [bool]$script:uiDrag
+    $inUse = ($state.inputOn -and -not $CIn.on) -or [bool]$script:uiDrag -or [bool]$script:tabRen
     $lmb = (([FTRK.Keys]::GetAsyncKeyState(0x01) -band 0x8000) -ne 0)
     $pz = $null; if ($show -and $hov -and -not $script:mir) { $pz = Pass-Zone }
     if ($pz -and $lmb -and -not $script:lmbPrev -and (([FTRK.Keys]::GetAsyncKeyState(0x11) -band 0x8000) -eq 0)) { Mir-Begin $pz }
@@ -8528,6 +8596,7 @@ $Main.Add_Tick({
     $ctv = $(if ($pass) { $true } else { -not ($hov -or $inUse -or (Tip-Hit)) })
     if ($hov -ne $state.hover -or $inUse -ne $state.inUse -or $ctv -ne $state.ctv) { $state.hover = $hov; $state.inUse = $inUse; $state.ctv = $ctv; [FTR]::ClickThrough($script:hwnd, $ctv) }
     try { UW-Tick $show } catch { Log "떨어진 창 타이머: $_" }
+    if (((Voice-Pri) -and -not [bool]$S.pause) -ne [bool]$script:vhpOn) { try { Vhp-Paint } catch {} }
     $want = ($hov -or $inUse -or $Pop.IsOpen)
     if ($want) { $state.idle = 0 } else { $state.idle += 0.05 }
     $target = $(if ($want -or $S.chromeKeep) { 1.0 } elseif ($state.idle -gt 4) { 0.0 } else { 1.0 })
@@ -8618,7 +8687,7 @@ if ($script:hubOn) {
         Remove-Item -LiteralPath $v -Force -ErrorAction SilentlyContinue
         if ($VoiceOK -and $want -ne [bool]$S.voice) { $S.voice = $want; try { [FTRVoice]::Enabled = $want } catch {}; Save-Cfg; try { Bar-VPaint } catch {}; Log ('도우미에서 음성 번역 ' + $(if ($want) { '켬' } else { '끔' })) }
       }
-      $sb = (-not [bool]$S.pause) -and ([FTR]::Packets -eq 0)
+      $sb = (-not [bool]$S.pause) -and (([FTR]::Packets -eq 0) -or ([FTR]::Drops -gt 20 -and [FTR]::Drops * 2 -gt [FTR]::Packets))
       if ($sb) { if (-not $script:hubSigAt) { $script:hubSigAt = [DateTime]::Now } } else { $script:hubSigAt = $null }
       $sg = $sb -and (([DateTime]::Now - $script:hubSigAt).TotalSeconds -gt 90)
       if ($sg -and -not $script:hubSigBad) { $script:hubSigBad = $true; try { Sig-Diag } catch { Log "신호 진단: $_" } } elseif (-not $sg) { $script:hubSigBad = $false }
