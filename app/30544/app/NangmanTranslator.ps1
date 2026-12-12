@@ -7203,7 +7203,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30543
+$APPV = 30544
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -8534,6 +8534,7 @@ $Main.Add_Tick({
     if ($fg -eq $wow -or $mineFg) { if ($script:awayAt -and ([DateTime]::Now - $script:awayAt).TotalSeconds -ge 2) { $script:catchUntil = [DateTime]::Now.AddSeconds(10) }; $script:awayAt = $null } elseif (-not $script:awayAt) { $script:awayAt = [DateTime]::Now }
     if ($wow -ne $script:lastWowH) { $script:lastWowH = $wow; $script:placed = ''; $script:lastFollow = [DateTime]::MinValue }
     $live = [FTR]::SincePacket() -lt 40000
+    $sp0 = [FTR]::SincePacket(); if ([FTR]::Packets -gt 0 -and $sp0 -gt 15000 -and $wow -ne [IntPtr]::Zero -and $fg -eq $wow -and -not $state.off) { if (-not $script:stallDiag) { $script:stallDiag = $true; Log ('게임 신호 끊김: ' + [int]($sp0 / 1000) + '초째 없음 · 받은 신호 ' + [FTR]::Packets + ' · 놓침 ' + [FTR]::Drops); try { Sig-Diag } catch { Log "신호 진단: $_" } } } elseif ($sp0 -lt 3000) { $script:stallDiag = $false }
     $show = $live -and (In-Game $fg $wow) -and (-not $state.off -or ([bool]$state.bgOcr -and [bool]$S.chatDual)) -and $state.geo -and $wow -ne [IntPtr]::Zero -and ($fg -eq $wow -or $fg -eq $script:hwnd -or $mineFg -or $state.inputOn -or $Pop.IsOpen)
     if ($show) {
       if ($win.Visibility -ne 'Visible') { $script:placed = ''; try { [void][FTR]::FollowDesktop($script:hwnd, $wow); Place-Win; $script:lastFollow = [DateTime]::Now } catch {}; $win.Visibility = 'Visible' }

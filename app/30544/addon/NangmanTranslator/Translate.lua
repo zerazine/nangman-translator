@@ -469,16 +469,27 @@ do local pe = CreateFrame("Frame") pe:RegisterEvent("PLAYER_ENTERING_WORLD") pca
 NT.infoNow = function() infoAt = 0 end
 NT.feedNow = function() T.lastFeed = nil end
 local drv = CreateFrame("Frame")
-NT.onUpdate(drv, function(_, el)
+local errAt = {}
+local function guard(tag, fn, ...)
+  local ok, er = pcall(fn, ...)
+  if ok then return end
   local now = GetTime()
-  if #pendLines > 0 then
-    for _, l in ipairs(pendLines) do
+  if now - (errAt[tag] or -60) < 30 then return end
+  errAt[tag] = now
+  push("ER", tag, tostring(er):sub(1, 180))
+end
+local function lines(now)
+  local pl = pendLines
+  pendLines = {}
+  for _, l in ipairs(pl) do
+    guard("S", function()
       local id = playerLineID(l[1])
       if not (id and seenIDs[id]) then push("S", l[2] .. catFor(l[1], now), l[1]) end
-    end
-    pendLines = {}
-    for id, at in pairs(seenIDs) do if now - at > 5 then seenIDs[id] = nil end end
+    end)
   end
+  for id, at in pairs(seenIDs) do if now - at > 5 then seenIDs[id] = nil end end
+end
+local function slow(now, el)
   tick = tick + el
   if tick > 1 then
     tick = 0
@@ -492,10 +503,15 @@ NT.onUpdate(drv, function(_, el)
       push("F", a, b, c, d, e, h, m, z or "13", mv or "0", fon)
     end
   end
-  fake(now)
-  if now > (T.replayAt or 0) then T.replayAt = now + 30 replay(now) end
+end
+NT.onUpdate(drv, function(_, el)
+  local now = GetTime()
+  if #pendLines > 0 then guard("L", lines, now) end
+  guard("T", slow, now, el)
+  guard("K", fake, now)
+  if now > (T.replayAt or 0) then T.replayAt = now + 30 guard("R", replay, now) end
   if strip then pump(now) end
-  applyHide()
+  guard("H", applyHide)
 end)
 
 local function look() if NT.btnLook then pcall(NT.btnLook) end end
