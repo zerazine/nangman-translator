@@ -1,12 +1,12 @@
 {
- "v": 30545,
+ "v": 30546,
  "ver": "3.05",
- "date": "2026-12-12",
+ "date": "2026-12-13",
  "files": [
   {
    "p": "app/NangmanTranslator.ps1",
-   "sha256": "d52c5c8eecf8ef47af4c15a916996664e44382a8e7262bf2d425811e2c8898e1",
-   "size": 718420
+   "sha256": "402232c8ce2f2d1e95d884a169dad0e827008a2b9367e77c33c09fcb1462275a",
+   "size": 718586
   },
   {
    "p": "app/obs.html",

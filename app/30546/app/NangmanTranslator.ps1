@@ -1677,8 +1677,9 @@ function Sx-Do($t) {
     'engi' { $script:engView = [int]$t.v; Eng-Re; return }
     'engshow' { Eng-View $false; return }
     'engtoday' { $script:engHist = 0; $script:engView = -1; Eng-Re; return }
+    'englist' { $script:engView = -1; Eng-Re; return }
     'engtog' { $S.engOff = -not [bool]$S.engOff; Save-Cfg; TrSt-Push $false; if ($S.engOff) { $Pop.IsOpen = $false } else { Eng-Re }; return }
-    'engnav' { $c0 = @((Eng-Cur).items | Where-Object { $_ }).Count; if ($c0 -gt 0) { $script:engView = (($script:engView + [int]$t.v) % $c0 + $c0) % $c0 }; Eng-Re; return }
+    'engnav' { $c0 = @((Eng-Cur).items | ForEach-Object { $_ } | Where-Object { $_ }).Count; if ($c0 -gt 0) { $script:engView = (($script:engView + [int]$t.v) % $c0 + $c0) % $c0 }; Eng-Re; return }
     'engday' { $script:engHist++; $script:engView = -1; Eng-Re; return }
     'vcen' { $S.voiceCen = -not ($S.voiceCen -ne $false); Save-Cfg }
     'lkcen' { $S.lkCen = -not ($S.lkCen -ne $false); Save-Cfg }
@@ -3671,7 +3672,7 @@ try {
   }
 } catch { Log "영어 카드 읽기: $_" }
 $script:engSeen = New-Object 'System.Collections.Generic.HashSet[string]'; foreach ($x0 in $EngDB.seen) { [void]$script:engSeen.Add([string]$x0) }
-foreach ($h0 in @($EngDB.hist | Where-Object { $_ })) { foreach ($i0 in @($h0.items)) { if ($i0 -and $i0.k) { [void]$script:engSeen.Add([string]$i0.k) } } }
+foreach ($h0 in @($EngDB.hist | Where-Object { $_ })) { foreach ($i0 in @($h0.items | ForEach-Object { $_ })) { if ($i0 -and $i0.k) { [void]$script:engSeen.Add([string]$i0.k) } } }
 $script:engSaveAt = [DateTime]::MinValue; $script:engChkAt = [DateTime]::MinValue; $script:engCard = $null; $script:engView = -1; $script:engHist = 0
 function Eng-Save {
   try {
@@ -3683,7 +3684,7 @@ function Eng-Save {
 function Eng-Day {
   $d = [DateTime]::Now.ToString('yyyy-MM-dd')
   if ([string]$EngDB.day -ne $d) {
-    try { $od = [string]$EngDB.day; if ($od -and $EngDB.items.Count -gt 0) { $hs = @($EngDB.hist | Where-Object { $_ }); if (@($hs | Where-Object { [string]$_.day -eq $od }).Count -eq 0) { $its = @(Eng-Pick); if ($its.Count -gt 0) { foreach ($i0 in $its) { [void]$script:engSeen.Add([string]$i0.k) }; $EngDB.hist = @(@(@{ day = $od; lines = [int]$EngDB.lines; items = $its }) + $hs | Select-Object -First 30); $script:engPush = $true } } } } catch { Log "지난 카드 저장: $_" }
+    try { $od = [string]$EngDB.day; if ($od -and $EngDB.items.Count -gt 0) { $hs = @($EngDB.hist | Where-Object { $_ }); if (@($hs | Where-Object { [string]$_.day -eq $od }).Count -eq 0) { $its = Eng-Pick; if ($its.Count -gt 0) { foreach ($i0 in $its) { [void]$script:engSeen.Add([string]$i0.k) }; $EngDB.hist = @(@(@{ day = $od; lines = [int]$EngDB.lines; items = $its }) + $hs | Select-Object -First 30); $script:engPush = $true } } } } catch { Log "지난 카드 저장: $_" }
     $EngDB.day = $d; $EngDB.lines = 0; $EngDB.items = @{}; $script:engCard = $null
     if ($script:engPush) { $script:engPush = $false; Eng-Save }
   }
@@ -3792,7 +3793,7 @@ function Eng-Days {
   $today = Eng-Day
   $hs = @($EngDB.hist | Where-Object { $_ })
   $L = New-Object System.Collections.ArrayList
-  if (-not ($hs.Count -gt 0 -and [string]$hs[0].day -eq $today)) { [void]$L.Add(@{ day = $today; lines = [int]$EngDB.lines; items = @(Eng-Pick); live = $true }) }
+  if (-not ($hs.Count -gt 0 -and [string]$hs[0].day -eq $today)) { [void]$L.Add(@{ day = $today; lines = [int]$EngDB.lines; items = (Eng-Pick); live = $true }) }
   foreach ($h in $hs) { [void]$L.Add($h) }
   return , $L
 }
@@ -3869,7 +3870,7 @@ function Eng-Foot([object[]]$pills) {
 function Build-Eng {
   $popS.Children.Clear(); $popS.Width = 360
   $hn = 1; if (-not $script:engSample) { $dd = Eng-Days; $hn = $dd.Count }
-  $c = Eng-Cur; $its = @($c.items | Where-Object { $_ }); $n = $its.Count; $isT = ($c.sample -or [string]$c.day -eq (Eng-Day))
+  $c = Eng-Cur; $its = @($c.items | ForEach-Object { $_ } | Where-Object { $_ }); $n = $its.Count; $isT = ($c.sample -or [string]$c.day -eq (Eng-Day))
   if ($script:engView -ge $n) { $script:engView = -1 }
   $hd = New-Object System.Windows.Controls.DockPanel; $hd.LastChildFill = $false; $hd.Margin = New-Object System.Windows.Thickness(0, 0, 0, 8)
   $x = TB ([string][char]0x00D7) 18 (Br '#FFA3A3A3'); $x.VerticalAlignment = 'Center'; $x.Padding = New-Object System.Windows.Thickness(6, 0, 2, 2); [System.Windows.Controls.DockPanel]::SetDock($x, 'Right'); Sx-Click $x @{ kind = 'close' }; [void]$hd.Children.Add($x)
@@ -3938,7 +3939,7 @@ function Build-Eng {
   if ($it.sko) { $sk = TB ([string]$it.sko) 11.5 $SUBC; $sk.TextWrapping = 'Wrap'; $sk.Margin = New-Object System.Windows.Thickness(0, 3, 0, 0); [void]$qs.Children.Add($sk) }
   $mt = TB $(if ($c.sample) { '[{0}] {1}' -f $it.ch, $it.who } else { '[{0}] {1} · {2} · 번역기 번역' -f $it.ch, $it.who, $it.at }) 10 $MUTED; $mt.Margin = New-Object System.Windows.Thickness(0, 4, 0, 0); [void]$qs.Children.Add($mt)
   $q.Child = $qs; [void]$popS.Children.Add($q)
-  Eng-Foot @((Eng-Pill ([string][char]0x2039 + ' 이전') @{ kind = 'engnav'; v = -1 }), (Eng-Pill ('다음 ' + [string][char]0x203A) @{ kind = 'engnav'; v = 1 }))
+  Eng-Foot @((Eng-Pill '목록' @{ kind = 'englist' }), (Eng-Pill ([string][char]0x2039 + ' 이전') @{ kind = 'engnav'; v = -1 }), (Eng-Pill ('다음 ' + [string][char]0x203A) @{ kind = 'engnav'; v = 1 }))
   $dp = New-Object System.Windows.Controls.StackPanel; $dp.Orientation = 'Horizontal'; $dp.HorizontalAlignment = 'Center'; $dp.Margin = New-Object System.Windows.Thickness(0, 8, 0, 0)
   for ($j = 0; $j -lt $n; $j++) { $dot = New-Object System.Windows.Controls.Border; $dot.Height = 5; $dot.Width = $(if ($j -eq $i) { 14 } else { 5 }); $dot.CornerRadius = New-Object System.Windows.CornerRadius(2.5); $dot.Margin = New-Object System.Windows.Thickness(2, 0, 2, 0); $dot.Background = $(if ($j -eq $i) { $GOLD } else { Br '#40FFFFFF' }); [void]$dp.Children.Add($dot) }
   [void]$popS.Children.Add($dp)
@@ -7203,7 +7204,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30545
+$APPV = 30546
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
