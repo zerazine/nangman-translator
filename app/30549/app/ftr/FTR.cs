@@ -644,7 +644,7 @@ public static class Diag {
 
     Dictionary<string, string> d; DateTime at;
     lock (lk) { d = g; at = gAt; }
-    if (at == DateTime.MinValue) C(o, S2, "번역기 애드온", 2, "정보 없음", "와우에서 /reload 하거나 /낭만진단 을 입력하면 들어와요");
+    if (at == DateTime.MinValue) C(o, S2, "번역기 애드온", 2, "정보 없음", "와우를 완전히 껐다 켠 뒤 /낭만진단 을 입력하면 들어와요 (/reload 로는 새 파일이 안 읽혀요)");
     else {
       C(o, S2, "번역기 애드온", 0, "켜짐 · 버전 " + (G(d, "v") ?? "?") + " · " + at.ToString("HH:mm") + " 받음", null);
       string cv = G(d, "cv");
@@ -661,6 +661,11 @@ public static class Diag {
       else C(o, S2, "UI 배율", 0, "해상도에 맞음", null);
     }
 
+    string bErr = H(inf, "bgErr"), bOn = H(inf, "bgOn"), bRun = H(inf, "bgRun"), bR = H(inf, "bgR"), bS = H(inf, "bgS"), bL = H(inf, "bgL");
+    if (bErr == "none") C(o, S2, "전장 글자 읽기", 1, "윈도우 글자 인식 없음", "윈도우에 글자 인식(OCR) 기능이 없어서 전장 대화를 못 읽어요\n윈도우 설정 → 시간 및 언어 → 언어 및 지역 → 한국어 옆 ··· → 언어 옵션 → 광학 문자 인식 설치");
+    else if (bErr.Length > 0) C(o, S2, "전장 글자 읽기", 1, "오류", bErr);
+    else if (bOn == "True" && bRun == "True" && bR == "0") C(o, S2, "전장 글자 읽기", 1, "읽은 줄 없음", "전장 안인데 대화창 글자를 하나도 못 읽고 있어요\n대화창 글꼴을 바꾸는 애드온을 끄거나 대화창 글씨를 조금 키워 보세요 · [문의용 복사]로 보내 주시면 확인해 드려요");
+    else if (bOn == "True" || (bR.Length > 0 && bR != "0")) C(o, S2, "전장 글자 읽기", 0, "최근 5분 " + bR + "줄 읽음 · " + bS + "줄 번역" + (bL.Length > 0 ? " · 마지막: " + bL : ""), null);
     string eng = H(inf, "eng"), et = H(inf, "engTxt");
     if (eng == "ok") C(o, S3, "번역 엔진", 0, et.Length > 0 ? et : "켜짐", null);
     else if (eng == "key") C(o, S3, "번역 엔진", 1, "AI 키 없음", "톱니 → 외부 API 번역에서 AI 키를 등록해 주세요");

@@ -268,6 +268,7 @@ NT.onEvent(ev, function(_, e, msg, sender, ...)
     return
   end
   if secret(msg) or secret(sender) then return end
+  if NT.bgTesting and NT.bgTesting() and (CKEY[e] == "party" or CKEY[e] == "raid" or CKEY[e] == "inst" or CKEY[e] == "say") then return end
   if not NT.feedEnabled() and not test then return end
   if NT.chatNativeOff and NT.chatNativeOff() and not test then return end
   if NT.centerOn then if not NT.centerOn(CKEY[e]) then return end

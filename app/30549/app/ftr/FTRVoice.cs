@@ -63,6 +63,10 @@ public static class FTRVoice {
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out FVRect r);
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
   public static volatile string WinInfo = "";
   static Dictionary<uint, bool> lcIds = new Dictionary<uint, bool>();
   static int idsAt = -100000;
@@ -215,7 +219,7 @@ public static class FTRVoice {
     try {
       Process[] ps = Process.GetProcessesByName("LiveCaptions");
       if (ps.Length == 0) {
-        Process.Start("LiveCaptions.exe"); startedLC = true; Status = "라이브 캡션 켜는 중";
+        Launch(); startedLC = true; Status = "라이브 캡션 켜는 중";
         return false;
       }
       foreach (Process p in ps) p.Dispose();
@@ -440,10 +444,40 @@ public static class FTRVoice {
     }
   }
 
+  static IntPtr fgBack = IntPtr.Zero;
+  static int fgUntil;
+  static string ProcOf(IntPtr h) {
+    uint pid; GetWindowThreadProcessId(h, out pid);
+    if (pid == 0) return "";
+    try { using (Process p = Process.GetProcessById((int)pid)) return p.ProcessName; } catch { return ""; }
+  }
+  static bool IsLc(IntPtr h) { return ProcOf(h) == "LiveCaptions"; }
+  static string fgSeen = "";
+  static void Launch() {
+    IntPtr f = GetForegroundWindow();
+    if (!ShowLC && f != IntPtr.Zero && !IsLc(f)) { fgBack = f; fgUntil = Environment.TickCount + 15000; fgSeen = ProcOf(f); }
+    Process.Start("LiveCaptions.exe");
+  }
+  static void GuardFg() {
+    if (fgBack == IntPtr.Zero) return;
+    if (ShowLC || unchecked(Environment.TickCount - fgUntil) > 0) { fgBack = IntPtr.Zero; return; }
+    IntPtr f = GetForegroundWindow();
+    if (f == IntPtr.Zero || f == fgBack) return;
+    string pn = ProcOf(f);
+    if (pn != fgSeen) { fgSeen = pn; LastError = "캡션 켜는 중 앞창: " + pn; }
+    if (pn != "LiveCaptions") return;
+    uint pid; uint t = GetWindowThreadProcessId(f, out pid), me = GetCurrentThreadId();
+    bool att = t != 0 && t != me && AttachThreadInput(me, t, true);
+    bool ok = SetForegroundWindow(fgBack);
+    if (att) AttachThreadInput(me, t, false);
+    if (!ok) LastError = "캡션 앞창 되돌리기 실패";
+  }
+
   static void Loop() {
     int lastScan = 0;
     while (true) {
       try {
+        GuardFg();
         bool on = Enabled && (AnyAudio || AppRunning0());
         if (!on) {
           if (lcText != null || startedLC) { if (appGoneTick == 0) appGoneTick = Environment.TickCount; if ((!Enabled && !KeepLC) || unchecked(Environment.TickCount - appGoneTick) > 30000) { StopLC(); } }

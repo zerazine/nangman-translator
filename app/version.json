@@ -1,12 +1,12 @@
 {
- "v": 30548,
+ "v": 30549,
  "ver": "3.05",
  "date": "2026-12-13",
  "files": [
   {
    "p": "app/NangmanTranslator.ps1",
-   "sha256": "e2a9c9dc3d35cd9609eab96311f33f88379dc4d09bccdb2d3949c98d248eee59",
-   "size": 723048
+   "sha256": "223625683003e78c9a28b4cf4c36f0e463a300b4e79ff30b73efd7853b4343b4",
+   "size": 723880
   },
   {
    "p": "app/obs.html",
@@ -35,13 +35,13 @@
   },
   {
    "p": "app/ftr/FTR.cs",
-   "sha256": "c29ada5c1d067ed9ed807273fb24e5dc03bc018cb1f122e34ace7284c3217c80",
-   "size": 49546
+   "sha256": "08b6952c969524d65a4e71832048b2f37f296580a86ecfb2afc4512bb5487ed7",
+   "size": 50696
   },
   {
    "p": "app/ftr/FTRVoice.cs",
-   "sha256": "ef8f6cf8aecc8f266c86f402c79bf9aeb4c26cabc3653a007a39766a77ec381f",
-   "size": 23197
+   "sha256": "0a6616dfb96423424d7d6541c1d68caa2783b5ecb008dc3233134b4ab4ed0c33",
+   "size": 24840
   },
   {
    "p": "app/ftr/GJ_Binggrae.ttf",
@@ -95,8 +95,8 @@
   },
   {
    "p": "addon/NangmanTranslator/Feed.lua",
-   "sha256": "08173f1ad2f6f684e3682b0fa6f61ccb69281291acd0694a66f3aa0f708e1eaa",
-   "size": 18835
+   "sha256": "8558a699ee599253ffa55f20c6001dd972a226c6186a8f4db58c68097bd04202",
+   "size": 18975
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator.toc",

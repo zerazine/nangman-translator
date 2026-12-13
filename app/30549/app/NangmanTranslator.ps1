@@ -5757,7 +5757,7 @@ function Sys-Note {
   }
   $dn = $null; try { $dn = [FTRD.Diag]::Note() } catch {}
   if ($dn) { return @{ k = $dn[0]; t1 = $dn[1]; t2 = $dn[2]; act = $true } }
-  if ($script:bgNoGeoAt -and ([DateTime]::Now - $script:bgNoGeoAt).TotalSeconds -gt 10) { $an = ''; try { $an = [FTRD.Diag]::ChatAddon() } catch {}; return @{ k = 'dg:bg'; t1 = '전장에서 기본 대화창이 안 보여요'; t2 = ($(if ($an) { $an + '이(가)' } else { '다른 애드온이' }) + ' 와우 기본 대화창을 숨겨서 전장 대화를 못 읽어요' + "`n" + '눌러서 [문의용 복사]로 알려 주시면 맞춰 고쳐 드려요'); act = $true } }
+  if ($script:bgNoGeoAt -and ([DateTime]::Now - $script:bgNoGeoAt).TotalSeconds -gt 20) { $an = ''; try { $an = [FTRD.Diag]::ChatAddon() } catch {}; return @{ k = 'dg:bg'; t1 = '전장에서 기본 대화창이 안 보여요'; t2 = ($(if ($an) { $an + '이(가)' } else { '다른 애드온이' }) + ' 와우 기본 대화창을 숨겨서 전장 대화를 못 읽어요' + "`n" + '눌러서 [문의용 복사]로 알려 주시면 맞춰 고쳐 드려요'); act = $true } }
   if (-not $b0 -or $b0.kind -ne 'ollama') { return $null }
   $e = ''; try { $e = Eng-Label } catch {}; if ($e -eq $b0.short) { $e = '' }
   $alt = $(if ($e) { '그동안은 ' + $e + ' 엔진으로 번역해요' } else { '' })
@@ -7216,7 +7216,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30548
+$APPV = 30549
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -7584,6 +7584,13 @@ function Diag-Info {
   if ($script:gemErr) { $h.err = ('외부 AI ' + [string]$script:gemErr) }
   try { if ([Stats]::VramTotalGB -gt 0) { $h.vramU = ([double][Stats]::VramUsedGB).ToString([Globalization.CultureInfo]::InvariantCulture); $h.vramT = ([double][Stats]::VramTotalGB).ToString([Globalization.CultureInfo]::InvariantCulture) } } catch {}
   $h.dict = [string]$S.dictDate
+  try {
+    $t5 = [DateTime]::Now.AddMinutes(-5)
+    $h.bgOn = [string][bool]$state.bgOcr; $h.bgRun = [string][bool]$BgO.on
+    $h.bgR = [string]@($script:bgRd | Where-Object { $_ -gt $t5 }).Count; $h.bgS = [string]@($script:bgSh | Where-Object { $_ -gt $t5 }).Count
+    $bl = [string]$script:bgLast; if ($bl.Length -gt 40) { $bl = $bl.Substring(0, 40) }; $h.bgL = $bl
+    if ($BgO.H) { $h.bgErr = [string]$BgO.H.err; $h.bgLang = [string]$BgO.H.lang }
+  } catch {}
   $ms = @(); foreach ($fn in @('NangmanTranslator.exe', 'dict.dat', 'ftr\FTR.cs')) { if (-not (Test-Path -LiteralPath (Join-Path $Dir $fn))) { $ms += $fn } }; $h.miss = ($ms -join ', ')
   return $h
 }
@@ -8021,6 +8028,7 @@ $BgOScript = {
     }
   } catch { $H.err = [string]$_ }
 }
+$script:bgRd = New-Object System.Collections.ArrayList; $script:bgSh = New-Object System.Collections.ArrayList; $script:bgLast = ''
 $BgO = @{ ps = $null; H = $null; dl = (New-Object System.Collections.ArrayList); cand = (New-Object System.Collections.ArrayList); last = (New-Object System.Collections.ArrayList); seen = (New-Object System.Collections.ArrayList); first = $true; on = $false; lastErr = '' }
 function Bg-OcrStart {
   if ($BgO.ps) { return }
@@ -8055,6 +8063,7 @@ function Bg-OcrShow($c) {
   if (($rec.t -eq 'INSTANCE_CHAT' -or (Feed-Want $rec)) -and -not ($dual -and [bool]$S.feedOff)) { try { $FL = Feed-Add $rec } catch {} }
   if ($WL -and $FL) { $WL.feed = $FL }
   Dbg ('전장 읽기 · ' + $c.who + ': ' + $p)
+  [void]$script:bgSh.Add([DateTime]::Now); while ($script:bgSh.Count -gt 300) { $script:bgSh.RemoveAt(0) }
   if (-not $FL -and -not $WL) { return }
   if ($c.ko) { return }
   $ck = 'bg|' + $p
@@ -8358,7 +8367,7 @@ function Bg-OcrTick {
   $BgO.H.rect = @{ x = [int]($cr[0] + $g.x); y = [int]($cr[1] + $g.y); w = [int][Math]::Max(50, $g.w); h = [int][Math]::Max(50, $g.h) }
   $BgO.H.run = $true; $BgO.on = $true
   $txt = $null; while ($BgO.H.q.TryDequeue([ref]$txt)) {
-    foreach ($l0 in ($txt -split "`n")) { $l1 = Strip-Ts $l0.Trim(); if ($l1.Length -lt 4) { continue }; $hit = $false; foreach ($s1 in $BgO.dl) { if ([FTRO.Ocr]::Sim([string]$s1, $l1) -ge 0.7) { $hit = $true; break } }; if ($hit) { continue }; [void]$BgO.dl.Add($l1); while ($BgO.dl.Count -gt 120) { $BgO.dl.RemoveAt(0) }; Dbg ('전장 줄 · ' + $l1) }
+    foreach ($l0 in ($txt -split "`n")) { $l1 = Strip-Ts $l0.Trim(); if ($l1.Length -lt 4) { continue }; $hit = $false; foreach ($s1 in $BgO.dl) { if ([FTRO.Ocr]::Sim([string]$s1, $l1) -ge 0.7) { $hit = $true; break } }; if ($hit) { continue }; [void]$BgO.dl.Add($l1); while ($BgO.dl.Count -gt 120) { $BgO.dl.RemoveAt(0) }; [void]$script:bgRd.Add([DateTime]::Now); while ($script:bgRd.Count -gt 300) { $script:bgRd.RemoveAt(0) }; $script:bgLast = $l1; Dbg ('전장 줄 · ' + $l1) }
     Bg-OcrParse $txt
   }
 }
