@@ -506,11 +506,13 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 
-public class Chk { public string Sec, Name, Val, Fix; public int S; }
+public class Chk { public string Sec, Name, Val, Fix, BtnText; public int S; public Action BtnAct; }
 
 public static class Diag {
   public static Func<Hashtable> Info;
   public static Action<string> Log;
+  public static Func<int> OcrEnState;
+  public static Action OcrEnInstall;
   static readonly object lk = new object();
   static Dictionary<string, string> g = new Dictionary<string, string>();
   static DateTime gAt = DateTime.MinValue;
@@ -601,7 +603,7 @@ public static class Diag {
 
   static string G(Dictionary<string, string> d, string k) { string v; return d.TryGetValue(k, out v) ? v : null; }
   static string H(Hashtable h, string k) { return h != null && h.ContainsKey(k) && h[k] != null ? h[k].ToString() : ""; }
-  static void C(List<Chk> o, string sec, string name, int s, string val, string fix) { o.Add(new Chk { Sec = sec, Name = name, S = s, Val = val, Fix = fix }); }
+  static Chk C(List<Chk> o, string sec, string name, int s, string val, string fix) { Chk c = new Chk { Sec = sec, Name = name, S = s, Val = val, Fix = fix }; o.Add(c); return c; }
 
   static Hashtable Inf() { try { Func<Hashtable> f = Info; return f != null ? f() : null; } catch (Exception e) { L("자가 진단 정보: " + e.Message); return null; } }
 
@@ -628,6 +630,10 @@ public static class Diag {
         else if (sigOk) C(o, S1, "화면 밝기 · 감마", 0, "자동 보정 중", null);
         else C(o, S1, "화면 밝기 · 감마", 1, "많이 바뀜", "와우 설정 → 그래픽에서 밝기·대비·감마를 기본값으로 돌려 주세요");
       }
+      int oe = 0; try { Func<int> f = OcrEnState; if (f != null) oe = f(); } catch { }
+      if (oe == 1) C(o, S1, "영어 글자 인식", 0, "설치됨 · 한+영 같이 읽기", null);
+      else if (oe == 3) C(o, S1, "영어 글자 인식", 2, "설치 중", null);
+      else if (oe == 2 || oe == 5) { Chk ce = C(o, S1, "영어 글자 인식", 1, "없음", "전장 영어 채팅이 깨질 수 있어요 · 설치하면 크게 줄어요"); ce.BtnText = "설치"; ce.BtnAct = delegate { Action a = OcrEnInstall; if (a != null) a(); Render(); }; }
       bool framed = false; try { framed = FTR.Framed(wow); } catch { }
       int pm = Primary(wow);
       string mon = pm == 1 ? "주 모니터" : pm == 0 ? "보조 모니터" : "모니터 ?";
@@ -757,13 +763,18 @@ public static class Diag {
       foreach (Chk c in o) if (c.Sec == sec) { cs.Add(c); if (c.S == 2) unk = true; }
       if (cs.Count == 0) continue;
       body.Children.Add(new TextBlock { Text = sec, FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = Br("#FF8C7A52"), FontFamily = new FontFamily("Malgun Gothic"), Margin = new Thickness(0, 12, 0, 2) });
-      if (bad == 0 && !unk) { body.Children.Add(Row("✓", "#FF7FD18B", sec == S1 ? "화면 색 · HDR · 모니터" : sec == S2 ? "번역기 애드온 · 가림 · 대화창 · UI 배율" : "엔진 · 그래픽 메모리 · 파일 · 사전", "정상")); continue; }
+      if (bad == 0 && !unk) { body.Children.Add(Row("✓", "#FF7FD18B", sec == S1 ? "화면 색 · HDR · 모니터 · 영어 인식" : sec == S2 ? "번역기 애드온 · 가림 · 대화창 · UI 배율" : "엔진 · 그래픽 메모리 · 파일 · 사전", "정상")); continue; }
       foreach (Chk c in cs) {
         body.Children.Add(Row(c.S == 1 ? "⚠" : c.S == 0 ? "✓" : "–", c.S == 1 ? "#FFF0B060" : c.S == 0 ? "#FF7FD18B" : "#FF6E6A60", c.Name, c.Val));
         if (c.Fix != null && c.S != 0) {
           Border fx = new Border { Background = Br("#FF1F1A13"), BorderBrush = Br(c.S == 1 ? "#FFE0B95A" : "#FF5A5246"), BorderThickness = new Thickness(3, 0, 0, 0), Padding = new Thickness(12, 7, 12, 8), Margin = new Thickness(24, 2, 0, 6) };
           TextBlock ft = T(c.Fix, 12, "#FFE6D3A8", false); ft.TextWrapping = TextWrapping.Wrap; ft.LineHeight = 19;
-          fx.Child = ft; body.Children.Add(fx);
+          if (c.BtnAct != null) {
+            StackPanel fp = new StackPanel(); fp.Children.Add(ft);
+            Border fb = Btn(c.BtnText ?? "설치", true, c.BtnAct); fb.HorizontalAlignment = HorizontalAlignment.Left; fb.Margin = new Thickness(0, 8, 0, 0);
+            fp.Children.Add(fb); fx.Child = fp;
+          } else fx.Child = ft;
+          body.Children.Add(fx);
         }
       }
     }

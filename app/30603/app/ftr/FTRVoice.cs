@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -452,10 +452,14 @@ public static class FTRVoice {
     try { using (Process p = Process.GetProcessById((int)pid)) return p.ProcessName; } catch { return ""; }
   }
   static bool IsLc(IntPtr h) { return ProcOf(h) == "LiveCaptions"; }
+  [DllImport("user32.dll")] static extern bool PeekMessage(byte[] m, IntPtr h, uint a, uint b, uint r);
+  [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+  [ThreadStatic] static bool hasQ;
   static string fgSeen = "";
   static void Launch() {
     IntPtr f = GetForegroundWindow();
-    if (!ShowLC && f != IntPtr.Zero && !IsLc(f)) { fgBack = f; fgUntil = Environment.TickCount + 15000; fgSeen = ProcOf(f); }
+    StringBuilder fc = new StringBuilder(64); if (f != IntPtr.Zero) GetClassName(f, fc, 64);
+    if (!ShowLC && fc.ToString() == "waApplication Window") { fgBack = f; fgUntil = Environment.TickCount + 15000; fgSeen = ProcOf(f); }
     Process.Start("LiveCaptions.exe");
   }
   static void GuardFg() {
@@ -466,8 +470,10 @@ public static class FTRVoice {
     string pn = ProcOf(f);
     if (pn != fgSeen) { fgSeen = pn; LastError = "캡션 켜는 중 앞창: " + pn; }
     if (pn != "LiveCaptions") return;
+    if (!hasQ) { PeekMessage(new byte[64], IntPtr.Zero, 0, 0, 0); hasQ = true; }
     uint pid; uint t = GetWindowThreadProcessId(f, out pid), me = GetCurrentThreadId();
     bool att = t != 0 && t != me && AttachThreadInput(me, t, true);
+    BringWindowToTop(fgBack);
     bool ok = SetForegroundWindow(fgBack);
     if (att) AttachThreadInput(me, t, false);
     if (!ok) LastError = "캡션 앞창 되돌리기 실패";

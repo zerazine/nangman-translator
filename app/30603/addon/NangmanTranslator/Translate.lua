@@ -1131,33 +1131,53 @@ end
 
 do
   local lastAct = 0
+  local function relay(eb, untilAt, quiet)
+    local now = GetTime()
+    local t = eb:IsShown() and eb:GetText() or ""
+    if t ~= "" and not secret(t) and not t:find("{fk", 1, true) then eb:SetText("") push("M", t) quiet = now end
+    if eb:IsShown() and now < untilAt and now - quiet < 0.5 then C_Timer.After(0.05, function() pcall(relay, eb, untilAt, quiet) end) return end
+    if eb:IsShown() then
+      local off = ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat)
+      if off then pcall(off, eb) else pcall(eb.ClearFocus, eb) end
+    end
+  end
+  local SLASHOK = { SAY = true, YELL = true, PARTY = true, RAID = true, RAID_WARNING = true, INSTANCE_CHAT = true, GUILD = true, OFFICER = true, CHANNEL = true, WHISPER = true, BN_WHISPER = true }
   local check
-  check = function(eb, n)
+  check = function(eb, n, slash)
     if NT.chatDual and NT.chatDual() then return end
     if not (db().on and NT.alive()) then return end
     if not (eb and eb.HasFocus and eb:HasFocus()) then eb = chatEB() end
     if not (eb and eb.IsShown and eb:IsShown() and eb:HasFocus()) then return end
     local t = eb:GetText() or ""
-    if secret(t) or t:sub(1, 1) == "/" or t:find("{fk", 1, true) then return end
-    local o = NT.ours and NT.ours[eb]
-    if (NT.machBusy and NT.machBusy()) or (o and GetTime() - o < 8) or (t == "" and (n or 0) < 4) then
+    if secret(t) or t:find("{fk", 1, true) then return end
+    if t:sub(1, 1) == "/" then
       n = (n or 0) + 1
-      if n < 30 then C_Timer.After(0.5, function() pcall(check, eb, n) end) end
+      if n < 40 then C_Timer.After(0.25, function() pcall(check, eb, n, true) end) end
+      return
+    end
+    local o = NT.ours and NT.ours[eb]
+    if (NT.machBusy and NT.machBusy()) or (o and GetTime() - o < 8) or (t == "" and not slash and (n or 0) < 4) then
+      n = (n or 0) + 1
+      if n < 30 then C_Timer.After(0.5, function() pcall(check, eb, n, slash) end) end
       return
     end
     local ct = eb:GetAttribute("chatType")
     local tell = eb:GetAttribute("tellTarget")
+    if slash and not (type(ct) == "string" and not secret(ct) and SLASHOK[ct]) then return end
     local links = {}
     local plain = t:gsub("(|c[^|]*|H.-|h.-|h|r)", function(l) links[#links + 1] = l return "" end)
     plain = plain:gsub("(|H.-|h.-|h)", function(l) links[#links + 1] = l return "" end)
     plain = plain:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
     eb:SetText("")
-    local off = ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat)
-    if off then pcall(off, eb) else pcall(eb.ClearFocus, eb) end
     if ct == "BN_WHISPER" and tell and tell ~= "" and NT.bnTell and NT.bnTell(tell) then
-    elseif (ct == "WHISPER" or ct == "BN_WHISPER") and type(tell) == "string" and not secret(tell) and tell ~= "" then push("R", tell) end
+    elseif (ct == "WHISPER" or ct == "BN_WHISPER") and type(tell) == "string" and not secret(tell) and tell ~= "" then push("R", tell)
+    elseif slash and type(ct) == "string" and not secret(ct) then
+      local cn = ct == "CHANNEL" and eb:GetAttribute("channelTarget") or ""
+      push("CT", ct, (type(cn) == "string" or type(cn) == "number") and tostring(cn) or "")
+    end
     push("M", plain)
     for _, l in ipairs(links) do if T.linkSend then pcall(T.linkSend, l) end end
+    relay(eb, GetTime() + 2, GetTime())
   end
   local function grab(eb)
     if NT.chatDual and NT.chatDual() then return end
@@ -1185,6 +1205,20 @@ do
   end
   if ChatEdit_ActivateChat then NT.hsf("ChatEdit_ActivateChat", onAct) end
   if ChatFrameUtil and type(ChatFrameUtil.ActivateChat) == "function" then NT.hsf(ChatFrameUtil, "ActivateChat", onAct) end
+  local slashAt = {}
+  local function onTxt(eb)
+    if not (eb.HasFocus and eb:HasFocus()) then slashAt[eb] = nil return end
+    local t = eb:GetText() or ""
+    if secret(t) then return end
+    if t:sub(1, 1) == "/" then slashAt[eb] = GetTime() return end
+    local at = slashAt[eb]
+    slashAt[eb] = nil
+    if at and GetTime() - at < 30 then C_Timer.After(0.05, function() pcall(check, eb, 0, true) end) end
+  end
+  for i = 1, (NUM_CHAT_WINDOWS or 10) do
+    local eb = _G["ChatFrame" .. i .. "EditBox"]
+    if eb and eb.HookScript then pcall(eb.HookScript, eb, "OnTextChanged", onTxt) end
+  end
 end
 
 do
@@ -1367,6 +1401,7 @@ do
     if not ((db().on or db().bgOff) and NT.alive()) then return false end
     if type(msg) ~= "string" or secret(msg) or msg == "" or type(ct) ~= "string" or secret(ct) then return false end
     if msg:find("{fk", 1, true) then return false end
+    if NT.machBusy and NT.machBusy() then return false end
     local plain = msg:gsub("|c[^|]*|H.-|h.-|h|r", ""):gsub("|H.-|h.-|h", "")
     if not (plain:find("[\234-\237][\128-\191][\128-\191]") or plain:find("\227[\132-\134][\128-\191]")) then return false end
     if not wantTr(ct, target) then return false end

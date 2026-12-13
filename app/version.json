@@ -1,12 +1,12 @@
 {
- "v": 30602,
+ "v": 30603,
  "ver": "3.06",
  "date": "2026-12-13",
  "files": [
   {
    "p": "app/NangmanTranslator.ps1",
-   "sha256": "7de4b82fb31337b2064b8f98f73768b97496f1e872ca2e40b6188c40b3f46675",
-   "size": 725442
+   "sha256": "be8c3352f83896edcbb700dc762aa90581f5245a641ecee730ebe8e2a4053ada",
+   "size": 739076
   },
   {
    "p": "app/obs.html",
@@ -35,13 +35,13 @@
   },
   {
    "p": "app/ftr/FTR.cs",
-   "sha256": "c140f2d14ff1a73d566cb04bb57265619593becb76b021e98986948ddbe91625",
-   "size": 51118
+   "sha256": "39b32faffe98823f1eee83f2544a9cd938576609b19a13572051c185810d92f8",
+   "size": 52133
   },
   {
    "p": "app/ftr/FTRVoice.cs",
-   "sha256": "0a6616dfb96423424d7d6541c1d68caa2783b5ecb008dc3233134b4ab4ed0c33",
-   "size": 24840
+   "sha256": "77d7d69cf5bc36e43c2dae3f52bca0703dc29819508b3c7c85c4787a7ba2608a",
+   "size": 25272
   },
   {
    "p": "app/ftr/GJ_Binggrae.ttf",
@@ -75,8 +75,8 @@
   },
   {
    "p": "addon/NangmanTranslator/Chat.lua",
-   "sha256": "3e5eb7205c1c58c58f99bb87b8da7f27c7a7400d27febb4210adc839b3235b9b",
-   "size": 164035
+   "sha256": "69af411037b01014b4923cca2dfa3dd405dc404465f929e97d2535911d9b9dab",
+   "size": 164101
   },
   {
    "p": "addon/NangmanTranslator/Core.lua",
@@ -115,8 +115,8 @@
   },
   {
    "p": "addon/NangmanTranslator/Translate.lua",
-   "sha256": "f7359fe72f82384e2b9f95d42de89c729b4c81bb54aed7603a0df3b9ccda744a",
-   "size": 65811
+   "sha256": "327389abc8a543071f10cb118fd3ff0878f3f94faa5dc713b56c7d86ec01b68f",
+   "size": 67627
   },
   {
    "p": "addon/NangmanTranslator/Diag.lua",

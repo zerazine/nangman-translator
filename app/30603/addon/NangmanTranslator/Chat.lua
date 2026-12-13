@@ -926,7 +926,7 @@ do
     local cmd, rest = arg:match("^(%S+)%s*(.*)$")
     if not cmd then return end
     if NT.seen then NT.seen() end
-    if cmd == "hi" then if NT.trAck then NT.trAck("hi") end return end
+    if cmd == "hi" then if NT.trAck then NT.trAck("hi") end if NT.diagPush and C_Timer then C_Timer.After(2, NT.diagPush) end return end
     if cmd == "uplace" or cmd == "ulock" or cmd == "undock" or cmd == "lock" or cmd == "nudge" then rest = rest:gsub("(%d)[%a\128-\255]+$", "%1") end
     local c = cfg()
     if cmd == "tell" then

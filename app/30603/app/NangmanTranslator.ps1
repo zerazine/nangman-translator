@@ -90,6 +90,7 @@ try {
   Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $A 'FTR.cs'), [Text.Encoding]::UTF8)) -ReferencedAssemblies $refs
 } catch { Log "C# 준비 실패: $_"; throw }
 try { [FTRD.Diag]::Log = [Action[string]]{ param($m) Log $m }; [FTRD.Diag]::Info = [Func[Collections.Hashtable]]{ Diag-Info } } catch {}
+try { [FTRD.Diag]::OcrEnState = [Func[int]]{ Ocr-EnTick; Ocr-EnState }; [FTRD.Diag]::OcrEnInstall = [Action]{ Ocr-EnInstall } } catch {}
 try { Add-Type -ReferencedAssemblies $refs -TypeDefinition @'
 using System;
 using System.Windows;
@@ -2995,10 +2996,18 @@ function Name-For([string]$t) {
   if ($hit.Count -eq 0) { return '' }
   return "`n" + $script:NAMES_HEAD + "`n" + ($hit -join "`n")
 }
-function Gloss-For([string]$t) {
+function Gloss-For([string]$t, [bool]$bg = $false) {
   if (-not $t) { return '' }
+  $bs = @()
+  if ($bg) { foreach ($e in $BG_IN) { if (-not $e -or -not $e[2]) { continue }; foreach ($m in $e[2].Matches($t)) { if ($m.Length -gt 0) { $bs += ,@($m.Index, ($m.Index + $m.Length)) } } } }
   $hit = @()
-  foreach ($e in $GLOSS_E) { if ($e[2].IsMatch($t)) { $hit += ('- ' + $e[1]); if ($hit.Count -ge 4) { break } } }
+  foreach ($e in $GLOSS_E) {
+    $ms = $e[2].Matches($t); if ($ms.Count -eq 0) { continue }
+    $own = $false
+    foreach ($m in $ms) { $in = $false; foreach ($x in $bs) { if ($m.Index -lt $x[1] -and ($m.Index + $m.Length) -gt $x[0]) { $in = $true; break } }; if (-not $in) { $own = $true; break } }
+    if (-not $own) { continue }
+    $hit += ('- ' + $e[1]); if ($hit.Count -ge 4) { break }
+  }
   $nh = ''; try { $nh = Name-For $t } catch {}
   if ($hit.Count -eq 0) { return $nh }
   return "`n" + $GLOSS_HEAD + "`n" + ($hit -join "`n") + $nh
@@ -3360,7 +3369,7 @@ function Eng-Read($job) {
   $names = @($j.PSObject.Properties | ForEach-Object { $_.Name })
   if ($names -contains 'lang' -and $j.lang) { $j.lang = Norm-Lang ([string]$j.lang) }
   $src = ([string]$job.text).Trim()
-  if ($names -contains 'ko' -and $j.ko -and $j.lang -ne 'KO' -and ([string]$j.ko).Trim() -eq $src -and ($src -replace '\|c\w*:?|\|r|\[(?:[^\[\]]|\[[^\]]*\])*\]', '') -match '[A-Za-z]+\s+[A-Za-z]+' -and $src -notmatch '[가-힣]') { return @{ err = ("{0} 번역 안 된 답" -f $b.short); raw = $out } }
+  if ($names -contains 'ko' -and $j.ko -and $j.lang -ne 'KO' -and ([string]$j.ko).Trim() -eq $src -and ($src -replace '\|c\w*:?|\|r|\[(?:[^\[\]]|\[[^\]]*\])*\]', '') -match '[A-Za-z]+\s+[A-Za-z]+' -and $src -notmatch '[가-힣]' -and $src -cnotmatch "^[@'\W]*[A-Z][\w'-]*[a-z][\w'-]*(?:\s+[@'\W]*[A-Z][\w'-]*[a-z][\w'-]*)*\W*$") { return @{ err = ("{0} 번역 안 된 답" -f $b.short); raw = $out } }
   if ($names -contains 'text') {
     $tt = [string]$j.text
     $hn = ([regex]::Matches($src, '[가-힣]')).Count
@@ -4061,7 +4070,7 @@ function Handle($line) {
         if ($Pop.IsOpen -and $script:popMode -in @('set', 'tr')) { try { Build-Menu } catch {} }
       } catch { Log "게임 설정 받기: $_" } finally { $script:fromGame = $false }
     }
-    'X' { if (-not $state.off) { try { if ($Feed.win) { $Feed.sp.Children.Clear(); $Feed.list.Clear(); $Feed.win.Hide() } } catch {} }; $state.off = $true; $bgx = ($f.Count -gt 4 -and [string]$f[4] -eq '1'); if ($state.inputOn -and -not $bgx) { Exit-Input $false }; $state.bgOcr = $bgx; try { Tr-OffRec $f } catch { Log "번역 꺼짐 맞추기: $_" } }
+    'X' { if (-not $state.off) { try { if ($Feed.win) { $Feed.sp.Children.Clear(); $Feed.list.Clear(); $Feed.win.Hide() } } catch {} }; $state.off = $true; $bgx = ($f.Count -gt 4 -and [string]$f[4] -eq '1'); if ($state.inputOn -and -not $bgx) { Exit-Input $false }; $state.bgOcr = $bgx; if ($bgx) { $script:bgUsed = $true }; try { Tr-OffRec $f } catch { Log "번역 꺼짐 맞추기: $_" } }
     'I' { $state.wantInput = [DateTime]::Now }
     'Q' { $state.combat = ([string]$f[1] -eq '1'); $state.combatAt = [DateTime]::Now }
     'U' { $state.popup = ([string]$f[1] -eq '1') }
@@ -4102,6 +4111,7 @@ function Handle($line) {
         }
       } catch { Log "탭 맞추기: $_" }
     }
+    'CT' { $c0 = [string]$f[1]; if ($c0 -match '^(SAY|YELL|PARTY|RAID|RAID_WARNING|INSTANCE_CHAT|GUILD|OFFICER|CHANNEL)$') { if ($c0 -eq 'RAID_WARNING') { $c0 = 'RAID' }; $tg = @{ t = $c0 }; if ($c0 -eq 'CHANNEL') { if ([string]$f[2] -notmatch '^\d+$') { return }; $tg = @{ t = 'CHANNEL'; cnum = [string]$f[2]; cname = '' }; Fix-ChanTg $tg }; $state.target = $tg; $state.wantInput = [DateTime]::Now; if ($state.inputOn) { try { Paint-Target } catch {} } } }
     'R' { if ([string]$f[1] -match '^bn:(\d+):(.+)$') { $BnId[$Matches[2]] = $Matches[1]; $f[1] = $Matches[2] }; if ($f[1]) { $state.target = Tell-Tg $f[1]; $state.wantInput = [DateTime]::Now } }
     'J' { if ([string]$f[1] -eq 'SOLO') { $state.solo = $true; $gp = '^(PARTY|PARTY_LEADER|RAID|RAID_LEADER|RAID_WARNING|INSTANCE_CHAT|INSTANCE_CHAT_LEADER)$'; if ($state.target -and [string]$state.target.t -match $gp) { $state.target = @{ t = 'SAY' } }; if ($state.lastTarget -and [string]$state.lastTarget.t -match $gp) { $state.lastTarget = @{ t = 'SAY' } }; if ($S.lastTarget -is [hashtable] -and [string]$S.lastTarget.t -match $gp) { $S.lastTarget = @{ t = 'SAY' } }; try { Paint-Target } catch {}; return }
       if ($f[1]) { $state.solo = $false; $state.target = @{ t = [string]$f[1] }; $state.lastTarget = $state.target; $S.lastTarget = $state.target; try { Paint-Target } catch {} } }
@@ -5030,7 +5040,8 @@ function Send-WowCore($sLines, [bool]$keepTab = $false, [bool]$raw = $false) {
       $soft = (-not $raw) -and $machOn
       $lx = [string]$l
       if ($script:gameLock -and -not $raw -and $lx -match '\{fkl\d+\}') { $lx = [regex]::Replace($lx, '\{fkl(\d+)\}', { param($m) $nm = [regex]::Match([string]$LinkFull[$m.Groups[1].Value], '\[(.*?)\]'); if ($nm.Success) { '[' + $nm.Groups[1].Value + ']' } else { '' } }) }
-      $tx = $(if ($raw -or ($soft -and $lx -match '^/(nt|fk)')) { $lx } else { '{fks}' + $lx })
+      $lkd = (-not $raw) -and [bool]$script:gameLock
+      $tx = $(if ($raw -or $lkd -or ($soft -and $lx -match '^/(nt|fk)')) { $lx } else { '{fks}' + $lx })
       $iL++
       if ($tx -match '^/(fk|nt)chat ' -and $tx -notmatch '[^\x20-\x7E]') {
         if (-not (Wow-Front $w)) { Log '보내기: 와우가 앞으로 안 와서 멈춤 (다른 창에 글이 들어가지 않게)'; break }
@@ -5105,7 +5116,7 @@ function Send-WowCore($sLines, [bool]$keepTab = $false, [bool]$raw = $false) {
           [void](K-Text $w $tx 2)
         }
         Pw 70
-        $ack = ($soft -or $tx.Contains('{fks}')) -and -not ($soft -and $lx -match '^/(nt|fk)')
+        $ack = (-not $lkd) -and ($soft -or $tx.Contains('{fks}')) -and -not ($soft -and $lx -match '^/(nt|fk)')
         $ta = [Environment]::TickCount
         if ($ack -and (Wait-Ack 'px' $(if ($script:pxOk) { 900 } else { 250 }))) { $script:pxOk = $true; $in = $true; $ta = [Environment]::TickCount - $ta; if ($ta -gt 300) { Dbg ('보내기: 붙여넣기 확인 ' + $ta + 'ms') }; break }
         if (-not $script:pxOk -or -not $ack) { $in = $true; break }
@@ -5596,8 +5607,13 @@ $tipX.Add_MouseLeftButtonUp({ param($snd, $e) $e.Handled = $true; Tip-Done })
 $tipOk = New-Object System.Windows.Controls.Border; $tipOk.Background = Br '#FFE0B95A'; $tipOk.CornerRadius = New-Object System.Windows.CornerRadius(4); $tipOk.Padding = New-Object System.Windows.Thickness(14, 3, 14, 4); $tipOk.Margin = New-Object System.Windows.Thickness(12, 0, 0, 0); $tipOk.VerticalAlignment = 'Center'; $tipOk.Cursor = [System.Windows.Input.Cursors]::Hand; $tipOk.Visibility = 'Collapsed'
 $tipOkT = TB '확인' 11.5 (Br '#FF141414'); $tipOkT.FontWeight = 'Bold'; $tipOkT.HorizontalAlignment = 'Center'; $tipOk.Child = $tipOkT
 $tipOk.Add_MouseLeftButtonDown({ param($snd, $e) $e.Handled = $true })
-$tipOk.Add_MouseLeftButtonUp({ param($snd, $e) $e.Handled = $true; Tip-Done })
+$tipOk.Add_MouseLeftButtonUp({ param($snd, $e) $e.Handled = $true; if ($script:tipMode.StartsWith('sys:') -and $script:sysNote -and $script:sysNote.okAct) { $a = $script:sysNote.okAct; Tip-Hide; $script:tipMode = ''; try { & $a } catch { Log "안내 버튼: $_" } } else { Tip-Done } })
+$tipLat = New-Object System.Windows.Controls.Border; $tipLat.BorderBrush = Br '#FF5A5246'; $tipLat.BorderThickness = New-Object System.Windows.Thickness(1); $tipLat.CornerRadius = New-Object System.Windows.CornerRadius(4); $tipLat.Padding = New-Object System.Windows.Thickness(11, 2, 11, 3); $tipLat.Margin = New-Object System.Windows.Thickness(6, 0, 0, 0); $tipLat.VerticalAlignment = 'Center'; $tipLat.Cursor = [System.Windows.Input.Cursors]::Hand; $tipLat.Visibility = 'Collapsed'; $tipLat.Background = Br '#01000000'
+$tipLatT = TB '나중에' 11.5 (Br '#FFB8A57A'); $tipLat.Child = $tipLatT
+$tipLat.Add_MouseLeftButtonDown({ param($snd, $e) $e.Handled = $true })
+$tipLat.Add_MouseLeftButtonUp({ param($snd, $e) $e.Handled = $true; $a = $(if ($script:sysNote) { $script:sysNote.later } else { $null }); Tip-Hide; $script:tipMode = ''; if ($a) { & $a } })
 [void]$tipSp.Children.Add($tipOk)
+[void]$tipSp.Children.Add($tipLat)
 [void]$tipSp.Children.Add($tipX)
 $tipB.Child = $tipSp; [void]$tipG.Children.Add($tipB)
 $tipB.Add_MouseLeftButtonUp({ param($snd, $e) if ($script:tipMode -eq 'mdl') { $e.Handled = $true; try { Mdl-Popup } catch { Log "모델 안내 창: $_" } } elseif ($script:tipMode -eq 'mode') { $e.Handled = $true; $script:modeNote = $null; $script:tipMode = ''; Tip-Hide; try { Show-Menu $TrM.root } catch { Log "설정 열기: $_" } } elseif ($script:tipMode -eq 'pad') { $e.Handled = $true; $script:tipMode = ''; Tip-Hide; try { Show-Menu $TrM.root } catch { Log "설정 열기: $_" } } elseif ($script:tipMode -eq 'rp') { $e.Handled = $true; try { Rp-List } catch { Log "제보 목록: $_" } } elseif ($script:tipMode.StartsWith('sys:') -and $script:sysNote -and $script:sysNote.act) { $e.Handled = $true; try { [FTRD.Diag]::Open() } catch { Log "자가 진단 열기: $_" } } elseif ($script:tipMode.StartsWith('sys:') -and $script:sysNote -and $script:sysNote.url) { $e.Handled = $true; try { Start-Process ([string]$script:sysNote.url) } catch { Log "받는 곳 열기: $_" } } elseif ($script:tipMode -eq 'eng') { $e.Handled = $true; try { Eng-Open } catch { Log "영어 카드: $_" } } elseif ($script:tipMode -eq 'engi') { $e.Handled = $true; try { Eng-IntroDone; Tip-Hide; $script:tipMode = ''; Eng-View $false $true } catch { Log "영어 카드: $_" } } })
@@ -5609,7 +5625,7 @@ $tipTr = New-Object System.Windows.Shapes.Polyline; $tipTr.Stroke = Br '#8CE0B95
 $script:tipU = 0
 $script:tipKey = ''
 $script:tipMode = ''
-function Tip-Done { if ($script:tipMode -eq 'pad') { $S.padNoteOff = $true; Save-Cfg; $script:tipMode = ''; Tip-Hide; return }; if ($script:tipMode -like 'mdl*') { $Mdl.noteHide = $true; $script:tipMode = ''; Tip-Hide; return }; if ($script:tipMode -eq 'mode') { $script:modeNote = $null; $script:tipMode = ''; Tip-Hide; return }; if ($script:tipMode -eq 'rp') { $script:rpNote = $null; $script:tipMode = ''; Tip-Hide; return }; Tip-Hide; if ($script:tipMode.StartsWith('sys:')) { if ($script:sysNote) { if ([string]$script:sysNote.k -eq 'extm') { $S.extNote = $null; Save-Cfg } else { $script:sysHide = [string]$script:sysNote.k } }; $script:tipMode = '' } elseif ($script:tipMode.StartsWith('tip:')) { $script:tipCur = $null; $script:tipMode = '' } elseif ($script:tipMode -eq 'eng') { $script:tipMode = ''; try { Eng-Dismiss } catch {} } elseif ($script:tipMode -eq 'engi') { $script:tipMode = ''; try { Eng-IntroDone } catch {} } elseif ($script:tipMode -eq 'dual') { if (-not $S.tipDual) { $S.tipDual = $true; Save-Cfg } } elseif ($script:tipMode -eq 'alt') { if (-not $S.tipAltEnter) { $S.tipAltEnter = $true; Save-Cfg } } elseif (-not $S.tipUndock) { $S.tipUndock = $true; Save-Cfg } }
+function Tip-Done { if ($script:tipMode -eq 'pad') { $S.padNoteOff = $true; Save-Cfg; $script:tipMode = ''; Tip-Hide; return }; if ($script:tipMode -like 'mdl*') { $Mdl.noteHide = $true; $script:tipMode = ''; Tip-Hide; return }; if ($script:tipMode -eq 'mode') { $script:modeNote = $null; $script:tipMode = ''; Tip-Hide; return }; if ($script:tipMode -eq 'rp') { $script:rpNote = $null; $script:tipMode = ''; Tip-Hide; return }; Tip-Hide; if ($script:tipMode.StartsWith('sys:')) { if ($script:sysNote) { if ([string]$script:sysNote.k -eq 'extm') { $S.extNote = $null; Save-Cfg } else { $script:sysHide = [string]$script:sysNote.k }; if ($script:sysNote.close) { & $script:sysNote.close } }; $script:tipMode = '' } elseif ($script:tipMode.StartsWith('tip:')) { $script:tipCur = $null; $script:tipMode = '' } elseif ($script:tipMode -eq 'eng') { $script:tipMode = ''; try { Eng-Dismiss } catch {} } elseif ($script:tipMode -eq 'engi') { $script:tipMode = ''; try { Eng-IntroDone } catch {} } elseif ($script:tipMode -eq 'dual') { if (-not $S.tipDual) { $S.tipDual = $true; Save-Cfg } } elseif ($script:tipMode -eq 'alt') { if (-not $S.tipAltEnter) { $S.tipAltEnter = $true; Save-Cfg } } elseif (-not $S.tipUndock) { $S.tipUndock = $true; Save-Cfg } }
 $TipBarT = New-Object Windows.Threading.DispatcherTimer; $TipBarT.Interval = [TimeSpan]::FromMilliseconds(250)
 $TipBarT.Add_Tick({ try { $n = [int][math]::Ceiling((15 - ([DateTime]::Now - $script:tipBarAt).TotalSeconds) / 3); $n = [math]::Max(0, [math]::Min(5, $n)); Tip-Segs $n; if ($n -le 0) { $TipBarT.Stop() } } catch { $TipBarT.Stop() } })
 function Tip-Mode([string]$m) {
@@ -5619,7 +5635,7 @@ function Tip-Mode([string]$m) {
   $tipBadge.Visibility = $(if ($isTip -or $isSys) { 'Visible' } else { 'Collapsed' }); $tipTrack.Visibility = $(if ($isTip) { 'Visible' } else { 'Collapsed' })
   $tipT1.Foreground = $(if ($isSys) { Br '#FFFFB36B' } else { Br '#FFF3E2B3' })
   $tipBt.Text = $(if ($isSys) { '안내' } else { 'TIP' }); $tipBt.Foreground = $(if ($isSys) { Br '#FFFFB36B' } else { Br '#FFE0B95A' }); $tipBadge.BorderBrush = $tipBt.Foreground
-  $tipOk.Visibility = 'Collapsed'; $tipX.Visibility = 'Visible'
+  $tipOk.Visibility = 'Collapsed'; $tipLat.Visibility = 'Collapsed'; $tipOkT.Text = '확인'; $tipX.Visibility = 'Visible'
   $tipB.Cursor = $null; $tipT3.Visibility = 'Collapsed'; $tipT3.Text = '여기를 누르면 받는 곳이 열려요'; $tipT3.Foreground = Br '#FF7FC3FF'
   if ($m -eq 'mdl') { $tipB.Cursor = [System.Windows.Input.Cursors]::Hand; $tipBadge.Visibility = 'Visible'; $tipBt.Text = 'NEW'; $tipT1.Text = '젬마 V2 받을 수 있어요'; $tipT2.Text = '눌러서 설치 · 와우를 즐기는 중에도 백그라운드에서 받아요'; $tipIc.Visibility = 'Collapsed'; return }
   if ($m.StartsWith('mdlp:')) { $tipBadge.Visibility = 'Visible'; $tipBt.Text = 'NEW'; $tipT1.Text = ('젬마 V2 받는 중 ' + $m.Substring(5) + '%'); $tipT2.Text = '받는 동안에도 번역은 그대로 돼요'; $tipIc.Visibility = 'Collapsed'; return }
@@ -5644,6 +5660,7 @@ function Tip-Mode([string]$m) {
     return
   }
   if ($isSys -and $script:sysNote.ok) { $tipOk.Visibility = 'Visible'; $tipX.Visibility = 'Collapsed' }
+  if ($isSys -and $script:sysNote.okAct) { $tipOkT.Text = $(if ($script:sysNote.okText) { [string]$script:sysNote.okText } else { '확인' }); $tipOk.Visibility = 'Visible'; $tipX.Visibility = 'Visible'; if ($script:sysNote.later) { $tipLat.Visibility = 'Visible' } }
   if ($isSys) { $tipT1.Text = [string]$script:sysNote.t1; $tipT2.Text = [string]$script:sysNote.t2; $tipIc.Visibility = 'Collapsed'; if ($script:sysNote.url) { $tipT3.Text = '여기를 누르면 받는 곳이 열려요'; $tipT3.Foreground = Br '#FF7FC3FF'; $tipT3.Visibility = 'Visible'; $tipB.Cursor = [System.Windows.Input.Cursors]::Hand } elseif ($script:sysNote.act) { $tipT3.Text = '눌러서 자가 진단 열기'; $tipT3.Foreground = Br '#FFE0B95A'; $tipT3.Visibility = 'Visible'; $tipB.Cursor = [System.Windows.Input.Cursors]::Hand }; return }
   if ($isTip) {
     $tipT1.Text = [string]$script:tipCur.t1; $tipT2.Text = [string]$script:tipCur.t2; $tipIc.Visibility = 'Collapsed'
@@ -5744,6 +5761,41 @@ function Tip-Daily {
 $script:sysNote = $null; $script:sysHide = ''; $script:gemErr = $null; $script:gemNet = 0; $script:gemQ = 0
 $script:lcPrevUntil = [DateTime]::MinValue
 function LC-Note { if ([DateTime]::Now -lt $script:lcPrevUntil) { return $true }; try { return ($VoiceOK -and [bool]$S.voice -and [FTRVoice]::Enabled -and [FTRVoice]::ShowLC) } catch { return $false } }
+$script:ocrEn = 0; $script:ocrEnWhy = ''; $script:ocrEnAt = [DateTime]::MinValue; $script:ocrEnP = $null; $script:bgUsed = $false
+function Ocr-EnHas { try { $null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]; foreach ($l in [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages) { if ([string]$l.LanguageTag -like 'en*') { return $true } } } catch {}; return $false }
+function Ocr-EnState { if ($script:ocrEn -eq 0) { $script:ocrEn = $(if (Ocr-EnHas) { 1 } else { 2 }) }; return $script:ocrEn }
+function Ocr-EnFail([string]$m, [string]$raw) { $script:ocrEnWhy = $m; $script:ocrEn = 5; Log ('영어 글자 인식 설치 실패: ' + $raw) }
+function Ocr-EnInstall {
+  if ($script:ocrEn -eq 3) { return }
+  $rf = Join-Path $env:TEMP 'nt_ocren.txt'; try { Remove-Item -LiteralPath $rf -Force -ErrorAction SilentlyContinue } catch {}
+  $q = $rf.Replace("'", "''")
+  $cmd = "try { Add-WindowsCapability -Online -Name 'Language.OCR~~~en-US~0.0.1.0' -ErrorAction Stop | Out-Null; [IO.File]::WriteAllText('" + $q + "', 'ok') } catch { [IO.File]::WriteAllText('" + $q + "', 'fail ' + `$_.Exception.Message) }"
+  try { $script:ocrEnP = Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', ('"' + $cmd.Replace('"', '\"') + '"')) }
+  catch { Ocr-EnFail '설치를 취소했어요' ([string]$_); return }
+  $script:ocrEn = 3; $script:ocrEnAt = [DateTime]::Now; Log '영어 글자 인식 설치 시작'
+}
+function Ocr-EnTick {
+  if ($script:ocrEn -ne 3 -or -not $script:ocrEnP) { return }
+  $done = $false; try { $done = $script:ocrEnP.HasExited } catch { $done = $true }
+  if (-not $done -and ([DateTime]::Now - $script:ocrEnAt).TotalMinutes -lt 20) { return }
+  $script:ocrEnP = $null
+  if (Ocr-EnHas) { $script:ocrEn = 4; $script:ocrEnAt = [DateTime]::Now; try { if ($BgO.H) { $BgO.H.enNew = $true } } catch {}; Log '영어 글자 인식 설치 완료'; return }
+  $r = ''; try { $r = [IO.File]::ReadAllText((Join-Path $env:TEMP 'nt_ocren.txt')) } catch {}
+  $lr = $r.ToLowerInvariant()
+  if ($lr -match '0x800f0954|0x8024|0x80072|network|네트워크') { Ocr-EnFail '윈도우 업데이트에 연결하지 못했어요 · 인터넷 연결을 확인해 주세요' $r }
+  elseif ($lr -match 'access|권한|0x80070005') { Ocr-EnFail '관리자 권한이 없어요' $r }
+  else { Ocr-EnFail '설치하지 못했어요' $(if ($r) { $r } else { '결과 없음' }) }
+}
+function Ocr-EnNote {
+  Ocr-EnTick
+  $st = Ocr-EnState
+  if ($st -eq 3) { return @{ k = 'ocren:ing'; t1 = '영어 글자 인식 설치 중…'; t2 = '1~2분 걸려요 · 게임은 그대로 하셔도 돼요' } }
+  if ($st -eq 4) { if (([DateTime]::Now - $script:ocrEnAt).TotalSeconds -lt 6) { return @{ k = 'ocren:ok'; t1 = '✓ 영어 글자 인식 설치 완료'; t2 = '지금부터 전장 채팅을 영어 인식과 같이 읽어요' } }; $script:ocrEn = 1; return $null }
+  if ($st -eq 5) { return @{ k = 'ocren:fail'; t1 = '영어 글자 인식을 설치하지 못했어요'; t2 = ($script:ocrEnWhy + ' · 자가 진단에서 다시 할 수 있어요'); close = { $script:ocrEn = 2 } } }
+  $today = [DateTime]::Now.ToString('yyyy-MM-dd')
+  if ($st -ne 2 -or -not $script:bgUsed -or $S.ocrEnNever -or [string]$S.ocrEnLater -eq $today) { return $null }
+  return @{ k = 'ocren:ask'; t1 = '전장 영어 채팅을 더 정확하게 읽을 수 있어요'; t2 = '윈도우 영어 글자 인식을 추가하면 깨지는 글자가 크게 줄어요'; okText = '설치'; okAct = { Ocr-EnInstall }; later = { $S.ocrEnLater = [DateTime]::Now.ToString('yyyy-MM-dd'); Save-Cfg }; close = { $S.ocrEnNever = $true; Save-Cfg } }
+}
 function Sys-Note {
   if ($S.pause -or $state.test) { return $null }
   if ($script:cfgErrAt -ne [DateTime]::MinValue -and ([DateTime]::Now - $script:cfgErrAt).TotalSeconds -lt 30) { return @{ k = 'cfg'; t1 = '사전 파일에 오류가 있어요'; t2 = '번역은 계속되지만 사전 일부가 빠질 수 있어요' } }
@@ -5755,6 +5807,8 @@ function Sys-Note {
     if ($script:gemErr -eq 'key') { return @{ k = 'gkey'; t1 = (Ext-Name) + ' API 키를 확인해 주세요'; t2 = '톱니 → 외부 API 번역에서 키를 다시 넣어 주세요' } }
     return @{ k = 'gnet'; t1 = (Ext-Name) + ' 연결이 잠시 안 돼요'; t2 = '연결되면 이 안내는 사라져요' }
   }
+  $on = $null; try { $on = Ocr-EnNote } catch {}
+  if ($on) { return $on }
   $dn = $null; try { $dn = [FTRD.Diag]::Note() } catch {}
   if ($dn) { return @{ k = $dn[0]; t1 = $dn[1]; t2 = $dn[2]; act = $true } }
   if ($script:bgNoGeoAt -and ([DateTime]::Now - $script:bgNoGeoAt).TotalSeconds -gt 20) { $an = ''; try { $an = [FTRD.Diag]::ChatAddon() } catch {}; return @{ k = 'dg:bg'; t1 = '전장에서 기본 대화창이 안 보여요'; t2 = ($(if ($an) { $an + '이(가)' } else { '다른 애드온이' }) + ' 와우 기본 대화창을 숨겨서 전장 대화를 못 읽어요' + "`n" + '눌러서 [문의용 복사]로 알려 주시면 맞춰 고쳐 드려요'); act = $true } }
@@ -7216,7 +7270,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30602
+$APPV = 30603
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -7981,6 +8035,49 @@ public static class Ocr {
     long s = 17; for (int i = 0; i < n; i += 3) s = s * 31 + x[i];
     return s;
   }
+  static int Junk(string b)
+  {
+      int n = System.Text.RegularExpressions.Regex.Matches(b, @"[^\x00-\x7F]").Count;
+      foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(b, @"[A-Za-z0-9']+"))
+      {
+          string x = m.Value;
+          if (!System.Text.RegularExpressions.Regex.IsMatch(x, "[A-Za-z]") || System.Text.RegularExpressions.Regex.IsMatch(x, @"^\d+[a-z]{0,2}$")) continue;
+          if (System.Text.RegularExpressions.Regex.IsMatch(x, @"\d") || (System.Text.RegularExpressions.Regex.IsMatch(x, "[a-z][A-Z]") && x.ToUpper() != x)) n++;
+      }
+      return n;
+  }
+  public static string Merge(string[] kt, double[] ky, string[] et, double[] ey)
+  {
+      if (et == null || et.Length == 0) return string.Join("\n", kt);
+      double gap = 0; int gn = 0;
+      for (int i = 1; i < ky.Length; i++) { double d = ky[i] - ky[i - 1]; if (d > 2) { gap += d; gn++; } }
+      double tol = gn > 0 ? gap / gn * 0.5 : 10;
+      System.Collections.Generic.List<string> o = new System.Collections.Generic.List<string>();
+      for (int i = 0; i < kt.Length; i++)
+      {
+          string k = kt[i]; int bj = -1; double bd = tol;
+          for (int j = 0; j < et.Length; j++) { double d = Math.Abs(ey[j] - ky[i]); if (d <= bd) { bd = d; bj = j; } }
+          if (bj < 0) { o.Add(k); continue; }
+          string e = et[bj];
+          int ci = k.IndexOf(':'); if (ci < 0) ci = k.IndexOf('：');
+          string body = ci >= 0 && ci <= 60 ? k.Substring(ci + 1) : k;
+          int hk = System.Text.RegularExpressions.Regex.Matches(body, "[가-힣]").Count;
+          if ((hk >= 2 && hk * 2 >= System.Text.RegularExpressions.Regex.Matches(body, "[A-Za-z]").Count) || System.Text.RegularExpressions.Regex.IsMatch(body, "니다|습니|했습|었습")) { o.Add(k); continue; }
+          if (ci >= 0 && ci <= 60)
+          {
+              int ei = e.IndexOf(':');
+              if (ei < 0 || ei > 60) { o.Add(k); continue; }
+              string kp = k.Substring(0, ci + 1), ep = e.Substring(0, ei);
+              int kb = kp.LastIndexOf('['), eb = ep.LastIndexOf('[');
+              if (kb > 0 && eb >= 0 && System.Text.RegularExpressions.Regex.IsMatch(kp, "[가-힣]") && System.Text.RegularExpressions.Regex.IsMatch(kp.Substring(kb), "[^A-Za-z \\[\\]:'-]") && !System.Text.RegularExpressions.Regex.IsMatch(ep.Substring(eb), "[가-힣]") && System.Text.RegularExpressions.Regex.Matches(ep.Substring(eb), "[A-Za-z]").Count >= 3)
+                  kp = kp.Substring(0, kb) + ep.Substring(eb).TrimEnd(']', ' ') + "]:";
+              string eb2 = e.Substring(ei + 1);
+              o.Add(kp + (Junk(body) < Junk(eb2) ? body : eb2));
+          }
+          else o.Add(System.Text.RegularExpressions.Regex.IsMatch(e, "[A-Za-z]{2}") ? e : k);
+      }
+      return string.Join("\n", o);
+  }
   public static double Sim(string a, string b) {
     if (a == b) return 1; int la = a.Length, lb = b.Length; if (la == 0 || lb == 0) return 0;
     int[] p = new int[lb + 1], q = new int[lb + 1];
@@ -8005,10 +8102,12 @@ $BgOScript = {
     if (-not $eng) { try { $eng = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages() } catch {} }
     if (-not $eng) { try { $eng = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage((New-Object Windows.Globalization.Language 'en-US')) } catch {} }
     if (-not $eng) { $H.err = 'none'; return }
-    $H.lang = [string]$eng.RecognizerLanguage.LanguageTag
+    $en = $null; if (([string]$eng.RecognizerLanguage.LanguageTag).StartsWith('ko')) { try { $en = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage((New-Object Windows.Globalization.Language 'en-US')) } catch {} }
+    $H.lang = [string]$eng.RecognizerLanguage.LanguageTag + $(if ($en) { '+en' } else { '' })
     $mx = [int][Windows.Media.Ocr.OcrEngine]::MaxImageDimension
     $last = 0; $lastTxt = $null; $rep = $true
     while (-not $H.stop) {
+      if (-not $en -and $H.enNew -and ([string]$eng.RecognizerLanguage.LanguageTag).StartsWith('ko')) { $H.enNew = $false; try { $en = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage((New-Object Windows.Globalization.Language 'en-US')) } catch {}; if ($en) { $H.lang = [string]$eng.RecognizerLanguage.LanguageTag + '+en' } }
       $r = $H.rect
       if (-not $H.run -or -not $r) { $H.beat = [DateTime]::Now; Start-Sleep -Milliseconds 400; continue }
       try {
@@ -8024,7 +8123,14 @@ $BgOScript = {
         $t1 = $asTask.MakeGenericMethod([Windows.Graphics.Imaging.BitmapDecoder]).Invoke($null, @([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($ras))); if (-not $t1.Wait(5000)) { throw 'ocr timeout' }
         $t2 = $asTask.MakeGenericMethod([Windows.Graphics.Imaging.SoftwareBitmap]).Invoke($null, @($t1.Result.GetSoftwareBitmapAsync())); if (-not $t2.Wait(5000)) { throw 'ocr timeout' }
         $t3 = $asTask.MakeGenericMethod([Windows.Media.Ocr.OcrResult]).Invoke($null, @($eng.RecognizeAsync($t2.Result))); if (-not $t3.Wait(5000)) { throw 'ocr timeout' }
-        $lastTxt = (@($t3.Result.Lines | ForEach-Object { $_.Text }) -join "`n"); $rep = $false
+        $kl = @($t3.Result.Lines)
+        if ($en) {
+          $et = @(); $ey = @()
+          try { $t4 = $asTask.MakeGenericMethod([Windows.Media.Ocr.OcrResult]).Invoke($null, @($en.RecognizeAsync($t2.Result))); if ($t4.Wait(5000)) { foreach ($l in @($t4.Result.Lines)) { $et += [string]$l.Text; $ey += [double]$(try { $l.Words[0].BoundingRect.Y } catch { 0 }) } } } catch {}
+          $kt = @(); $ky = @(); foreach ($l in $kl) { $kt += [string]$l.Text; $ky += [double]$(try { $l.Words[0].BoundingRect.Y } catch { 0 }) }
+          $lastTxt = [FTRO.Ocr]::Merge([string[]]$kt, [double[]]$ky, [string[]]$et, [double[]]$ey)
+        } else { $lastTxt = (@($kl | ForEach-Object { $_.Text }) -join "`n") }
+        $rep = $false
         $H.q.Enqueue($lastTxt)
         try { $t2.Result.Dispose() } catch {}
         $ms.Dispose()
@@ -8041,6 +8147,25 @@ function Bg-OcrStart {
   $BgO.H = [hashtable]::Synchronized(@{ run = $false; rect = $null; stop = $false; err = ''; q = (New-Object 'System.Collections.Concurrent.ConcurrentQueue[string]') })
   $ps = [powershell]::Create(); [void]$ps.AddScript($BgOScript).AddArgument($BgO.H)
   $BgO.ar = $ps.BeginInvoke(); $BgO.ps = $ps
+}
+function Bg-Nodes([string]$t) {
+  if (-not $t) { return $t }
+  $BgNodeKo = @(@('lm|lumber ?mill', '제재소'), @("(?<!(?:that'?s|thats|so|is|such|total|pure) )(?:bs|blacksmith|smithy)", '대장간'), @('(?<!\d)(?:st|stables?)', '마구간'), @('gm|gold ?mine', '금광'), @('(?<!honou?r )farm', '농장'), @('re-?cap(?:ped|ping)?', '다시 점령'), @('egy|enemy gy', '적 무덤'), @('gy|graveyard', '무덤'))
+  foreach ($n in $BgNodeKo) { $t = [regex]::Replace($t, ("(?<![\p{L}\p{N}'])(?:" + $n[0] + ")(?![\p{L}\p{N}'])"), $n[1], 'IgnoreCase') }
+  return $t
+}
+$script:bgNames = New-Object System.Collections.ArrayList
+function Bg-NameHint([string]$p) {
+  $o = New-Object System.Collections.ArrayList
+  for ($i = $script:bgNames.Count - 1; $i -ge 0; $i--) {
+    $n = [string]$script:bgNames[$i]; $hit = $null
+    if ($p -match ('(?i)(?<![A-Za-z])' + [regex]::Escape($n) + '(?![A-Za-z])')) { $hit = $n }
+    else { $f = $n.Split(' ')[0]; if ($f.Length -ge 3 -and $BgVocab -notcontains $f.ToLower() -and $p -match ('(?i)(?<![A-Za-z])' + [regex]::Escape($f) + '(?![A-Za-z])')) { $hit = $f } }
+    if ($hit) { $dup = $false; foreach ($x in $o) { if ($x.StartsWith('- ' + $hit + ' =')) { $dup = $true } }; if (-not $dup) { [void]$o.Add('- ' + $hit + ' = 같은 전장에 있는 사람 이름(' + $n + ') · 뜻으로 옮기지 말고 이름 그대로') } }
+    if ($o.Count -ge 3) { break }
+  }
+  if ($o.Count -eq 0) { return '' }
+  return "`n" + ($o -join "`n")
 }
 function Bg-Hint([string]$t) {
   $hs = New-Object System.Collections.ArrayList
@@ -8069,6 +8194,7 @@ function Bg-OcrShow($c) {
   if (($rec.t -eq 'INSTANCE_CHAT' -or (Feed-Want $rec)) -and -not ($dual -and [bool]$S.feedOff)) { try { $FL = Feed-Add $rec } catch {} }
   if ($WL -and $FL) { $WL.feed = $FL }
   Dbg ('전장 읽기 · ' + $c.who + ': ' + $p)
+  $nw = (([string]$c.who) -replace "[^A-Za-z' ]", '').Trim(); if ($nw.Length -ge 3) { [void]$script:bgNames.Remove($nw); [void]$script:bgNames.Add($nw); while ($script:bgNames.Count -gt 40) { $script:bgNames.RemoveAt(0) } }
   [void]$script:bgSh.Add([DateTime]::Now); while ($script:bgSh.Count -gt 300) { $script:bgSh.RemoveAt(0) }
   if (-not $FL -and -not $WL) { return }
   if ($c.ko) { return }
@@ -8081,12 +8207,16 @@ function Bg-OcrShow($c) {
     $ws = New-Object System.Collections.ArrayList; $bl = New-Object System.Collections.ArrayList
     foreach ($h in $bh) { [void]$ws.Add(([string]$h[2]).ToLower()); [void]$bl.Add('- ' + $h[2] + ' = ' + $h[3]) }
     $sk = New-Object System.Collections.ArrayList
-    foreach ($l in ($sl -split "`n")) { $drop = $false; foreach ($w in $ws) { if ($l.ToLower().StartsWith('- ' + $w + ' =')) { $drop = $true; break } }; if (-not $drop) { [void]$sk.Add($l) } }
+    foreach ($l in ($sl -split "`n")) {
+      $drop = $false
+      if ($l.StartsWith('- ')) { $q = $l.IndexOf(' = ', 2); if ($q -gt 2) { $rk = New-Object Text.RegularExpressions.Regex('(?<![\p{L}\p{N}])' + [Text.RegularExpressions.Regex]::Escape($l.Substring(2, $q - 2).ToLower()) + '(?![\p{L}\p{N}])'); foreach ($w in $ws) { if ($rk.IsMatch($w)) { $drop = $true; break } } } }
+      if (-not $drop) { [void]$sk.Add($l) }
+    }
     $any = $false; foreach ($l in $sk) { if ($l.StartsWith('- ')) { $any = $true; break } }
     $sl = $(if ($any) { $sk -join "`n" } else { '' })
-    $bt = "`n[전장 안 인스턴스 대화 · 이 말들은 전장 뜻으로]`n" + ($bl -join "`n")
-  } else { $bt = "`n[전장 안 인스턴스 대화]" }
-  $task = Gem-Send ($SYS_IN + (Gloss-For $p) + $bt + $sl) (Pre-Fix $p) $false 'in'
+    $bt = "`n[전장 안 인스턴스 대화 · 이 말들은 전장 뜻으로]`n" + ($bl -join "`n") + (Bg-NameHint $p)
+  } else { $bt = "`n[전장 안 인스턴스 대화]" + (Bg-NameHint $p) }
+  $task = Gem-Send ($SYS_IN + (Gloss-For $p $true) + $bt + $sl) (Bg-Nodes (Pre-Fix $p)) $false 'in'
   if ($task) { [void]$Pending.Add(@{ kind = 'bgocr'; task = $task; FL = $FL; WL = $WL; src = $p; ck = $ck }) }
 }
 function Bg-OcrDone($FL, $WL, $j, [string]$src) { if ($WL) { Done-In $WL $j } elseif ($FL) { Feed-Tr $FL ([string]$j.ko) $src } }
@@ -8210,6 +8340,7 @@ function Bg-OcrClean([string]$t) {
 function Bg-OcrWho([string]$w, [bool]$br) {
   $w = $w.Trim() -replace '」', 'J'
   $cut = $br
+  $lb = $w.LastIndexOf('['); if ($lb -gt 0 -and $w.Length - $lb -gt 3) { $w = $w.Substring($lb + 1); $cut = $true }
   if ($w -cmatch '^[^A-Za-z]*[\[\(Ilt|1]([A-Z].*)$') { $w = $Matches[1]; $cut = $true } elseif ($w -match '^[^A-Za-z]+(.*)$') { $w = $Matches[1]; $cut = $true }
   $w = $w -replace '[^A-Za-z]+$', ''
   if ($cut -and $w -cmatch '^(.*[a-z])[Il1]$') { $w = $Matches[1] }
@@ -8236,8 +8367,10 @@ function Bg-Snap([string]$w) {
 $BgWords = @{}; $bwi = 0; foreach ($w0 in ('the to for you lf and is it in of that on we can have be just tank dps are need all my with me not this if get they do so like lol or your no go lfg forever anyone what lfm one at will pst up but im here got was good its there re out more any enchant run he now people yeah wtb how from when back guild healer time going then heals gold wow only an some dont don too bro know want gonna who summon as come think them guys looking quest right wts free about make why mage did ll game port raid enchanter rogue mats where enchanting even oh tbc sw level see should let pvp ah first thats play new someone hunter would dead off kill has am still wait server hh does help last been take our than recruiting cant group everyone over us full two much za by lvl say way chat day well uc heal sm org sr down fun weapon alliance playing okay their pm same horde into sure ill quests big hr man again doing really him loot boss were give work ur bad please wanna tip raids said bt clear chest invite gotta name tomorrow had pally bag before because these tb lock love those better players other hours use never city priest gear put hit welcome open next left classic layer shaman buy wc ya nice boots lmao world most trade after join mount inv mean ty bracer could around keep summons actually lockbox dungeon thing end hhx ms retail real else best sorry speed kara os ready pretty old call his pull already away long bags druid sfk alright guy oce questie major something getting stuff lets rfc lfw night days raiding leveling many daily gloves always yall also try hope yes yolo selling bear being wanted little drop st every prot quick die start cath cool pls pay she years cniq coming whisper maybe wrath gtg since heroic min warrior ppl move done yet find made money content while nothing damn blue tips hard ve ever haha thought plz class whats which might mana once water jc today until cloak stormwind healing look chill buff turn great running blade geared nah few both though sick warlock tell enjoy hey ok times holy check dungeons goldshire thanks enough fire waiting yep dm wants xd log red must enh stocks wont probably damage darn very didn dude needs greater drops high farm launch outside summ normal pve hour feel isnt stop bot em mobs thunderfury blessed agility ret leaving tho imagine ramps elite hes show bank each rfk send shield life live fresh head arms wrong windseeker tailoring agi true healers through fiery hate happy tauren info mom her lesser shadow gs week main youre stam crazy lot close war trying ally silver bfd bracers room shat boys roll mongoose talking doesnt another bit god kargath having didnt hot stack anything iron fast stay won melee leave bring lib remember pick brad sleeping tanks low making everything least watch whatever care skill part set tonight appreciated able side believe year games mages mark point battle far cause rogues wotlk levels ing bros gay share gnomer sum brd own epic fight almost gems talk paladin matter guess kinda community id without hyjal cheaper ring timed leather three looks job different top wtf rp friendly vendor price beta america drowned tailor enchants stamina stats rn yo sounds olympus ask zf together portal currently died friends rfd thank sleep change spell halls tk mech blood blizzard single isn add slot mob thinking hold soon queue spec things fishing yea called came resto home party starting place shatt player glaives spot whole front doesn death goes instead feral king sec killed hand giving funny seen broke fish dst rol ele sword entrance learn bosses miss aint read belt cloth hi food bots shammy kind armor later hillsbrad vote black ive active discord bm form pack res suck lost took seems either problem bs bored pump north past ench sell wetlands social literally plus rip mop saw saying gta strength fear woke escort slain ago sham started deadmines fine cut groups crusader idk till cost wish stupid makes says boar skull runs toons hardcore everybody super south stacks marks trash bis theres cat wife working non fat lockpicking broken dalaran asmon str stockades available cuz mins hell word mind using prob sv used disc walk buffs taking max comes solo gets casual axe may barrens friend donate nobody arm na gone green behind flame dad addon members sp steps easy magic save bye small strong team release spriest worth blizz mad sunwell month minor second character uh zone th reason bg key deviate gg type baby items brb schematic silk power cheap cod bgs early fury prison white item happened men minutes half arent feels safe drink ones undead late buying based ban bruh cata country que rare duels wouldnt khorium wed yourself couple interested double takes bed progression unless ssc went shot breath inside win heard build per classes aoe servers warlocks xp light online less raiders kick rez book poor ubrs gy building mallet mt pulling reset extra morning semi badge myself opening fair sad person sucks huge staying become town star grab pet killing graveyard between cow toon defense vanilla beat potion market quit golden eat moo deflector stv land lv nation camp months formula offer weird dwarf core under hear happen exactly pal btw guilds midnight anymore arena hunters aren nerf stand adds tanking range caster mograine swap missed girl pumper bunch eating usually wipe future boy inn found living pref vibes means against worse dumb brother straight farming mail gruul rolls rich gf mate racist mara site attack boost event arcane gnome ranged spellpower druids alt shard west perfect boxes chanter paid whos lbrs theyre pyrestone post mine zero rest question wave wild alive shut higher needed charge sit ed spirit bet bar uldaman fighting steel executioner played couldn works troll enhance training skip heavy flying line shower tf ogrimmar soup mailbox portals streamers spellthread wand est sub ac instance pushing af filled omg weeks temple excited happens report loser pop craft knows ride lose bow era ghost tombs boat strat stone pre pass seconds tier test hits box talent space dual rep idea havent questing arc realm bugged asking rolled lw combat trust gates told soul frost jump fall starts duel paying company bought anyway da korea chinese questionable texas sap australian bruuz aus alcaz runic superior horseman rage chance norm crew finish break sod op forget willing netherweave fkn experience dog glad nope tbh awesome door solid spawn focus forgot situation pulled dropped supposed map dk cr exp questions atm version tried support honestly rd house intellect earth picked warriors names taken deal large rod pants ai blame target gave elites dark hrs cry mon sheep cap china dung fr general jesus kept bronze files hide chol aruk ravener reagent zep levelling mb savagery ran resilience lmfao boars sale shamans sethekk grind unlock human ignore peace anybody trolls locked stuck alone women kids channel dal plenty slow threat aggro cd square hang worst warr durn table spend rules family follow act road system exceptional boring touch armory points ub copper sometimes doubt tuesday service ruins cares elves poison rt progress recovery mr knew breaking changes gj fix others prices finally accept skin ratchet rank lor al revelation murloc recipes headless ot required phase forward floor rdy theramore sunken int lots nuts noob ground east scholo saved fill couldnt number gun sense flight shit moving gas loose pot whoever tablet corner wall four apart abilities except rolling scarlet hall cats paladins azeroth youll gives lockboxes telling story luck peak kid captain business logs pattern poop lockpick services bottom sry laugh near dmg tipping happening summoning alts recipe npc hype hc ha stark sir along bang spots booty gl nerd expansion lord shall allies xsr sitting wasnt million orgrimmar sun copy exploit asked deposit banter arugal keen chain expert arcanite darnassus ports ends ore hander mh cleared screw donations fountain wind history chuck purple hpal wowf feed brain economy ap ish boot daddy crypts haven um zones keeping bridge bull five path rack eye dance carry push hungerer soulfrost link wailing caverns layers turned order sl blacksmith spam area choice thursday none ye short teams earlier master wod wars video continue missing pulls ability etc dollar sign meh afford john heading mithril faster difference clean interrupt lead insane biggest nerds smoke yeh lame evil aest tree og wep ofc feet balls wheres logging hair train above chick rock weekly undercity elixir steve americans streamer np nz australia aussie loch den badlands mageweave sigil drown krol dok nimble details sh riding basically lionseye shattered average serious greens hunting bout assault aldor anyways silence somewhere middle srs av such demo jokes entire gem fail silly figure scroll library released ain promise annoying fell soda deep wasn targets saving spare plan thane health control pat kt rather enchanters cleave absolutely de dc karazhan honor slabs focused understand dexterity original worry attention during allowed theyll instant grp minute surefooted ramparts school oil across spent zul weekend thick alot winning rate hurt definitely crying mouth ima legacy chair teh timer gamers strike increase split meal kings spike rat upon sweet depends holding pussy popular standing raptor cheese plans below omw meet wouldn abuse wake eventually walking sold losing massive stock moonkin folks enjoying banned addons kfc sally loves orc pto veteran irl cya modan rig coffee greatest ss sea idiot milk fps joke rain guard cave sight drums mum shark ez tbd princess aketh yup leg fel homie bulk sat putting badges longer heroics favorite fault dedicated journey dire boomkin fortitude harder hug cooked roaches dw faction sweaty somehow crap huh sadly words car inscribed hasnt stacked worked ton pets chicken changed ending careful pressure quite fucking incoming decent balance ironforge mythic oof swiftness ab gods message united arcatraz stream account characters possible mounts shoulders lil credit male mother smooth handed linen crit girls westfall liked complain bears bill burger aid hands hmm bait iq striking kills cows beef mid soft excellent plate reserved stairs spells oom agree dang pain curator immune complaining handing char heart ninja lie bio skyborne march goin beep self steal hello fk anniversary auto gate losers corpse nvm elses peeps race costs multiple murlocs dogs insight mining voted exist bars bud maintenance madness final delayed rough tax state lazy stolen create socialism anal burn states american helping nerfed brill albo ginv casuals cheers ward lands layering campfire laid humbert excav hinterlands cyclonian rend materials reg boomie romulo hhm pali somebody maul respect sup otherwise math sides reported donation nd thorium interesting norris inclusive warcraft bois demon growing jsut remix endgame exodar swim numbers record effort asleep shout casters course annihilator marked thunder ahead lady horse zeliek moment track bob separate stick throw trinket specs waste ex torn vs trainer seth reach tabard added realms la roster imma naked gather itself announced mans attunement terrace seriously cast crafter locks wonder opened expensive wth update bother multi nether compared bc unholy jobs issue outta wear parsing wf cc gladiator cobra base butt goose singing crystal actual amazing ls known stun talents handle enemy curse wisdom onto controlled important reminder meant cooldown interrupts benefit totally dragon click nasty servo shows def mass profession population ahh rise hahaha sound bu voting mcdonalds bodies failed corrected stomach shutdown jealous pala ten clickers special diremaul woah wdym ruleset apparently likely buddy crafting protect news mmo ruin professions air shame healthcare choosing speak elf searing google ud young example total trans twice loss survival veterans leadership ding seeking humour shes herb corpses dying mature respawn hides trouble note villainous beast provocative spy frostmaw noodles blueprint tanning raining gz stronghold heed moan jom vulgara easily checked hammer brilliant pics logged noble radiant swords hellfire pug clearing escape afraid quitting blast twink suppose gnomeregan neither humans prefer sunday minds mace offense tome source ugh prolly vc overall plays keyboard clearly friday edge council rdruid wiped wolves skinning fuck los patrol pro pole twist normally counter case speaking gordon list crush grabbing realize roles listen mama eh hunt aye legion press spending rsham hpriest bf resil gross honored parse sooo forsaken racials random unlocked welcoming color purpose smells legit gears devilsaur leggings gauntlets enjoyers body launcher healz bliz nose helm ruined whether counting shoot offhand rating highest female cities walmart prismatic mastery turtle twisted staff negative scale phone kidding shop loved waiters usa helps quickly gath prove wool obviously anni chasing brought screwed rouge certain wtt canada especially prof queues guide cheat surely search correct roads bonus prepared boop evening title protection enemies round beam repair attraction whoa wipes dudes aww invited mostly patterns donating eternium relaxatives hogger lunacy gimme shift worried sky piss gd itll fellas bubble opinion foot bay falling consider amount ww scary calm traded nightmare likes spelling mc sent bread vashj role angry kim seeing pops load dick cute calling kitten force shards catch sugar band weapons er glaive haters fixed ffs accepting crimson spinel becomes qq walked login mute cease opinions ma rule betterhuman impact redridge alli efb pages jk travel turns kek begging reinforced afk frogleg fil mac stopped reddit hp pugs excluding lotto bacon tues dust raffle crash orcs pc fly evasion slightly yee blackrock es street auctioneer desk government proud pedos ting taxes choose werent costco sex mmorpg blessing monster hybrid weaving wheel jimmy kiss minded hurry pouch rune cholaruk tired taurens english flask distilled decurse girlfriend ngl camping profanity reading woman stonetalon opens virtual docks wpvp ranks pond wrongly blamed justly sums indian excavation howard summs swamp woolen arathi aedt fp razorfen delete stromgarde morals grom gol dced cook storm embrace awst riverglades kroldok beautiful foul thugs gays transmute confirmed named rdps rob adamantite current chances hero runecloth thera complete third wil knight winter clap truly arguing hole brave mistake keeps modern dies finished nightseye bop looked whining goated rats stable shouldn married optional son aight obvious feelings fastest invented cus dream arthas steamvault gotcha anniv ups ontop pee keys vibe keybinds bugs mp sunder landing alondo insanely triangle maximum snap resist hitting ended axes bomb priests sebastian switch refresh gruuls decide lookin amani ancient spellcleave ohh tirisfal northrend ques strath quiet maiden dawn club block prog dope elemental botanica joining truth veiled beyond saturday disease thur resistance mode boosts darnasus countdown versions meat hasn outlands firey ata mal hm bug invincible cathedral seem technically date goth yum blasting grim premade runed timers dew razzen rated dice sack problems disarm weak lore spellcaster upper draw ilzogg hosted maraudon agil thru pallys built sigh ftw ass pshero including reflexes teaching casue billion capped abit mess traitor traps trap internet gaming culture facts reality lied minority swear blow popping sending checking exalted matters bless fiji chillin instantly bigger cannot piece vanish nervous starkist expose stage debuff window seed opera kidney exit slap eternal powerful julianne disable potential shared chess packs easier iran useful fact champion vile books board goal leader duo enter freshies needing wasted chapter shouldnt swiftheal wraps aura stealth brutal reckon loud prince truck banner haul boomy yer ahhh daylight cos deez drunk gnomes adventure korean idiots jong confused felwood ashenvale ignored data movie lit robot hehe carrier quality location bussy yours reservation cringe erp eats degree legendary mat hospital endless sandwich chants warchief reasonable queen olympics goblin hated hilarious toxic hardly rekt pvpers ohb sunfire cult thin tag access beg curious pockets feeling asmongold police thousands stealing signatures smart salty zug scared aiming horizontal invade chud hod nov fuk quarter thrall ashes chaos fights bb til transmog woot babies rope lvling ball occasionally awhile announce dint arrows majority encouraged tos claude fake rofl bathrooms garbage loan eachother dirty knock topic useless gender formed harambe rear logic shots dagger tent hopefully sons expect token gamer individuals weed handstitched thunderbluff oceanic dinged adventures attacked hallway agro yesterday msg experienced tiny golf lake clothie zealander exploited filter lads dads abusing posture language returning grape india poo often eradication laughs wonce kisses lambos hearth additional damp shape crabs ganked rice ganking dots alterac revenge bloody shoulda desolace spamming apologise farrak excuse psa count age marf engineering issues jensen stormstrike gooning stonard weekdays thurs lalai crafted drama twilight qt jed mixed femboys bloodmaster matriarch neck commerce thanes insatiable subject reload oven bounty poverty lotus pumpkin tomb taunt stockade merry horsemen toss whisp recommend dam pair eng checks wednesday loads launches quiting differently agreed newbie coin overrated karazan believes royal topaz creation nagrand everywhere everyday orange triggered halloween dreamscythe whilst society indeed solved tiktok effective acid scholomance zg eve became child lately updates announcement probly aquamarine anywhere blades lemme realized immediately stacking guzu thread dump bean zonin muted harla stones dummy parla pointless face gar tab circle eggs turning ooh shade screen moves relief section rebuff tells marker scrub charged stunned naga parses rap shockadin glades seal gotten card imo cipher damnation borak wg sekk boomies advice music lich propaganda hungry snack beginning guardian mortal bench fishy benefits dafuq dear congrats scene cockroach damaged slab starter playable tryna alchemy hoping sovereign shadowsong amethyst summer shutting specific policy cycle mega mentioned headache lines kingdom remain growth hanging daggers brains cards wrist reserve indie busy supplies helpful toilet freshly grouping delight ship gearing meta controlling chars wendy fml promised confirm equal aman addicted gp planner season brown twisting tech pen however forbid fries pie aside guildies md nethercobra meme wsg thousand faerie profs easiest forms ceiling sprint movement skilled favor infernal increased several regardless whine private recently violence ws decade trailer fails mems adding expac constantly rly sets wanting campfires merchant procs ol mouse learned essence monday nights district menu convince jus kicks yell soldier turbo crits atk elder rocks odds stands sausage sized secret kekw haste noticed neat reserves leading salvation sort spawns forth morows leads virtue rooms corruption beside physical starkas breaks critical explode wizard disabled energy hehehe decided steady restore giga lust patrols switching teleport nova netherock punch meow waters himself tommorow jan diff baddies letting accounts rot gooooo spread youve host snacks prepare parties closed nostalgia ostalo clown grow stromwind peopel lucky defs patch asf heaps soldiers ggs gathering planting mooo launching leveled grabbed cold trick billions public vard information meaningful doo radical detected patrick valid letter pray wit cn network models parts giant kitty koreans tokens trink sleepy hordie peaceful dih phew disconnected score molten bucks cope tool someones package resources tats jail bills following collections slim crisis pl chin blah europe pdf percent lel stat convinced wrists chuds design melt ba rid playstyle gameplay gnomergan prime lover isreal rides cuts pushed elon noobs hardest cover lennon clan finding horrible caught fart lash strongest lmk incredibly thou seasoned goats chik whose mrow messed option mountain fields changing foreign created touched asian lower expertise ladies zhardoom central latina dentist primal solarian personally sc gain park eater ne lava belongs mag dimensius devouring whirlwind swing thus crashed children depending bonnie tend pandas slavepens thinks legs hook ui surprised momma muslim literal pure node hop un smith furniture hats glowing commander paxton sethekks mystical watching pedo labour regent praise silent jet expecting corporate bathroom billionaires fixing andrew beasts parents edgy wearing jacks ooht nuke collins creatures jack diet dr washed creep depression wrynn caps durnholde duck lasts twerky illegal veto companies border septum fd vivek term mechanics twelve murder para rpg rping duh wise wielding sting yards wrap kimmel bush smell zinger crushing mulgore hill yourselves view text pink environment bluff dinkum bee moon lowbie capital ping competitive levelers dec wolf events halal beer tap degenerates mavericks romantic ti doctor breathe flasks thirty preorder tame gdkp animal warhammer plainstrider row collect wisper born identify settings warning icon pressed necrophelia phasing uninstall mullet twenty hooves filthy rested num universe presence headed fs nerfs deeps everyones closet hog mental mix focusing dun amen collection sniff pipe maccas law argue sunblock fking shannon gnoll migrant button exc goblins console grats advertising lordaeron sumon lfp snape unending triple pauline bald inflation onion bin shutup mafia labor ay slots respawning rug lag reliable guaranteed led pharse fathom baron skills unhinged vale mansion bods reroll remove retard ragnar pussies herd rares humble zoram aliden perenolde adventurers necros sewer writ alch spinning mote sigs totem deliver doordash inner taste typical soo ryan strom summoners ta jumped boi alr encrusted crown rc gm necro reef cloaks puss dme perth coldbringer lvls clears relaxed welfare decisions dexies nagas saltseer boyfriend newly tyt dangerous swipe chatting unemployed nezza fiddlesticks whale homophobic bottle dwarves ghostmaw bedtime nacho nature infestation necklace sturdy smh emp bilbo necessary alchemist manually azure hood winterspring auction xmute perma spurs weather' -split ' ')) { if (-not $BgWords.ContainsKey($w0)) { $BgWords[$w0] = $bwi }; $bwi++ }
 $BgSub = @{ 'b' = @('a', 's'); '0' = @('o'); '8' = @('s'); '$' = @('s'); '6' = @('g') }
 function Bg-Repair([string]$tok) {
-  $t = $tok.Replace('LJ', 'U').Replace('lj', 'u')
+  $t = [regex]::Replace($tok.Replace('LJ', 'U').Replace('lj', 'u'), '[lI1]-J', 'u')
   if ($t -ceq 'B') { return 'a' }
+  if ($t -ceq 'BS') { return $t }
+  if ($t -cmatch '^9[A-Za-z]{2,}$') { $g = 'g' + $t.Substring(1).ToLower(); if ($BgWords.ContainsKey($g)) { return $g } }
   $sus = ($t -match '[0-9$]') -or ($t.Contains('B') -and $t -cmatch '[a-z]') -or ($t -cmatch '^[A-Z]+$' -and $t.Contains('B'))
   if (-not $sus) { return $t }
   $lw = $t.ToLower()
@@ -8259,12 +8392,16 @@ function Bg-Repair([string]$tok) {
 }
 function Bg-OcrFix([string]$t, [bool]$snap = $true) {
   $t = $t -replace '[^\x20-\x7E]+', ' '
+  $t = [regex]::Replace($t, '(?<=[A-Za-z0-9])[lI1]-J(?=[A-Za-z0-9]|\b)', 'u')
   if ($snap) { $t = [regex]::Replace($t, "'B\b", "'s"); $t = [regex]::Replace($t, '[A-Za-z0-9$]+', { param($m) Bg-Repair $m.Value }) }
   $t = [regex]::Replace($t, '(?<=[a-z])B\b', 's')
   $t = [regex]::Replace($t, '\biB\b', 'is')
   $t = [regex]::Replace($t, '\*0\b', 'to')
   $t = [regex]::Replace($t, '\b90t\b', 'got')
-  $t = [regex]::Replace($t, '\b[9g][o0]{2}d\b', 'good')
+  $t = [regex]::Replace($t, '\b[Il1][Vv][Il1]\b', 'lvl')
+  $t = [regex]::Replace($t, '(?<=\b(?:go|to|at|inc|from|on|in|def|help)\s)1m\b|\b1m(?=\s(?:has|is|needs|inc|lost|safe|clear|fine|full)\b)', 'lm', 'IgnoreCase')
+  $t = [regex]::Replace($t, '\b[9g][o0]{2}d\b|\b00d\b', 'good')
+  $t = [regex]::Replace($t, '\b([A-Za-z]+)(0{2,})\b', { param($m) $w = $m.Groups[1].Value; $w + ([string]$(if ([char]::IsUpper($w[$w.Length - 1])) { 'O' } else { 'o' }) * $m.Groups[2].Length) })
   $t = [regex]::Replace($t, '\b90\b(?=\s+[a-z])', 'go')
   $t = [regex]::Replace($t, '^00\b', 'do')
   $t = [regex]::Replace($t, '^99\b', 'gg')
@@ -8310,9 +8447,9 @@ function Bg-OcrParse([string]$txt) {
     [void]$BgO.seen.Add($k); [void]$BgO.seen.Add($hit.k); while ($BgO.seen.Count -gt 120) { $BgO.seen.RemoveAt(0) }
     $c = $hit.c
     if ([string]$c.msg -match '^\s*/[A-Za-z]{1,8}\s') { continue }
-    $isKo = [regex]::Matches([string]$c.msg, '[가-힣]').Count -ge 2
+    $hk = [regex]::Matches([string]$c.msg, '[가-힣]').Count; $isKo = ($hk -ge 2) -and ($hk * 2 -ge [regex]::Matches([string]$c.msg, '[A-Za-z]').Count)
     if ((-not $isKo -and (Bg-OcrClean ([string]$c.msg)) -lt 0.6) -or ([string]$c.who -replace '[^A-Za-z]', '').Length -lt 2) { continue }
-    $c = @{ who = (Bg-OcrFix ([string]$c.who) $false); msg = $(if ($isKo) { [string]$c.msg } else { Bg-OcrFix ([string]$c.msg) }); t = [string]$c.t; cnum = [string]$c.cnum; cname = [string]$c.cname; ko = $isKo }
+    $c = @{ who = (Bg-OcrFix ([string]$c.who) $false); msg = $(if ($isKo) { [regex]::Replace([string]$c.msg, '^\s*(?:[^가-힣A-Za-z\s]|\p{IsCJKUnifiedIdeographs}){1,3}\s*(?=[가-힣])', '') } else { Bg-OcrFix ([string]$c.msg) }); t = [string]$c.t; cnum = [string]$c.cnum; cname = [string]$c.cname; ko = $isKo }
     $ck = ([string]$c.msg).ToLower() -replace '[^a-z0-9가-힣]', ''
     if ($ck.Length -lt 2) { continue }
     $same = $false
@@ -8329,7 +8466,7 @@ function Bg-OcrParse([string]$txt) {
     if ($mine) { continue }
     $me = $(if ($state.me) { [string]$state.me } else { [string]$S.lastMe })
     $meL = ($me.ToLower() -replace '[^a-z]', ''); $wL = (([string]$c.who).ToLower() -replace '[^a-z]', '')
-    if ($meL -and ([FTRO.Ocr]::Sim($meL, $wL) -ge 0.6 -or ($wL.Length -gt $meL.Length -and [FTRO.Ocr]::Sim($meL, $wL.Substring(0, $meL.Length)) -ge 0.75))) { continue }
+    if ($meL -and ([FTRO.Ocr]::Sim($meL, $wL) -ge 0.6 -or ($wL.Length -gt $meL.Length -and [FTRO.Ocr]::Sim($meL, $wL.Substring(0, $meL.Length)) -ge 0.75))) { $c.ko = $true; if ($me) { $c.who = $me } }
     $gd = $false
     foreach ($g0 in $GldSeen) { if (($now - $g0.t).TotalSeconds -le 120 -and ($g0.k.Contains($ck) -or $ck.Contains($g0.k) -or [FTRO.Ocr]::Sim([string]$g0.k, $ck) -ge 0.6)) { $gd = $true; break } }
     if ($gd) { continue }
