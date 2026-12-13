@@ -706,6 +706,7 @@ public static class Diag {
     if (FTR.Drops > 0) er.Add("신호 끊김 " + FTR.Drops + "/" + FTR.Packets);
     string ms = H(inf, "ms"); if (ms.Length > 0 && ms != "0") er.Add("번역 " + ms + "ms");
     b.Append("최근: ").Append(er.Count > 0 ? string.Join(" · ", er.ToArray()) : "없음");
+    string lg = H(inf, "logs"); if (lg.Length > 0) b.Append("\n기록:\n").Append(lg);
     return b.ToString();
   }
 

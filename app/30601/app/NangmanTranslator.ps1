@@ -7216,7 +7216,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30600
+$APPV = 30601
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -7590,6 +7590,12 @@ function Diag-Info {
     $h.bgR = [string]@($script:bgRd | Where-Object { $_ -gt $t5 }).Count; $h.bgS = [string]@($script:bgSh | Where-Object { $_ -gt $t5 }).Count
     $bl = [string]$script:bgLast; if ($bl.Length -gt 40) { $bl = $bl.Substring(0, 40) }; $h.bgL = $bl
     if ($BgO.H) { $h.bgErr = [string]$BgO.H.err; $h.bgLang = [string]$BgO.H.lang }
+  } catch {}
+  try {
+    $lg = New-Object System.Collections.ArrayList
+    if (Test-Path -LiteralPath $LogFile) { foreach ($l in @(Get-Content -LiteralPath $LogFile -Tail 60 -Encoding UTF8 | Where-Object { $_ -notmatch '번역 엔진: |사전 읽음|글꼴: |음성 일꾼|음성 번역 준비' } | Select-Object -Last 14)) { [void]$lg.Add(([string]$l -replace '^\[\d\d-\d\d ', '[')) } }
+    if (Test-Path -LiteralPath $DbgFile) { foreach ($l in @(Get-Content -LiteralPath $DbgFile -Tail 800 -Encoding UTF8 | Where-Object { $_ -match '전장 (줄|읽기|쉼)|^\[[\d:]+\] X\t' } | Select-Object -Last 10)) { $t = [string]$l; if ($t.Length -gt 90) { $t = $t.Substring(0, 90) }; [void]$lg.Add($t) } }
+    $h.logs = ($lg -join "`n")
   } catch {}
   $ms = @(); foreach ($fn in @('NangmanTranslator.exe', 'dict.dat', 'ftr\FTR.cs')) { if (-not (Test-Path -LiteralPath (Join-Path $Dir $fn))) { $ms += $fn } }; $h.miss = ($ms -join ', ')
   return $h
