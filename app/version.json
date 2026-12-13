@@ -1,12 +1,12 @@
 {
- "v": 30546,
+ "v": 30547,
  "ver": "3.05",
  "date": "2026-12-13",
  "files": [
   {
    "p": "app/NangmanTranslator.ps1",
-   "sha256": "402232c8ce2f2d1e95d884a169dad0e827008a2b9367e77c33c09fcb1462275a",
-   "size": 718586
+   "sha256": "3f025850cbe4566014930e11a367aba3d1854ca84b64aeaf41cf504dc813bed5",
+   "size": 722983
   },
   {
    "p": "app/obs.html",
@@ -35,8 +35,8 @@
   },
   {
    "p": "app/ftr/FTR.cs",
-   "sha256": "fbc8b969b6dcb3cbffb8504acf173195fd5e42f2b304da903d15e63d1f423b15",
-   "size": 25117
+   "sha256": "c29ada5c1d067ed9ed807273fb24e5dc03bc018cb1f122e34ace7284c3217c80",
+   "size": 49546
   },
   {
    "p": "app/ftr/FTRVoice.cs",
@@ -100,23 +100,28 @@
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator.toc",
-   "sha256": "6d07c67017f04dc88e0461bcb5bf7777692af10aa32698904c62966e2acfa962",
-   "size": 520
+   "sha256": "11121676cb084d2f007a867e4f9f9884616a11208e412ebf6bc604b037ff696e",
+   "size": 529
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator_Camelot.toc",
-   "sha256": "1995f37871aad276614d56b4d229c757c798c088665cd29ddec482a62a9359b7",
-   "size": 520
+   "sha256": "b08b3b7e8bc766893c2f7af938932f45476e27de5d8539b27bb6c0a519193688",
+   "size": 529
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator_Mainline.toc",
-   "sha256": "d936722bb9395068c4fb10d268195f55a3072decc1011d311dc5ba5cfcaede5e",
-   "size": 521
+   "sha256": "c59787d7838f9d0a6f1f6229ec694714142f89181f6b0d3fca30cce80daf4d8d",
+   "size": 530
   },
   {
    "p": "addon/NangmanTranslator/Translate.lua",
    "sha256": "4ce962857d40309f581761b6be36aa210d01838d586a2b9751b11edc8b725391",
    "size": 65375
+  },
+  {
+   "p": "addon/NangmanTranslator/Diag.lua",
+   "sha256": "0f32d206aa2475d0801e0ca8863c5d0bc34eb189fe887dde7499fc6ab4c9f059",
+   "size": 8443
   },
   {
    "p": "addon/NangmanTranslator/media/GJ_Binggrae.ttf",

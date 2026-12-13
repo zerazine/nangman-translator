@@ -89,6 +89,7 @@ $refs = @([System.Drawing.Bitmap].Assembly.Location, [System.Windows.Interop.Hwn
 try {
   Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $A 'FTR.cs'), [Text.Encoding]::UTF8)) -ReferencedAssemblies $refs
 } catch { Log "C# 준비 실패: $_"; throw }
+try { [FTRD.Diag]::Log = [Action[string]]{ param($m) Log $m }; [FTRD.Diag]::Info = [Func[Collections.Hashtable]]{ Diag-Info } } catch {}
 try { Add-Type -ReferencedAssemblies $refs -TypeDefinition @'
 using System;
 using System.Windows;
@@ -1441,7 +1442,7 @@ $Inp.Add_PreviewKeyDown({ param($s2, $e2)
 })
 function Shift-Meant { return ($script:shAt -gt $script:chAt) }
 [void]$InGrid.Children.Add($Inp)
-$Cap.Add_PreviewMouseLeftButtonDown({ if (-not $state.inputOn) { Enter-Input } })
+$Cap.Add_PreviewMouseLeftButtonDown({ param($snd, $e) if ($state.inputOn) { return }; $o = $e.OriginalSource; while ($o -and -not [object]::ReferenceEquals($o, $snd)) { if ([object]::ReferenceEquals($o, $Gear.root) -or [object]::ReferenceEquals($o, $NtP.root)) { return }; $o = $(if ($o -is [System.Windows.Media.Visual]) { [System.Windows.Media.VisualTreeHelper]::GetParent($o) } else { [System.Windows.LogicalTreeHelper]::GetParent($o) }) }; Enter-Input })
 
 $TRCATS = @(
   @{ k = 'say'; n = '일반 대화 · 외침'; c = 's' }, @{ k = 'party'; n = '파티'; c = 'p' }, @{ k = 'raid'; n = '공격대'; c = 'r' }, @{ k = 'inst'; n = '인던 대화'; c = 'i' },
@@ -4137,6 +4138,7 @@ function Handle($line) {
     'LK' { $script:gameLock = ($f.Count -gt 1 -and [string]$f[1] -eq '1') }
     'MM' { $nm = $(if ($f.Count -gt 1) { (($f[1..($f.Count - 1)]) -join ' ').Trim() } else { '' }); if ($nm -ne [string]$script:modeCur) { $script:modeCur = $nm; try { Mode-Paint } catch { Log "모드 표시: $_" } } }
     'CR' { Comm-Read $f }
+    'DG' { if ($f.Count -gt 1) { try { [FTRD.Diag]::Game([string]$f[1]) } catch { Log "자가 진단 정보: $_" } } }
     'GO' { $gv = (($f[1..($f.Count - 1)] -join ' ').Trim()) -split '\s+'; if ($gv.Count -ge 4 -and $gv[0] -match '^-?\d+$') { $script:ocrGeo = @{ x = [int]$gv[0]; y = [int]$gv[1]; w = [int]$gv[2]; h = [int]$gv[3] } } else { $script:ocrGeo = $null } }
     'G' {
       $gv = (($f[1..($f.Count - 1)] -join ' ').Trim()) -split '\s+'
@@ -5598,7 +5600,7 @@ $tipOk.Add_MouseLeftButtonUp({ param($snd, $e) $e.Handled = $true; Tip-Done })
 [void]$tipSp.Children.Add($tipOk)
 [void]$tipSp.Children.Add($tipX)
 $tipB.Child = $tipSp; [void]$tipG.Children.Add($tipB)
-$tipB.Add_MouseLeftButtonUp({ param($snd, $e) if ($script:tipMode -eq 'mdl') { $e.Handled = $true; try { Mdl-Popup } catch { Log "모델 안내 창: $_" } } elseif ($script:tipMode -eq 'mode') { $e.Handled = $true; $script:modeNote = $null; $script:tipMode = ''; Tip-Hide; try { Show-Menu $TrM.root } catch { Log "설정 열기: $_" } } elseif ($script:tipMode -eq 'pad') { $e.Handled = $true; $script:tipMode = ''; Tip-Hide; try { Show-Menu $TrM.root } catch { Log "설정 열기: $_" } } elseif ($script:tipMode -eq 'rp') { $e.Handled = $true; try { Rp-List } catch { Log "제보 목록: $_" } } elseif ($script:tipMode.StartsWith('sys:') -and $script:sysNote -and $script:sysNote.url) { $e.Handled = $true; try { Start-Process ([string]$script:sysNote.url) } catch { Log "받는 곳 열기: $_" } } elseif ($script:tipMode -eq 'eng') { $e.Handled = $true; try { Eng-Open } catch { Log "영어 카드: $_" } } elseif ($script:tipMode -eq 'engi') { $e.Handled = $true; try { Eng-IntroDone; Tip-Hide; $script:tipMode = ''; Eng-View $false $true } catch { Log "영어 카드: $_" } } })
+$tipB.Add_MouseLeftButtonUp({ param($snd, $e) if ($script:tipMode -eq 'mdl') { $e.Handled = $true; try { Mdl-Popup } catch { Log "모델 안내 창: $_" } } elseif ($script:tipMode -eq 'mode') { $e.Handled = $true; $script:modeNote = $null; $script:tipMode = ''; Tip-Hide; try { Show-Menu $TrM.root } catch { Log "설정 열기: $_" } } elseif ($script:tipMode -eq 'pad') { $e.Handled = $true; $script:tipMode = ''; Tip-Hide; try { Show-Menu $TrM.root } catch { Log "설정 열기: $_" } } elseif ($script:tipMode -eq 'rp') { $e.Handled = $true; try { Rp-List } catch { Log "제보 목록: $_" } } elseif ($script:tipMode.StartsWith('sys:') -and $script:sysNote -and $script:sysNote.act) { $e.Handled = $true; try { [FTRD.Diag]::Open() } catch { Log "자가 진단 열기: $_" } } elseif ($script:tipMode.StartsWith('sys:') -and $script:sysNote -and $script:sysNote.url) { $e.Handled = $true; try { Start-Process ([string]$script:sysNote.url) } catch { Log "받는 곳 열기: $_" } } elseif ($script:tipMode -eq 'eng') { $e.Handled = $true; try { Eng-Open } catch { Log "영어 카드: $_" } } elseif ($script:tipMode -eq 'engi') { $e.Handled = $true; try { Eng-IntroDone; Tip-Hide; $script:tipMode = ''; Eng-View $false $true } catch { Log "영어 카드: $_" } } })
 $tipCv = New-Object System.Windows.Controls.Canvas; [System.Windows.Controls.Grid]::SetRow($tipCv, 1); [void]$tipG.Children.Add($tipCv)
 $tipTl = New-Object System.Windows.Shapes.Polygon; $tipTl.Fill = Br '#FF1C1A18'; foreach ($pt in @(@(0, -1), @(12, -1), @(6, 6))) { [void]$tipTl.Points.Add((New-Object System.Windows.Point($pt[0], $pt[1]))) }
 $tipTr = New-Object System.Windows.Shapes.Polyline; $tipTr.Stroke = Br '#8CE0B95A'; $tipTr.StrokeThickness = 1; foreach ($pt in @(@(0, -0.5), @(6, 6), @(12, -0.5))) { [void]$tipTr.Points.Add((New-Object System.Windows.Point($pt[0], $pt[1]))) }
@@ -5642,7 +5644,7 @@ function Tip-Mode([string]$m) {
     return
   }
   if ($isSys -and $script:sysNote.ok) { $tipOk.Visibility = 'Visible'; $tipX.Visibility = 'Collapsed' }
-  if ($isSys) { $tipT1.Text = [string]$script:sysNote.t1; $tipT2.Text = [string]$script:sysNote.t2; $tipIc.Visibility = 'Collapsed'; if ($script:sysNote.url) { $tipT3.Text = '여기를 누르면 받는 곳이 열려요'; $tipT3.Foreground = Br '#FF7FC3FF'; $tipT3.Visibility = 'Visible'; $tipB.Cursor = [System.Windows.Input.Cursors]::Hand }; return }
+  if ($isSys) { $tipT1.Text = [string]$script:sysNote.t1; $tipT2.Text = [string]$script:sysNote.t2; $tipIc.Visibility = 'Collapsed'; if ($script:sysNote.url) { $tipT3.Text = '여기를 누르면 받는 곳이 열려요'; $tipT3.Foreground = Br '#FF7FC3FF'; $tipT3.Visibility = 'Visible'; $tipB.Cursor = [System.Windows.Input.Cursors]::Hand } elseif ($script:sysNote.act) { $tipT3.Text = '눌러서 자가 진단 열기'; $tipT3.Foreground = Br '#FFE0B95A'; $tipT3.Visibility = 'Visible'; $tipB.Cursor = [System.Windows.Input.Cursors]::Hand }; return }
   if ($isTip) {
     $tipT1.Text = [string]$script:tipCur.t1; $tipT2.Text = [string]$script:tipCur.t2; $tipIc.Visibility = 'Collapsed'
     if ([string]$script:tipCur.kind -eq 'news') { $tipBt.Text = 'NEW' } elseif ([string]$script:tipCur.kind -eq 'notice') { $tipBt.Text = '알림' }
@@ -5753,6 +5755,9 @@ function Sys-Note {
     if ($script:gemErr -eq 'key') { return @{ k = 'gkey'; t1 = (Ext-Name) + ' API 키를 확인해 주세요'; t2 = '톱니 → 외부 API 번역에서 키를 다시 넣어 주세요' } }
     return @{ k = 'gnet'; t1 = (Ext-Name) + ' 연결이 잠시 안 돼요'; t2 = '연결되면 이 안내는 사라져요' }
   }
+  $dn = $null; try { $dn = [FTRD.Diag]::Note() } catch {}
+  if ($dn) { return @{ k = $dn[0]; t1 = $dn[1]; t2 = $dn[2]; act = $true } }
+  if ($script:bgNoGeoAt -and ([DateTime]::Now - $script:bgNoGeoAt).TotalSeconds -gt 10) { $an = ''; try { $an = [FTRD.Diag]::ChatAddon() } catch {}; return @{ k = 'dg:bg'; t1 = '전장에서 기본 대화창이 안 보여요'; t2 = ($(if ($an) { $an + '이(가)' } else { '다른 애드온이' }) + ' 와우 기본 대화창을 숨겨서 전장 대화를 못 읽어요' + "`n" + '눌러서 [문의용 복사]로 알려 주시면 맞춰 고쳐 드려요'); act = $true } }
   if (-not $b0 -or $b0.kind -ne 'ollama') { return $null }
   $e = ''; try { $e = Eng-Label } catch {}; if ($e -eq $b0.short) { $e = '' }
   $alt = $(if ($e) { '그동안은 ' + $e + ' 엔진으로 번역해요' } else { '' })
@@ -6475,6 +6480,13 @@ function Bar-Make {
   $vi0 = New-Object System.Windows.Controls.Border; $vi0.VerticalAlignment = 'Center'; [void]$vg0.Children.Add($vi0)
   [System.Windows.Controls.Grid]::SetColumn($us0, 1); [void]$vg0.Children.Add($us0); [System.Windows.Controls.Grid]::SetColumn($ur0, 2); [void]$vg0.Children.Add($ur0)
   $miU.Add_Click({ param($snd, $ev) try { $S.dictAuto = [bool]$snd.IsChecked; Save-Cfg; if ($S.dictAuto) { Dict-Check; try { $Upd.checkAt = [DateTime]::MinValue } catch {} } } catch { Log "자동 업데이트 메뉴: $_" } })
+  $miDg = New-Object System.Windows.Controls.MenuItem
+  $dgL = New-Object System.Windows.Controls.StackPanel; $dgL.Orientation = 'Horizontal'
+  $dgT = New-Object System.Windows.Controls.TextBlock; $dgT.Text = '자가 진단 · 문제 찾기'; $dgT.VerticalAlignment = 'Center'; [void]$dgL.Children.Add($dgT)
+  $dgNew = New-Object System.Windows.Controls.Border; $dgNew.Background = Br '#FFE0B95A'; $dgNew.CornerRadius = New-Object System.Windows.CornerRadius(3); $dgNew.Padding = New-Object System.Windows.Thickness(4, 0, 4, 1); $dgNew.Margin = New-Object System.Windows.Thickness(7, 0, 0, 0); $dgNew.VerticalAlignment = 'Center'
+  $dgNt = New-Object System.Windows.Controls.TextBlock; $dgNt.Text = 'NEW'; $dgNt.FontFamily = 'Segoe UI'; $dgNt.FontWeight = 'Bold'; $dgNt.FontSize = 8.5; $dgNt.Foreground = Br '#FF141518'; $dgNew.Child = $dgNt; [void]$dgL.Children.Add($dgNew)
+  $miDg.Header = $dgL
+  $miDg.Add_Click({ try { $Bar.cm.IsOpen = $false; if (-not $S.diagSeen) { $S.diagSeen = $true; Save-Cfg }; [FTRD.Diag]::Open() } catch { Log "자가 진단 열기: $_" } })
   $miH = New-Object System.Windows.Controls.MenuItem; $miH.Header = '설명서 · 자주 묻는 질문'
   $miH.Add_Click({ try { Start-Process 'https://zerazine.github.io/nangman-translator/' } catch { Log "설명서 열기: $_" } })
   $miHide = New-Object System.Windows.Controls.MenuItem; $miHide.Header = '도우미 바 자동 숨기기'; $miHide.IsCheckable = $true; $miHide.ToolTip = '마우스를 올리면 나타나요'
@@ -6531,9 +6543,9 @@ function Bar-Make {
     if (-not $d) { try { $d = (Get-Item -LiteralPath $TrCfgFile).LastWriteTime.ToString('yyyy-MM-dd') } catch { $d = '' } }
     return ($d -replace '-', '.')
   }
-  [void]$cm.Items.Add($miV); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miA); [void]$cm.Items.Add($miU); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miHide); [void]$cm.Items.Add($miLock); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miObs); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miH); [void]$cm.Items.Add($miR); [void]$cm.Items.Add($miDon)
-  $cm.Add_Opened({ try { $Bar.miVi.Child = (Menu-Info '낭만타우렌 번역기' ('버전 ' + $(if ($Tier -eq 'high') { $(if ([string]$S.localModel -match 'v2' -or (Mdl-HaveSha) -ne $MdlV1Sha) { 'V2 ' } else { 'V1 ' }) } else { '' }) + $APPVS + $(if ($script:noteDir) { '.{0:00}' -f $APPVP } else { '' })) $false) } catch {}; try { $na = $false; try { $na = (([DateTime]::Now - [DateTime]::Parse([string]$S.dictAt)).TotalHours -lt 24) } catch {}; } catch {}; try { Upd-Paint } catch {}; try { $Bar.miA.IsChecked = (Auto-IsOn) } catch {}; try { $Bar.miU.IsChecked = ($S.dictAuto -ne $false) } catch {}; try { $Bar.miHide.IsChecked = [bool]$S.barAuto; $Bar.miLock.IsChecked = -not [bool]$S.barFree; $Bar.lkHome.Visibility = $(if ($script:hubOn -or $null -ne $S.barDx -or $null -ne $S.barDy) { 'Visible' } else { 'Collapsed' }) } catch {}; try { $Bar.miObs.IsChecked = [bool]$S.obsOut; Menu-ObsLook } catch {} })
-  $root.ContextMenu = $cm; $Bar.miA = $miA; $Bar.miU = $miU; $Bar.cm = $cm; $Bar.miHide = $miHide; $Bar.miLock = $miLock; $Bar.lkHome = $lkHome; $Bar.miObs = $miObs; $Bar.obCopy = $obCopy; $Bar.obNew = $obNew; $Bar.miVi = $vi0; $Bar.miV = $miV; $Bar.miDV = $miDV; $Bar.updS = $us0; $Bar.updR = $ur0
+  [void]$cm.Items.Add($miV); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miA); [void]$cm.Items.Add($miU); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miHide); [void]$cm.Items.Add($miLock); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miObs); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miDg); [void]$cm.Items.Add($miH); [void]$cm.Items.Add($miR); [void]$cm.Items.Add($miDon)
+  $cm.Add_Opened({ try { $Bar.miVi.Child = (Menu-Info '낭만타우렌 번역기' ('버전 ' + $(if ($Tier -eq 'high') { $(if ([string]$S.localModel -match 'v2' -or (Mdl-HaveSha) -ne $MdlV1Sha) { 'V2 ' } else { 'V1 ' }) } else { '' }) + $APPVS + $(if ($script:noteDir) { '.{0:00}' -f $APPVP } else { '' })) $false) } catch {}; try { $na = $false; try { $na = (([DateTime]::Now - [DateTime]::Parse([string]$S.dictAt)).TotalHours -lt 24) } catch {}; } catch {}; try { Upd-Paint } catch {}; try { $Bar.miA.IsChecked = (Auto-IsOn) } catch {}; try { $Bar.miU.IsChecked = ($S.dictAuto -ne $false) } catch {}; try { $Bar.miHide.IsChecked = [bool]$S.barAuto; $Bar.miLock.IsChecked = -not [bool]$S.barFree; $Bar.lkHome.Visibility = $(if ($script:hubOn -or $null -ne $S.barDx -or $null -ne $S.barDy) { 'Visible' } else { 'Collapsed' }) } catch {}; try { $Bar.miObs.IsChecked = [bool]$S.obsOut; Menu-ObsLook } catch {}; try { $Bar.dgNew.Visibility = $(if ($S.diagSeen) { 'Collapsed' } else { 'Visible' }) } catch {} })
+  $root.ContextMenu = $cm; $Bar.miA = $miA; $Bar.miU = $miU; $Bar.cm = $cm; $Bar.miHide = $miHide; $Bar.miLock = $miLock; $Bar.lkHome = $lkHome; $Bar.miObs = $miObs; $Bar.dgNew = $dgNew; $Bar.obCopy = $obCopy; $Bar.obNew = $obNew; $Bar.miVi = $vi0; $Bar.miV = $miV; $Bar.miDV = $miDV; $Bar.updS = $us0; $Bar.updR = $ur0
   $Bar.root = $root
   Drag-Arm $root { [bool]$S.barFree } { try { Bar-SavePos } catch { Log "도우미 바 자리 저장: $_" } } $true
   try {
@@ -7204,7 +7216,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30546
+$APPV = 30547
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -7559,6 +7571,22 @@ $MdlT.Start()
 $UsageUrl = 'https://wxnvgbeahpjudaxjsjmg.supabase.co/rest/v1/usage_ping'
 $UsageKey = 'sb_publishable_c6JUbaSwz1LAvxH9nenYXw_hkZOYEkt'
 if (-not $S.uid) { $S.uid = [guid]::NewGuid().ToString('N'); Save-Cfg }
+function Diag-Info {
+  $h = @{}
+  $h.ver = ('번역기 ' + $APPVS + '.' + ('{0:00}' -f $APPVP)); $h.id = (My-Id); $h.tier = [string]$Tier
+  $b0 = $(if ($script:BE.Count -gt 0) { $script:BE[0] } else { $null })
+  if (-not $b0) { $h.eng = '' }
+  elseif ($b0.kind -eq 'ollama') {
+    if ($b0.broken) { $h.eng = 'broken'; $h.engTxt = '번역 엔진 파일 빠짐' } elseif ($b0.noModel) { $h.eng = 'nomodel'; $h.engTxt = '번역 모델 없음' } elseif ($b0.st -eq 'down') { $h.eng = 'down'; $h.engTxt = '번역 엔진 준비 중' } else { $h.eng = 'ok'; $h.engTxt = '켜짐' }
+  } else {
+    if ($script:gemErr -eq 'key') { $h.eng = 'key' } elseif ($script:gemErr) { $h.eng = 'other'; $h.engTxt = ((Ext-Name) + ' 연결 문제') } else { $h.eng = 'ok'; $h.engTxt = ('외부 AI · ' + (Ext-Name)) }
+  }
+  if ($script:gemErr) { $h.err = ('외부 AI ' + [string]$script:gemErr) }
+  try { if ([Stats]::VramTotalGB -gt 0) { $h.vramU = ([double][Stats]::VramUsedGB).ToString([Globalization.CultureInfo]::InvariantCulture); $h.vramT = ([double][Stats]::VramTotalGB).ToString([Globalization.CultureInfo]::InvariantCulture) } } catch {}
+  $h.dict = [string]$S.dictDate
+  $ms = @(); foreach ($fn in @('NangmanTranslator.exe', 'dict.dat', 'ftr\FTR.cs')) { if (-not (Test-Path -LiteralPath (Join-Path $Dir $fn))) { $ms += $fn } }; $h.miss = ($ms -join ', ')
+  return $h
+}
 function My-Id { $u = ([string]$S.uid).ToUpper(); if ($u.Length -lt 8) { return '' }; return ('NT-' + $u.Substring(0, 4) + '-' + $u.Substring(4, 4)) }
 $Ctl = @{ task = $null; next = [DateTime]::Now.AddSeconds(12) }
 $script:ctlBlock = $null
@@ -8310,7 +8338,7 @@ function Bg-FeedAuto {
 function Bg-OcrTick {
   try { Bg-FeedAuto } catch { Log "전장 집중 대화창: $_" }
   $want = [bool]$state.bgOcr -and $state.off
-  if (-not $want) { $BgO.ent = $false; if ($BgO.H) { $BgO.H.run = $false }; if ($BgO.on) { $BgO.on = $false; $BgO.seen.Clear(); $BgO.cand.Clear(); $BgO.last.Clear(); $BgO.first = $true }; return }
+  if (-not $want) { $script:bgNoGeoAt = $null; $BgO.ent = $false; if ($BgO.H) { $BgO.H.run = $false }; if ($BgO.on) { $BgO.on = $false; $BgO.seen.Clear(); $BgO.cand.Clear(); $BgO.last.Clear(); $BgO.first = $true }; return }
   if (-not $BgO.ent) { $BgO.ent = $true; if ($script:fedit) { FEd-End } }
   if (-not ('FTRO.Ocr' -as [type])) { return }
   Bg-OcrStart
@@ -8323,7 +8351,8 @@ function Bg-OcrTick {
   }
   if ($BgO.H.err -and $BgO.H.err -ne $BgO.lastErr) { $BgO.lastErr = $BgO.H.err; Log ('전장 읽기: ' + $BgO.H.err) }
   if ($BgO.H.lang -and $BgO.H.lang -ne $BgO.lang) { $BgO.lang = [string]$BgO.H.lang; Log ('전장 읽기 글자 인식: ' + $BgO.lang) }
-  if ([bool]$S.chatDual -and -not $script:ocrGeo) { if ($BgO.H) { $BgO.H.run = $false }; return }
+  if ([bool]$S.chatDual -and -not $script:ocrGeo) { if (-not $script:bgNoGeoAt) { $script:bgNoGeoAt = [DateTime]::Now; Log '전장 읽기: 같이 쓰기인데 게임 대화창 자리가 없음' }; if ($BgO.H) { $BgO.H.run = $false }; return }
+  $script:bgNoGeoAt = $null
   $w = [FTR]::FindWow(); $g = $(if ($script:ocrGeo) { $script:ocrGeo } else { $state.geo })
   if ($w -eq [IntPtr]::Zero -or -not $g -or [FTR]::Foreground() -ne $w) { $BgO.H.run = $false; return }
   $cr = [FTR]::ClientRect($w); if (-not $cr) { return }

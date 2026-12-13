@@ -164,6 +164,8 @@ public static class FTR {
   static List<byte> buf = new List<byte>();
   static bool skipToNl = false;
   public static volatile int Mode = 0;
+  public static int[] LastCal;
+  public static int CalTick;
   static int FailStreak = 0;
   public static void Start() {
     if (worker != null) return;
@@ -324,6 +326,7 @@ public static class FTR {
     BitmapData d = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
     try {
       int[][] cal = Cal(d, pitch, w);
+      if (cal != null) { LastCal = new int[] { cal[0][0], cal[0][1], cal[0][2], cal[1][0], cal[1][1], cal[1][2], cal[2][0], cal[2][1], cal[2][2], cal[3][0], cal[3][1], cal[3][2] }; CalTick = Environment.TickCount; }
       if (cal != null && Decode(d, cal) > 0) { noSig = 0; return; }
       if (cal == null) Status = "신호 없음";
       noSig++;
@@ -485,4 +488,356 @@ public static class FTRWeb {
       }
     } catch { }
   }
+}
+
+namespace FTRD {
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Microsoft.Win32;
+
+public class Chk { public string Sec, Name, Val, Fix; public int S; }
+
+public static class Diag {
+  public static Func<Hashtable> Info;
+  public static Action<string> Log;
+  static readonly object lk = new object();
+  static Dictionary<string, string> g = new Dictionary<string, string>();
+  static DateTime gAt = DateTime.MinValue;
+  static Window w;
+  static StackPanel body;
+  static DispatcherTimer ot;
+  static List<Chk> last;
+  const string S1 = "게임 화면 읽기", S2 = "게임 애드온", S3 = "번역 엔진 · PC";
+
+  static void L(string s) { try { Action<string> a = Log; if (a != null) a(s); } catch { } }
+  static Brush Br(string hex) { Brush b = (Brush)new BrushConverter().ConvertFromString(hex); b.Freeze(); return b; }
+
+  public static void Game(string code) {
+    Dictionary<string, string> d = new Dictionary<string, string>();
+    foreach (string p in code.Split(';')) { int i = p.IndexOf('='); if (i > 0) d[p.Substring(0, i)] = p.Substring(i + 1); }
+    lock (lk) { g = d; gAt = DateTime.Now; }
+    string sh = code; int ai = sh.IndexOf(";a="); if (ai >= 0) sh = sh.Substring(0, ai);
+    L("자가 진단 · 게임 정보 받음 · " + sh);
+    if (w != null && w.IsVisible) Render();
+  }
+
+  public static string ChatAddon() {
+    Dictionary<string, string> d; lock (lk) d = g;
+    string cs = G(d, "c") ?? ""; string[] cp = cs.Split(',');
+    return cp.Length > 1 && cp[1].Length > 0 ? cp[1] : "";
+  }
+
+  [StructLayout(LayoutKind.Sequential, Size = 72)] struct DPath { public uint sLo; public int sHi; public uint sId; public uint sMode; public uint sFlags; public uint tLo; public int tHi; public uint tId; }
+  [StructLayout(LayoutKind.Sequential, Size = 64)] struct DMode { public uint t; }
+  [StructLayout(LayoutKind.Sequential)] struct DAci { public uint type; public uint size; public uint lo; public int hi; public uint id; public uint val; public uint enc; public uint bits; }
+  [DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(uint f, out uint np, out uint nm);
+  [DllImport("user32.dll")] static extern int QueryDisplayConfig(uint f, ref uint np, [Out] DPath[] p, ref uint nm, [Out] DMode[] m, IntPtr z);
+  [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(ref DAci a);
+  [StructLayout(LayoutKind.Sequential)] struct MI { public int cb; public int l, t, r, b, wl, wt, wr, wb; public uint fl; }
+  [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
+  [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MI i);
+  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+
+  public static int Hdr() {
+    try {
+      uint np, nm;
+      if (GetDisplayConfigBufferSizes(2, out np, out nm) != 0) return -1;
+      DPath[] p = new DPath[np]; DMode[] m = new DMode[nm];
+      if (QueryDisplayConfig(2, ref np, p, ref nm, m, IntPtr.Zero) != 0) return -1;
+      int on = 0;
+      for (int i = 0; i < np; i++) {
+        DAci a = new DAci { type = 9, size = (uint)Marshal.SizeOf(typeof(DAci)), lo = p[i].tLo, hi = p[i].tHi, id = p[i].tId };
+        if (DisplayConfigGetDeviceInfo(ref a) == 0 && (a.val & 2) != 0) on++;
+      }
+      return on;
+    } catch { return -1; }
+  }
+
+  static int Primary(IntPtr wow) {
+    try { MI i = new MI { cb = 40 }; if (!GetMonitorInfo(MonitorFromWindow(wow, 2), ref i)) return -1; return (i.fl & 1) != 0 ? 1 : 0; } catch { return -1; }
+  }
+
+  static string WinVer() {
+    try {
+      using (RegistryKey k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")) {
+        string b = Convert.ToString(k.GetValue("CurrentBuild")), dv = Convert.ToString(k.GetValue("DisplayVersion"));
+        int bn; int.TryParse(b, out bn);
+        return (bn >= 22000 ? "Windows 11" : "Windows 10") + (dv.Length > 0 ? " " + dv : "") + " (" + b + ")";
+      }
+    } catch { return "Windows ?"; }
+  }
+
+  static string GpuName() {
+    string first = "";
+    try {
+      using (RegistryKey c = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}")) {
+        foreach (string sk in c.GetSubKeyNames()) {
+          if (sk.Length != 4) continue;
+          try {
+            using (RegistryKey k = c.OpenSubKey(sk)) {
+              string n = Convert.ToString(k.GetValue("DriverDesc"));
+              if (n.Length == 0) continue;
+              if (first.Length == 0) first = n;
+              if (n.IndexOf("NVIDIA", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Radeon", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Arc", StringComparison.Ordinal) >= 0) return n;
+            }
+          } catch { }
+        }
+      }
+    } catch { }
+    return first.Length > 0 ? first : "?";
+  }
+
+  static string G(Dictionary<string, string> d, string k) { string v; return d.TryGetValue(k, out v) ? v : null; }
+  static string H(Hashtable h, string k) { return h != null && h.ContainsKey(k) && h[k] != null ? h[k].ToString() : ""; }
+  static void C(List<Chk> o, string sec, string name, int s, string val, string fix) { o.Add(new Chk { Sec = sec, Name = name, S = s, Val = val, Fix = fix }); }
+
+  static Hashtable Inf() { try { Func<Hashtable> f = Info; return f != null ? f() : null; } catch (Exception e) { L("자가 진단 정보: " + e.Message); return null; } }
+
+  public static List<Chk> Run(Hashtable inf) {
+    List<Chk> o = new List<Chk>();
+    IntPtr wow = FTR.FindWow();
+    bool sigOk = FTR.Packets > 0 && FTR.SincePacket() < 15000;
+    int[] cal = FTR.LastCal;
+    if (wow == IntPtr.Zero) C(o, S1, "와우", 2, "꺼져 있음", "와우를 켜고 게임에 들어간 뒤 [다시 점검]을 눌러 주세요");
+    else {
+      if (sigOk) C(o, S1, "게임 신호", 0, "받는 중", null);
+      else if (cal == null) C(o, S1, "게임 신호", 1, "안 들어옴", "번역기가 와우 화면 왼쪽 맨 아래의 얇은 색 점 줄을 못 찾고 있어요\n그 자리를 가리는 창·바를 치우고 와우에서 /reload 해 주세요");
+      else C(o, S1, "게임 신호", 1, "색이 섞임", "색 점 줄은 보이는데 색이 바뀌어서 못 읽고 있어요\n와우 설정 → 접근성 → 색각 보정 모드 끄기 · 윈도우 야간 모드와 그래픽카드 색 보정(디지털 바이브런스 등)도 꺼 주세요");
+      int hdr = Hdr();
+      if (hdr < 0) C(o, S1, "윈도우 HDR", 2, "확인 불가", null);
+      else if (hdr == 0) C(o, S1, "윈도우 HDR", 0, "꺼짐", null);
+      else if (sigOk) C(o, S1, "윈도우 HDR", 0, "켜짐 · 읽기 정상", null);
+      else C(o, S1, "윈도우 HDR", 1, "켜짐", "HDR 때문에 화면 색이 바뀌어서 번역기가 게임을 못 읽을 수 있어요\n윈도우 설정 → 시스템 → 디스플레이 → HDR 사용 끄기 · 끄고 나면 번역이 바로 다시 돼요");
+      if (cal == null) C(o, S1, "화면 밝기 · 감마", 2, "확인 불가", null);
+      else {
+        int[] lv = { 0, 40, 80, 120 }; int dev = 0;
+        for (int k = 0; k < 4; k++) { int a = (cal[k * 3] + cal[k * 3 + 1] + cal[k * 3 + 2]) / 3; dev = Math.Max(dev, Math.Abs(a - lv[k])); }
+        if (dev <= 12) C(o, S1, "화면 밝기 · 감마", 0, "기본값", null);
+        else if (sigOk) C(o, S1, "화면 밝기 · 감마", 0, "자동 보정 중", null);
+        else C(o, S1, "화면 밝기 · 감마", 1, "많이 바뀜", "와우 설정 → 그래픽에서 밝기·대비·감마를 기본값으로 돌려 주세요");
+      }
+      bool framed = false; try { framed = FTR.Framed(wow); } catch { }
+      int pm = Primary(wow);
+      string mon = pm == 1 ? "주 모니터" : pm == 0 ? "보조 모니터" : "모니터 ?";
+      if (framed) C(o, S1, "와우 화면 모드 · 모니터", 1, "창 모드 · " + mon, "창 모드에서는 화면 모서리의 신호가 가려져요\n와우 ESC → 설정 → 그래픽 → 디스플레이 모드를 '전체 화면(창 모드)'로 바꿔 주세요");
+      else if (pm == 0 && !sigOk) C(o, S1, "와우 화면 모드 · 모니터", 1, "전체 화면(창 모드) · " + mon, "와우를 띄운 모니터를 윈도우 설정 → 디스플레이에서 '주 디스플레이로 만들기'로 바꿔 주세요");
+      else C(o, S1, "와우 화면 모드 · 모니터", 0, "전체 화면(창 모드) · " + mon, null);
+      if (!sigOk) {
+        List<string> ov = new List<string>();
+        foreach (string[] pn in new[] { new[] { "RTSS", "RivaTuner" }, new[] { "MSIAfterburner", "Afterburner" }, new[] { "Overwolf", "Overwolf" } }) {
+          try { Process[] ps = Process.GetProcessesByName(pn[0]); if (ps.Length > 0) ov.Add(pn[1]); foreach (Process p in ps) p.Dispose(); } catch { }
+        }
+        if (ov.Count > 0) C(o, S1, "화면 위에 그리는 프로그램", 1, string.Join(", ", ov.ToArray()), "이 프로그램의 화면 표시(오버레이)가 신호 자리를 덮을 수 있어요 · 잠깐 끄고 확인해 주세요");
+      }
+    }
+
+    Dictionary<string, string> d; DateTime at;
+    lock (lk) { d = g; at = gAt; }
+    if (at == DateTime.MinValue) C(o, S2, "번역기 애드온", 2, "정보 없음", "와우에서 /reload 하거나 /낭만진단 을 입력하면 들어와요");
+    else {
+      C(o, S2, "번역기 애드온", 0, "켜짐 · 버전 " + (G(d, "v") ?? "?") + " · " + at.ToString("HH:mm") + " 받음", null);
+      string cv = G(d, "cv");
+      if (!string.IsNullOrEmpty(cv)) C(o, S2, "화면 왼쪽 아래 가림", 1, cv, "'" + cv + "' 창이 화면 왼쪽 맨 아래를 덮고 있어요\n그 창을 조금 위로 옮겨 주세요");
+      else C(o, S2, "화면 왼쪽 아래 가림", 0, "없음", null);
+      string cs = G(d, "c") ?? "", ov2 = G(d, "o");
+      string[] cp = cs.Split(',');
+      bool vis = cp[0] == "1"; string nm = cp.Length > 1 && cp[1].Length > 0 ? cp[1] : null;
+      if (ov2 == "0") C(o, S2, "기본 대화창 · 전장 읽기", 1, (nm ?? "다른 애드온") + " · 자리 없음", (nm != null ? nm + "이(가)" : "다른 애드온이") + " 와우 기본 대화창을 숨겨서 전장 대화를 읽을 자리를 못 찾고 있어요\n[문의용 복사]로 보내 주시면 이 애드온에 맞춰 고쳐 드려요");
+      else if (vis) C(o, S2, "기본 대화창 · 전장 읽기", 0, nm != null ? nm + " · 보임" : "보임", null);
+      else C(o, S2, "기본 대화창 · 전장 읽기", 0, (nm ?? "다른") + " 대화창 사용" + (ov2 == "1" ? " · 자리 찾음" : ""), null);
+      string sc = G(d, "s");
+      if (!string.IsNullOrEmpty(sc)) C(o, S2, "UI 배율", 1, sc, "ElvUI의 UI 배율이 해상도와 안 맞아요 · ElvUI 설정에서 UI 배율을 해상도에 맞게(자동) 바꿔 주세요");
+      else C(o, S2, "UI 배율", 0, "해상도에 맞음", null);
+    }
+
+    string eng = H(inf, "eng"), et = H(inf, "engTxt");
+    if (eng == "ok") C(o, S3, "번역 엔진", 0, et.Length > 0 ? et : "켜짐", null);
+    else if (eng == "key") C(o, S3, "번역 엔진", 1, "AI 키 없음", "톱니 → 외부 API 번역에서 AI 키를 등록해 주세요");
+    else if (eng == "broken" || eng == "nomodel") C(o, S3, "번역 엔진", 1, et, "설치 파일을 다시 실행해 주세요 · 백신이 파일을 지웠다면 백신 격리함에서 먼저 복원해 주세요");
+    else C(o, S3, "번역 엔진", 2, et.Length > 0 ? et : "확인 중", null);
+    double vu, vt;
+    if (double.TryParse(H(inf, "vramU"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out vu) && double.TryParse(H(inf, "vramT"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out vt) && vt > 0) {
+      string vv = vu.ToString("0.0") + " / " + vt.ToString("0") + "GB";
+      int ms; int.TryParse(H(inf, "ms"), out ms);
+      if (vu / vt > 0.97 && ms > 3000) C(o, S3, "그래픽 메모리", 1, vv, "그래픽 메모리가 꽉 차서 번역이 느려요 · 다른 게임·영상 프로그램을 끄면 빨라져요");
+      else C(o, S3, "그래픽 메모리", 0, vv, null);
+    } else C(o, S3, "그래픽 메모리", 2, "확인 불가", null);
+    string miss = H(inf, "miss");
+    if (miss.Length > 0) C(o, S3, "번역기 파일 (백신 격리)", 1, miss + " 없음", "백신이 번역기 파일을 격리했을 수 있어요 · 백신 격리함에서 복원하거나 설치 파일을 다시 실행해 주세요");
+    else C(o, S3, "번역기 파일 (백신 격리)", 0, "이상 없음", null);
+    string dd = H(inf, "dict");
+    C(o, S3, "번역 사전", 0, dd.Length > 0 ? dd : "기본", null);
+    return o;
+  }
+
+  static string CopyText(List<Chk> o, Hashtable inf) {
+    StringBuilder b = new StringBuilder();
+    b.Append("[낭만 진단] ").Append(H(inf, "ver")).Append(" · ").Append(H(inf, "id")).Append(" · ").Append(H(inf, "tier")).Append(" · ").Append(WinVer()).Append(" · ").Append(GpuName()).Append("\n");
+    foreach (Chk c in o) b.Append(c.S == 1 ? "⚠ " : c.S == 0 ? "✓ " : "- ").Append(c.Name).Append(": ").Append(c.Val).Append("\n");
+    Dictionary<string, string> d; DateTime at;
+    lock (lk) { d = g; at = gAt; }
+    if (at != DateTime.MinValue) {
+      List<string> kv = new List<string>();
+      foreach (KeyValuePair<string, string> p in d) if (p.Key != "a") kv.Add(p.Key + "=" + p.Value);
+      b.Append("게임: ").Append(string.Join(";", kv.ToArray())).Append(" (").Append(at.ToString("HH:mm")).Append(")\n");
+      string a = G(d, "a");
+      if (!string.IsNullOrEmpty(a)) b.Append("애드온: ").Append(a.Replace(",", ", ")).Append("\n");
+    }
+    List<string> er = new List<string>();
+    string ee = H(inf, "err"); if (ee.Length > 0) er.Add(ee);
+    if (FTR.Drops > 0) er.Add("신호 끊김 " + FTR.Drops + "/" + FTR.Packets);
+    string ms = H(inf, "ms"); if (ms.Length > 0 && ms != "0") er.Add("번역 " + ms + "ms");
+    b.Append("최근: ").Append(er.Count > 0 ? string.Join(" · ", er.ToArray()) : "없음");
+    return b.ToString();
+  }
+
+  static TextBlock T(string s, double z, string col, bool bold) {
+    return new TextBlock { Text = s, FontSize = z, Foreground = Br(col), FontFamily = new FontFamily("Malgun Gothic"), FontWeight = bold ? FontWeights.Bold : FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center };
+  }
+
+  static Border Btn(string label, bool warm, Action a) {
+    Border b = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(16, 7, 16, 8), Margin = new Thickness(8, 0, 0, 0), Cursor = Cursors.Hand, Background = Br(warm ? "#FFE0B95A" : "#FF24262B"), BorderBrush = Br(warm ? "#FFE0B95A" : "#33E8C76A"), BorderThickness = new Thickness(1) };
+    b.Child = T(label, 12.5, warm ? "#FF141414" : "#FFF3E2B3", warm);
+    b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; };
+    b.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; try { a(); } catch (Exception ex) { L("자가 진단 버튼: " + ex.Message); } };
+    return b;
+  }
+
+  static UIElement Row(string icon, string icol, string name, string val) {
+    Grid r = new Grid { Margin = new Thickness(0, 4, 0, 4) };
+    r.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+    r.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+    r.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+    r.Children.Add(T(icon, 13, icol, true));
+    TextBlock n = T(name, 13, "#FFF3E2B3", false); Grid.SetColumn(n, 1); r.Children.Add(n);
+    TextBlock v = T(val, 12, "#FFB8A57A", false); v.HorizontalAlignment = HorizontalAlignment.Right; v.TextAlignment = TextAlignment.Right; v.TextTrimming = TextTrimming.CharacterEllipsis; v.Margin = new Thickness(12, 0, 0, 0); v.ToolTip = val; Grid.SetColumn(v, 2); r.Children.Add(v);
+    return r;
+  }
+
+  static void Render() {
+    if (w == null) return;
+    Hashtable inf = Inf();
+    List<Chk> o = Run(inf); last = o;
+    body.Children.Clear();
+    int bad = 0, ok = 0; foreach (Chk c in o) { if (c.S == 1) bad++; else if (c.S == 0) ok++; }
+    Grid hd = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+    hd.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+    hd.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+    hd.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+    hd.Children.Add(T("자가 진단", 17, "#FFF3E2B3", true));
+    string id = H(inf, "id");
+    TextBlock meta = T(H(inf, "ver") + (id.Length > 0 ? " · " + id : "") + " · " + DateTime.Now.ToString("HH:mm") + " 점검", 11, "#FF8C7A52", false);
+    meta.HorizontalAlignment = HorizontalAlignment.Right; meta.Margin = new Thickness(12, 2, 10, 0); Grid.SetColumn(meta, 1); hd.Children.Add(meta);
+    TextBlock x = T("✕", 13, "#FF8C7A52", false); x.Cursor = Cursors.Hand; x.MouseLeftButtonUp += delegate { Close(); }; Grid.SetColumn(x, 2); hd.Children.Add(x);
+    body.Children.Add(hd);
+    Border bn = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(12, 8, 12, 9), Margin = new Thickness(0, 0, 0, 6), Background = Br(bad > 0 ? "#FF3A2A17" : "#FF1C3322") };
+    bn.Child = T(bad > 0 ? "⚠ 고칠 것 " + bad + "개 · 나머지 " + ok + "개 정상" : "✓ 모두 정상이에요 (" + ok + "개 점검)", 13.5, bad > 0 ? "#FFF0B060" : "#FF7FD18B", false);
+    body.Children.Add(bn);
+    foreach (string sec in new[] { S1, S2, S3 }) {
+      List<Chk> cs = new List<Chk>(); bool unk = false;
+      foreach (Chk c in o) if (c.Sec == sec) { cs.Add(c); if (c.S == 2) unk = true; }
+      if (cs.Count == 0) continue;
+      body.Children.Add(new TextBlock { Text = sec, FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = Br("#FF8C7A52"), FontFamily = new FontFamily("Malgun Gothic"), Margin = new Thickness(0, 12, 0, 2) });
+      if (bad == 0 && !unk) { body.Children.Add(Row("✓", "#FF7FD18B", sec == S1 ? "화면 색 · HDR · 모니터" : sec == S2 ? "번역기 애드온 · 가림 · 대화창 · UI 배율" : "엔진 · 그래픽 메모리 · 파일 · 사전", "정상")); continue; }
+      foreach (Chk c in cs) {
+        body.Children.Add(Row(c.S == 1 ? "⚠" : c.S == 0 ? "✓" : "–", c.S == 1 ? "#FFF0B060" : c.S == 0 ? "#FF7FD18B" : "#FF6E6A60", c.Name, c.Val));
+        if (c.Fix != null && c.S != 0) {
+          Border fx = new Border { Background = Br("#FF1F1A13"), BorderBrush = Br(c.S == 1 ? "#FFE0B95A" : "#FF5A5246"), BorderThickness = new Thickness(3, 0, 0, 0), Padding = new Thickness(12, 7, 12, 8), Margin = new Thickness(24, 2, 0, 6) };
+          TextBlock ft = T(c.Fix, 12, "#FFE6D3A8", false); ft.TextWrapping = TextWrapping.Wrap; ft.LineHeight = 19;
+          fx.Child = ft; body.Children.Add(fx);
+        }
+      }
+    }
+    StackPanel bt = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
+    bt.Children.Add(Btn("다시 점검", false, delegate { Render(); }));
+    Border cb = null;
+    cb = Btn("문의용 복사", true, delegate {
+      TextBlock ct = cb.Child as TextBlock;
+      try { Clipboard.SetText(CopyText(last ?? Run(Inf()), Inf())); if (ct != null) ct.Text = "복사했어요 · Ctrl+V"; }
+      catch (Exception ex) { L("진단 복사: " + ex.Message); if (ct != null) ct.Text = "복사 실패 · 다시 눌러 주세요"; }
+      DispatcherTimer t0 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
+      t0.Tick += delegate { t0.Stop(); if (ct != null) ct.Text = "문의용 복사"; };
+      t0.Start();
+    });
+    bt.Children.Add(cb);
+    body.Children.Add(bt);
+  }
+
+  static void Close() {
+    if (ot != null) { ot.Stop(); ot = null; }
+    if (w != null) { try { w.Close(); } catch { } w = null; }
+  }
+
+  public static void Open() {
+    if (w != null) { Render(); try { w.Activate(); } catch { } return; }
+    w = new Window { WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, Topmost = true, ShowInTaskbar = true, ResizeMode = ResizeMode.NoResize, SizeToContent = SizeToContent.Height, Width = 470, WindowStartupLocation = WindowStartupLocation.CenterScreen, Title = "자가 진단", UseLayoutRounding = true, SnapsToDevicePixels = true };
+    try { string ico = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\NangmanTranslator\app.ico"); if (File.Exists(ico)) w.Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(ico)); } catch { }
+    Border bd = new Border { Background = Br("#F714151A"), BorderBrush = Br("#596E5A35"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(22, 18, 22, 18), Margin = new Thickness(8), Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 12, ShadowDepth = 2, Opacity = 0.5, Color = Colors.Black } };
+    body = new StackPanel(); bd.Child = body; w.Content = bd;
+    int[] arm = null;
+    bd.MouseLeftButtonDown += delegate { arm = FTR.Cursor(); };
+    bd.MouseLeftButtonUp += delegate { arm = null; };
+    bd.MouseMove += delegate(object s, MouseEventArgs e) {
+      if (arm == null) return;
+      if (e.LeftButton != MouseButtonState.Pressed) { arm = null; return; }
+      int[] c = FTR.Cursor();
+      if (Math.Abs(c[0] - arm[0]) + Math.Abs(c[1] - arm[1]) < 5) return;
+      arm = null;
+      try { w.DragMove(); } catch { }
+    };
+    w.KeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Escape) Close(); };
+    w.Closed += delegate { if (ot != null) { ot.Stop(); ot = null; } w = null; };
+    Render();
+    try { Mouse.Capture(null); } catch { }
+    w.Show(); try { w.Activate(); } catch { }
+    bool wasDown = true;
+    ot = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
+    ot.Tick += delegate {
+      if (w == null) return;
+      bool down = (GetAsyncKeyState(1) & 0x8000) != 0 || (GetAsyncKeyState(2) & 0x8000) != 0;
+      if (down && !wasDown) {
+        int[] c = FTR.Cursor();
+        try { Point pt = bd.PointFromScreen(new Point(c[0], c[1])); if (pt.X < 0 || pt.Y < 0 || pt.X > bd.ActualWidth || pt.Y > bd.ActualHeight) Close(); } catch { }
+      }
+      wasDown = down;
+    };
+    ot.Start();
+  }
+
+  static int fgMs, lastT = Environment.TickCount, hdrAt = -100000, hdrV = -1;
+  static bool everSig;
+
+  public static string[] Note() {
+    int now = Environment.TickCount, dt = now - lastT; lastT = now;
+    if (dt < 0 || dt > 5000) dt = 0;
+    IntPtr wow = FTR.FindWow();
+    if (wow == IntPtr.Zero) { fgMs = 0; return null; }
+    bool fg = FTR.Foreground() == wow && !IsIconic(wow);
+    bool sig = FTR.SincePacket() < 3000;
+    if (sig) { everSig = true; fgMs = 0; }
+    else if (fg) fgMs += dt;
+    else fgMs = 0;
+    if (sig || fgMs < (everSig ? 30000 : 180000)) return null;
+    bool pat = FTR.LastCal != null && unchecked(now - FTR.CalTick) < 3000;
+    if (pat) {
+      if (now - hdrAt > 10000) { hdrAt = now; hdrV = Hdr(); }
+      if (hdrV > 0) return new[] { "sig:hdr", "윈도우 HDR이 켜져 있어요", "HDR 때문에 화면 색이 바뀌어서 번역기가 게임을 못 읽고 있어요\n윈도우 설정 → 디스플레이 → HDR 끄기" };
+      return new[] { "sig:color", "게임 화면 색이 바뀌어 있어요", "색각 보정·야간 모드·그래픽카드 색 보정 때문에\n번역기가 게임을 못 읽고 있어요" };
+    }
+    bool framed = false; try { framed = FTR.Framed(wow); } catch { }
+    if (framed) return new[] { "sig:win", "와우가 창 모드예요", "창 모드에서는 화면 모서리 신호가 가려져요\n디스플레이 모드를 '전체 화면(창 모드)'로 바꿔 주세요" };
+    return new[] { "sig:none", "게임 신호가 안 들어와요", "화면 왼쪽 맨 아래를 가리는 창·바가 있는지 봐 주세요" };
+  }
+}
 }

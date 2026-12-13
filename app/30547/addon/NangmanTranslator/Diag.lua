@@ -1,0 +1,196 @@
+local NT = NangmanTr
+if not NT then return end
+
+local CHAT_UI = { "ElvUI", "FlareUI", "Prat-3.0", "Chattynator", "Glass", "Chatter", "WIM", "BasicChatMods", "Tukui", "ls_UI", "NDui", "SUI", "LUI", "KkthnxUI", "GW2_UI" }
+
+local function addOn(name)
+  local f = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
+  if not f then return false end
+  local ok, v = pcall(f, name)
+  return ok and v and true or false
+end
+
+local function meta(name, key)
+  local f = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+  if not f then return "?" end
+  local ok, v = pcall(f, name, key)
+  return ok and v or "?"
+end
+
+local function loadedList()
+  local o = {}
+  local nf = C_AddOns and C_AddOns.GetNumAddOns or GetNumAddOns
+  local gi = C_AddOns and C_AddOns.GetAddOnInfo or GetAddOnInfo
+  if not (nf and gi) then return o end
+  local ok, n = pcall(nf)
+  if not ok or not n then return o end
+  for i = 1, n do
+    local ok2, name = pcall(gi, i)
+    if ok2 and name and addOn(name) then o[#o + 1] = name end
+  end
+  return o
+end
+
+local function chatUI()
+  local o = {}
+  for _, n in ipairs(CHAT_UI) do if addOn(n) then o[#o + 1] = n end end
+  return o
+end
+
+local function chatShown()
+  local f = ChatFrame1
+  if not f then return false, "없음" end
+  local ok, vis = pcall(f.IsVisible, f)
+  if not ok then return nil, "확인 불가" end
+  if not vis then return false, "숨겨짐" end
+  local a = 1
+  pcall(function() a = f:GetEffectiveAlpha() end)
+  if a < 0.05 then return false, "투명" end
+  local l, b, w, h
+  pcall(function() l, b, w, h = f:GetRect() end)
+  if not l or not w or w < 20 or h < 20 then return false, "크기 0" end
+  local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+  local es = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+  if l * es > sw or b * es > sh or (l + w) * es < 0 or (b + h) * es < 0 then return false, "화면 밖" end
+  return true, "보임"
+end
+
+local function scale()
+  local pw, ph = GetPhysicalScreenSize()
+  local es = UIParent:GetEffectiveScale()
+  local ideal = ph and ph > 0 and 768 / ph or nil
+  return es, ideal, pw, ph
+end
+
+local function covers()
+  local o = {}
+  local strip = _G.NangmanTrTranslateStrip
+  local ph = NT.screenH and NT.screenH() or select(2, GetPhysicalScreenSize())
+  if not ph or ph <= 0 then return o end
+  local u = 768 / ph
+  local sw, sh = 140 * 3 * u, 3 * u
+  local f = EnumerateFrames and EnumerateFrames()
+  local n = 0
+  while f and n < 20000 do
+    n = n + 1
+    if f ~= strip then
+      local ok, hit = pcall(function()
+        if not f:IsVisible() or f:GetFrameStrata() ~= "TOOLTIP" or f:GetFrameLevel() < 9000 then return false end
+        local l, b, w, h = f:GetRect()
+        if not l then return false end
+        local k = f:GetEffectiveScale()
+        l, b, w, h = l * k, b * k, w * k, h * k
+        return l < sw and l + w > 0 and b < sh and b + h > 0
+      end)
+      if ok and hit then
+        local okn, nm = pcall(function() return f:GetName() end)
+        if not okn then nm = nil end
+        o[#o + 1] = nm or "이름 없는 창"
+        if #o >= 3 then break end
+      end
+    end
+    local ok, nx = pcall(EnumerateFrames, f)
+    f = ok and nx or nil
+  end
+  return o
+end
+
+function NT.diag()
+  local L, code = {}, {}
+  local ver = meta("NangmanTranslator", "Version")
+  local alive = NT.alive and NT.alive() or false
+  L[#L + 1] = "[낭만 진단] 애드온 " .. tostring(ver) .. " · 번역기 " .. (alive and "연결됨" or "연결 안 됨")
+  code[#code + 1] = "v=" .. tostring(ver)
+
+  local cv = covers()
+  if #cv > 0 then L[#L + 1] = "⚠ 화면 왼쪽 아래 가림: " .. table.concat(cv, ", ") code[#code + 1] = "cv=" .. cv[1]:sub(1, 24)
+  else L[#L + 1] = "✓ 화면 왼쪽 아래: 가린 창 없음" end
+
+  local cu = chatUI()
+  local vis, why = chatShown()
+  local cname = #cu > 0 and table.concat(cu, ", ") or "기본"
+  if vis == nil then L[#L + 1] = "? 기본 대화창: 확인 불가"
+  elseif vis then L[#L + 1] = "✓ 기본 대화창: " .. cname .. " · 보임"
+  else L[#L + 1] = "⚠ 기본 대화창: " .. cname .. " · " .. why .. " (전장에서 대화를 못 읽음)" end
+  code[#code + 1] = "c=" .. (vis and "1" or "0") .. (#cu > 0 and ("," .. cu[1]) or "")
+
+  local es, ideal, pw, ph = scale()
+  local sline = ("UI 배율 %.2f"):format(es or 0)
+  if ideal then sline = sline .. (" (해상도 %dx%d · 딱 맞는 값 %.2f)"):format(pw or 0, ph or 0, ideal) end
+  local elv = addOn("ElvUI")
+  if elv and ideal and math.abs(es - ideal) > 0.02 then L[#L + 1] = "⚠ " .. sline .. " · ElvUI 배율이 해상도와 안 맞음" code[#code + 1] = ("s=%.2f/%.2f"):format(es, ideal)
+  else L[#L + 1] = "✓ " .. sline end
+
+  local dual = NT.chatDual and NT.chatDual() or false
+  local native = NT.chatNative and NT.chatNative() or false
+  local has = ChatFrame_ContainsMessageGroup or (ChatFrameUtil and ChatFrameUtil.ContainsMessageGroup)
+  local cf, why2 = nil, {}
+  for i = 1, (NUM_CHAT_WINDOWS or 10) do
+    local f = _G["ChatFrame" .. i]
+    if f then
+      local okv, v = pcall(f.IsVisible, f)
+      why2[#why2 + 1] = i .. (okv and v and "보임" or "숨김")
+      if okv and v and not cf then
+        if has then
+          for _, grp in ipairs({ "INSTANCE_CHAT", "PARTY", "RAID" }) do
+            local ok, yes = pcall(has, f, grp)
+            if ok and yes then cf = f break end
+          end
+        end
+      end
+    end
+  end
+  if not cf then for i = 1, (NUM_CHAT_WINDOWS or 10) do local f = _G["ChatFrame" .. i] if f and f:IsVisible() then cf = f break end end end
+  local rl = "전장 읽기 자리: "
+  if not native then rl = rl .. "번역창 (같이 쓰기 꺼짐)" code[#code + 1] = "o=-"
+  elseif cf and cf:GetLeft() then rl = rl .. (cf:GetName() or "?") .. ("  %d,%d %dx%d"):format(cf:GetLeft(), cf:GetBottom(), cf:GetWidth(), cf:GetHeight()) code[#code + 1] = "o=1"
+  else rl = "⚠ " .. rl .. "못 찾음 · 보이는 기본 대화창 없음 (" .. table.concat(why2, " ") .. ")" code[#code + 1] = "o=0" end
+  L[#L + 1] = rl .. " · 같이 쓰기 " .. (dual and "켬" or "끔")
+
+  local lk = NT.locked and NT.locked()
+  L[#L + 1] = "대화 잠김(전장·보스전): " .. (lk and "예" or "아니오")
+  code[#code + 1] = "l=" .. (lk and "1" or "0")
+  code[#code + 1] = "d=" .. (dual and "1" or "0")
+
+  local ads = loadedList()
+  L[#L + 1] = "애드온 " .. #ads .. "개: " .. table.concat(ads, ", ")
+  code[#code + 1] = "a=" .. table.concat(ads, ","):gsub("[;\t\n]", ""):sub(1, 400)
+  return table.concat(L, "\n"), table.concat(code, ";")
+end
+
+function NT.diagPush()
+  local ok, _, code = pcall(NT.diag)
+  if ok and code and NT.push then pcall(NT.push, "DG", code) end
+end
+
+local function show()
+  local ok, t = pcall(NT.diag)
+  if not ok then t = "[낭만 진단] 점검 중 오류: " .. tostring(t) end
+  local w = _G.NangmanDiagWin
+  if not w then
+    w = CreateFrame("Frame", "NangmanDiagWin", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    w:SetSize(520, 300) w:SetPoint("CENTER") w:SetFrameStrata("DIALOG") w:EnableMouse(true) w:SetMovable(true)
+    w:RegisterForDrag("LeftButton") w:SetScript("OnDragStart", w.StartMoving) w:SetScript("OnDragStop", w.StopMovingOrSizing)
+    if w.SetBackdrop then w:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }) w:SetBackdropColor(0.05, 0.05, 0.05, 0.95) w:SetBackdropBorderColor(0.88, 0.73, 0.35, 0.8) end
+    local sf = CreateFrame("ScrollFrame", nil, w, "UIPanelScrollFrameTemplate") sf:SetPoint("TOPLEFT", 10, -10) sf:SetPoint("BOTTOMRIGHT", -30, 32)
+    local eb = CreateFrame("EditBox", nil, sf) eb:SetMultiLine(true) eb:SetFontObject(ChatFontNormal) eb:SetWidth(470) eb:SetAutoFocus(false)
+    eb:SetScript("OnEscapePressed", function() w:Hide() end) sf:SetScrollChild(eb) w.eb = eb
+    local x = CreateFrame("Button", nil, w, "UIPanelButtonTemplate") x:SetSize(60, 20) x:SetPoint("BOTTOMRIGHT", -8, 6) x:SetText("닫기") x:SetScript("OnClick", function() w:Hide() end)
+    tinsert(UISpecialFrames, "NangmanDiagWin")
+  end
+  w.eb:SetText(t) w:Show() w.eb:SetFocus() w.eb:HighlightText()
+  NT.diagPush()
+end
+
+SLASH_NTDIAG1 = "/낭만진단"
+SLASH_NTDIAG2 = "/ntdiag"
+SlashCmdList.NTDIAG = function() show() NT.diagPush() end
+
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+local due = 0
+ev:SetScript("OnEvent", function()
+  due = due + 1
+  local my = due
+  C_Timer.After(15, function() if my == due then NT.diagPush() end end)
+end)

@@ -14,3 +14,4 @@ Translate.lua
 Chat.lua
 Feed.lua
 Buttons.lua
+Diag.lua
