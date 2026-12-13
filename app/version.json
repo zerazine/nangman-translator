@@ -1,12 +1,12 @@
 {
- "v": 30549,
- "ver": "3.05",
+ "v": 30600,
+ "ver": "3.06",
  "date": "2026-12-13",
  "files": [
   {
    "p": "app/NangmanTranslator.ps1",
-   "sha256": "223625683003e78c9a28b4cf4c36f0e463a300b4e79ff30b73efd7853b4343b4",
-   "size": 723880
+   "sha256": "96f0aa5b97bcfcf7c81c6feb74cf127ee40b9aa7f41fe483681fe2a175acf010",
+   "size": 724528
   },
   {
    "p": "app/obs.html",
@@ -35,8 +35,8 @@
   },
   {
    "p": "app/ftr/FTR.cs",
-   "sha256": "08b6952c969524d65a4e71832048b2f37f296580a86ecfb2afc4512bb5487ed7",
-   "size": 50696
+   "sha256": "f624c805eba4171c73e6154241854e3948b515f53d2e1022bf26b3fc88b708dd",
+   "size": 51031
   },
   {
    "p": "app/ftr/FTRVoice.cs",

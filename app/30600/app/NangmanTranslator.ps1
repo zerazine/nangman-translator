@@ -7216,7 +7216,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30549
+$APPV = 30600
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -7586,7 +7586,7 @@ function Diag-Info {
   $h.dict = [string]$S.dictDate
   try {
     $t5 = [DateTime]::Now.AddMinutes(-5)
-    $h.bgOn = [string][bool]$state.bgOcr; $h.bgRun = [string][bool]$BgO.on
+    $h.bgOn = [string][bool]$state.bgOcr; $h.bgRun = [string][bool]$BgO.on; $h.bgWhy = [string]$script:bgWhy
     $h.bgR = [string]@($script:bgRd | Where-Object { $_ -gt $t5 }).Count; $h.bgS = [string]@($script:bgSh | Where-Object { $_ -gt $t5 }).Count
     $bl = [string]$script:bgLast; if ($bl.Length -gt 40) { $bl = $bl.Substring(0, 40) }; $h.bgL = $bl
     if ($BgO.H) { $h.bgErr = [string]$BgO.H.err; $h.bgLang = [string]$BgO.H.lang }
@@ -8009,8 +8009,8 @@ $BgOScript = {
         $bmp = New-Object System.Drawing.Bitmap([int]$r.w, [int]$r.h)
         $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen([int]$r.x, [int]$r.y, 0, 0, (New-Object System.Drawing.Size([int]$r.w, [int]$r.h))); $g.Dispose()
         $sig = [FTRO.Ocr]::Sig($bmp)
-        if ($sig -eq $last) { $bmp.Dispose(); if (-not $rep -and $lastTxt) { $H.q.Enqueue($lastTxt); $rep = $true }; Start-Sleep -Milliseconds 400; continue }
-        $last = $sig
+        if ($sig -eq $last) { if (-not $H.sameAt) { $H.sameAt = [DateTime]::Now }; $bmp.Dispose(); if (-not $rep -and $lastTxt) { $H.q.Enqueue($lastTxt); $rep = $true }; Start-Sleep -Milliseconds 400; continue }
+        $last = $sig; $H.sameAt = $null
         $k = [Math]::Max(1, [Math]::Min(3, [Math]::Floor($mx / [Math]::Max($r.w, $r.h))))
         $pp = [FTRO.Ocr]::Prep($bmp, [int]$k); $bmp.Dispose()
         $ms = New-Object System.IO.MemoryStream; $pp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Bmp); $pp.Dispose(); $ms.Position = 0
@@ -8028,7 +8028,7 @@ $BgOScript = {
     }
   } catch { $H.err = [string]$_ }
 }
-$script:bgRd = New-Object System.Collections.ArrayList; $script:bgSh = New-Object System.Collections.ArrayList; $script:bgLast = ''
+$script:bgWhy = ''; $script:bgRd = New-Object System.Collections.ArrayList; $script:bgSh = New-Object System.Collections.ArrayList; $script:bgLast = ''
 $BgO = @{ ps = $null; H = $null; dl = (New-Object System.Collections.ArrayList); cand = (New-Object System.Collections.ArrayList); last = (New-Object System.Collections.ArrayList); seen = (New-Object System.Collections.ArrayList); first = $true; on = $false; lastErr = '' }
 function Bg-OcrStart {
   if ($BgO.ps) { return }
@@ -8346,7 +8346,7 @@ function Bg-FeedAuto {
 function Bg-OcrTick {
   try { Bg-FeedAuto } catch { Log "전장 집중 대화창: $_" }
   $want = [bool]$state.bgOcr -and $state.off
-  if (-not $want) { $script:bgNoGeoAt = $null; $BgO.ent = $false; if ($BgO.H) { $BgO.H.run = $false }; if ($BgO.on) { $BgO.on = $false; $BgO.seen.Clear(); $BgO.cand.Clear(); $BgO.last.Clear(); $BgO.first = $true }; return }
+  if (-not $want) { $script:bgWhy = ''; $script:bgNoGeoAt = $null; $BgO.ent = $false; if ($BgO.H) { $BgO.H.run = $false }; if ($BgO.on) { $BgO.on = $false; $BgO.seen.Clear(); $BgO.cand.Clear(); $BgO.last.Clear(); $BgO.first = $true }; return }
   if (-not $BgO.ent) { $BgO.ent = $true; if ($script:fedit) { FEd-End } }
   if (-not ('FTRO.Ocr' -as [type])) { return }
   Bg-OcrStart
@@ -8362,7 +8362,10 @@ function Bg-OcrTick {
   if ([bool]$S.chatDual -and -not $script:ocrGeo) { if (-not $script:bgNoGeoAt) { $script:bgNoGeoAt = [DateTime]::Now; Log '전장 읽기: 같이 쓰기인데 게임 대화창 자리가 없음' }; if ($BgO.H) { $BgO.H.run = $false }; return }
   $script:bgNoGeoAt = $null
   $w = [FTR]::FindWow(); $g = $(if ($script:ocrGeo) { $script:ocrGeo } else { $state.geo })
-  if ($w -eq [IntPtr]::Zero -or -not $g -or [FTR]::Foreground() -ne $w) { $BgO.H.run = $false; return }
+  $fg = [FTR]::Foreground()
+  $why = $(if ($w -eq [IntPtr]::Zero) { '와우 창 없음' } elseif (-not $g) { '대화창 자리 없음' } elseif ($fg -ne $w) { '와우가 앞창이 아님 (앞창: ' + [FTR]::ProcOf($fg) + ')' } elseif ($BgO.H.sameAt -and ([DateTime]::Now - $BgO.H.sameAt).TotalSeconds -gt 30) { '대화창 화면이 30초째 그대로' } else { '' })
+  if ($why -ne $script:bgWhy) { $script:bgWhy = $why; Log ($(if ($why) { '전장 읽기 쉼: ' + $why } else { '전장 읽기 다시 읽는 중' })) }
+  if ($w -eq [IntPtr]::Zero -or -not $g -or $fg -ne $w) { $BgO.H.run = $false; return }
   $cr = [FTR]::ClientRect($w); if (-not $cr) { return }
   $BgO.H.rect = @{ x = [int]($cr[0] + $g.x); y = [int]($cr[1] + $g.y); w = [int][Math]::Max(50, $g.w); h = [int][Math]::Max(50, $g.h) }
   $BgO.H.run = $true; $BgO.on = $true
