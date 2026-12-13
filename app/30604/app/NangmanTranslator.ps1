@@ -4264,7 +4264,7 @@ function Pick-Target {
   if ($state.target) { return $state.target }
   $t = $null
   if ($state.deactTg -and $state.deactTg.tg -and ([DateTime]::Now - $state.deactTg.at).TotalSeconds -lt 30) { $t = $state.deactTg.tg }
-  elseif ($state.lastTarget) { $t = $state.lastTarget }
+  elseif ($state.lastTarget -and ($state.lastTarget.t -ne 'LINK' -or (Lk-On))) { $t = $state.lastTarget }
   elseif ($S.lastTarget -is [hashtable] -and $S.lastTarget.t) { $t = $S.lastTarget }
   elseif ($state.lastForeign -and ([DateTime]::Now - $state.lastForeignAt).TotalMinutes -lt 3) { $t = $state.lastForeign }
   else { $t = @{ t = $(if ($state.solo) { 'SAY' } else { 'PARTY' }) } }
@@ -4347,7 +4347,7 @@ function Exit-Input([bool]$back) {
   $state.idle = 99
   $Inp.Text = ''; $PrevG.Visibility = 'Collapsed'
   $script:noTr = $false; try { Nt-Paint } catch {}
-  if ($state.target -and $state.target.t -ne 'LINK') { $state.lastTarget = $state.target; $S.lastTarget = $state.target }
+  if ($state.target) { $state.lastTarget = $state.target; if ($state.target.t -ne 'LINK') { $S.lastTarget = $state.target } }
   $state.target = $null
   [FTR]::NoActivate($script:hwnd, $true)
   try { CIn-Close } catch {}
@@ -4400,6 +4400,7 @@ function Parse-Slash {
       $tg = Tell-Tg $m2.Groups[1].Value; $rest = $m2.Groups[2].Value
     }
     '^\d+$' { $tg = @{ t = 'CHANNEL'; cnum = $cmd; cname = (Chan-Name $cmd) } }
+    '^(z|kt|카톡)$' { if (Lk-On) { $tg = @{ t = 'LINK' } } }
   }
   if (-not $tg) { return $false }
   $state.target = $tg
@@ -6554,16 +6555,36 @@ function Bar-Make {
   $obNew = New-Object System.Windows.Controls.Border; $obNew.Background = Br '#FFE0B95A'; $obNew.CornerRadius = New-Object System.Windows.CornerRadius(3); $obNew.Padding = New-Object System.Windows.Thickness(4, 0, 4, 1); $obNew.Margin = New-Object System.Windows.Thickness(6, 0, 0, 0); $obNew.VerticalAlignment = 'Center'
   $obNt = New-Object System.Windows.Controls.TextBlock; $obNt.Text = 'NEW'; $obNt.FontFamily = 'Segoe UI'; $obNt.FontWeight = 'Bold'; $obNt.FontSize = 8.5; $obNt.Foreground = Br '#FF141518'; $obNew.Child = $obNt
   $obT = $obRow.t; [void]$obRow.g.Children.Remove($obT); $obL = New-Object System.Windows.Controls.StackPanel; $obL.Orientation = 'Horizontal'; [void]$obL.Children.Add($obT); [void]$obL.Children.Add($obNew); [void]$obRow.g.Children.Insert(0, $obL)
-  $obCopy = Menu-Btn '주소 복사' 'warm' { try { if ([FTRWeb]::Port -gt 0) { [void](Set-Clip (Obs-Url)); [void](Add-Line @{ kind = 'S'; col = 'ffd27a'; text = '방송 화면 주소를 복사했어요 · OBS 소스 목록 [+] → 브라우저 → URL에 붙여넣기' }) } } catch { Log "방송 주소 복사: $_" } }
+  $obCopy = Menu-Btn '주소 복사' 'warm' { try { if ([FTRWeb]::Port -gt 0) { [void](Set-Clip (Obs-Url)); Menu-Copied $Bar.obCopy $Bar.obHint } } catch { Log "방송 주소 복사: $_" } }
   $obCopy.ToolTip = "OBS에서 이렇게 넣어요`n1. 소스 목록 아래 [+] → 브라우저`n2. URL 칸에 붙여넣기`n3. 너비·높이를 게임 화면 크기로 (예: 2560 × 1440)`n4. 게임 화면 소스 위에 놓으면 끝"
   [void]$obRow.r.Children.Add($obCopy)
+  foreach ($rh in 1..2) { $rd = New-Object System.Windows.Controls.RowDefinition; $rd.Height = [System.Windows.GridLength]::Auto; [void]$obRow.g.RowDefinitions.Add($rd) }
+  $obHint = New-Object System.Windows.Controls.TextBlock; $obHint.Text = "OBS 소스 목록 [+] → 브라우저 → URL에 붙여넣기`n너비·높이는 게임 화면 크기로 (예: 2560 × 1440)"; $obHint.FontSize = 11; $obHint.LineHeight = 17; $obHint.Foreground = Br '#FFB9B3A4'; $obHint.Margin = New-Object System.Windows.Thickness(0, 5, 0, 1); $obHint.Visibility = 'Collapsed'
+  [System.Windows.Controls.Grid]::SetRow($obHint, 1); [System.Windows.Controls.Grid]::SetColumnSpan($obHint, 2); [void]$obRow.g.Children.Add($obHint)
+  function script:Menu-Copied($b, $hint) {
+    try {
+      if (-not $script:CpT) { $script:CpT = New-Object Windows.Threading.DispatcherTimer; $script:CpT.Interval = [TimeSpan]::FromSeconds(2); $script:CpT.Add_Tick({ $script:CpT.Stop(); if ($script:cpUndo) { $u = $script:cpUndo; $script:cpUndo = $null; try { & $u } catch {} } }) }
+      if ($script:cpUndo) { $u0 = $script:cpUndo; $script:cpUndo = $null; try { & $u0 } catch {} }
+      if ($b) {
+        $script:cpO = @{ b = $b; tx = [string]$b.Child.Text; fg = $b.Child.Foreground; tag = $b.Tag; hint = $hint }
+        $b.Tag = @{ a = $script:cpO.tag.a; n = '#FF5A8F4E'; h = '#FF5A8F4E' }; $b.Background = Br '#FF5A8F4E'; $b.Child.Text = '✓ 복사했어요'; $b.Child.Foreground = Br '#FFF3F8EF'
+        if ($hint) { $hint.Visibility = 'Visible' }
+        $script:cpUndo = { $o2 = $script:cpO; $script:cpO = $null; if ($o2) { $o2.b.Tag = $o2.tag; $o2.b.Background = Br $o2.tag.n; $o2.b.Child.Text = $o2.tx; $o2.b.Child.Foreground = $o2.fg; if ($o2.hint) { $o2.hint.Visibility = 'Collapsed' } } }
+      } else {
+        $Bar.updS.Text = '✓ ID 복사했어요'; $Bar.updS.Foreground = Br '#FF8FD18A'; $Bar.updR.Visibility = 'Collapsed'
+        $script:cpUndo = { Upd-Paint }
+      }
+      $script:CpT.Stop(); $script:CpT.Start()
+    } catch { Log "복사 표시: $_" }
+  }
   $miObs.Add_Click({ param($snd, $ev) try {
       $on = [bool]$snd.IsChecked; $S.obsOut = $on; $S.obsSeen = $true; Save-Cfg
       if ($on) {
-        if (Obs-Web $true) { [void](Set-Clip (Obs-Url)); [void](Add-Line @{ kind = 'S'; col = 'ffd27a'; text = '방송 화면 주소를 복사했어요 · OBS 소스 목록 [+] → 브라우저 → URL에 붙여넣기 (너비·높이는 게임 화면 크기로)' }) }
+        if (Obs-Web $true) { [void](Set-Clip (Obs-Url)); $script:obJust = $true }
         else { $S.obsOut = $false; $snd.IsChecked = $false; Save-Cfg; [void](Add-Line @{ kind = 'S'; col = 'ff7a5c'; text = '방송 화면 주소를 열지 못했어요 · 도우미를 다시 시작해 주세요' }) }
       } else { [void](Obs-Web $false) }
       Menu-ObsLook
+      if ($script:obJust) { $script:obJust = $false; Menu-Copied $Bar.obCopy $Bar.obHint }
     } catch { Log "방송 화면 메뉴: $_" } })
   function script:Menu-ObsLook { try { $Bar.obCopy.Visibility = $(if ($S.obsOut) { 'Visible' } else { 'Collapsed' }); $Bar.obNew.Visibility = $(if ($S.obsSeen) { 'Collapsed' } else { 'Visible' }) } catch {} }
   $miR = New-Object System.Windows.Controls.MenuItem; $miR.StaysOpenOnClick = $true; $miR.Cursor = [System.Windows.Input.Cursors]::Arrow
@@ -6573,7 +6594,7 @@ function Bar-Make {
   $miDon = New-Object System.Windows.Controls.MenuItem; $miDon.Header = '제작자 후원'; $miDon.Foreground = Br '#FFE0B95A'
   $miDon.Add_Click({ try { Start-Process 'https://nangman-translator.tistory.com/7' } catch { Log "후원 열기: $_" } })
   $miV = New-Object System.Windows.Controls.MenuItem; $miV.StaysOpenOnClick = $true; $miV.Header = $vg0
-  $miV.Add_PreviewMouseDoubleClick({ param($snd, $e) $e.Handled = $true; try { $id0 = My-Id; if ($id0) { [void](Set-Clip $id0); [void](Add-Line @{ kind = 'S'; col = 'ffd27a'; text = '문의용 ID를 복사했어요 (Ctrl+V로 붙여넣기)' }) } } catch { Log "ID 복사: $_" } })
+  $miV.Add_PreviewMouseDoubleClick({ param($snd, $e) $e.Handled = $true; try { $id0 = My-Id; if ($id0) { [void](Set-Clip $id0); Menu-Copied $null $null } } catch { Log "ID 복사: $_" } })
   $miDV = New-Object System.Windows.Controls.MenuItem; $miDV.IsEnabled = $false; $miDV.Header = '번역 사전'
   foreach ($m in @($miV, $miDV)) { $m.Cursor = [System.Windows.Input.Cursors]::Arrow; $m.Padding = New-Object System.Windows.Thickness(0) }
   function script:Menu-Info($label, $val, [bool]$isNew) {
@@ -6599,7 +6620,7 @@ function Bar-Make {
   }
   [void]$cm.Items.Add($miV); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miA); [void]$cm.Items.Add($miU); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miHide); [void]$cm.Items.Add($miLock); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miObs); [void]$cm.Items.Add((New-Object System.Windows.Controls.Separator)); [void]$cm.Items.Add($miDg); [void]$cm.Items.Add($miH); [void]$cm.Items.Add($miR); [void]$cm.Items.Add($miDon)
   $cm.Add_Opened({ try { $Bar.miVi.Child = (Menu-Info '낭만타우렌 번역기' ('버전 ' + $(if ($Tier -eq 'high') { $(if ([string]$S.localModel -match 'v2' -or (Mdl-HaveSha) -ne $MdlV1Sha) { 'V2 ' } else { 'V1 ' }) } else { '' }) + $APPVS + $(if ($script:noteDir) { '.{0:00}' -f $APPVP } else { '' })) $false) } catch {}; try { $na = $false; try { $na = (([DateTime]::Now - [DateTime]::Parse([string]$S.dictAt)).TotalHours -lt 24) } catch {}; } catch {}; try { Upd-Paint } catch {}; try { $Bar.miA.IsChecked = (Auto-IsOn) } catch {}; try { $Bar.miU.IsChecked = ($S.dictAuto -ne $false) } catch {}; try { $Bar.miHide.IsChecked = [bool]$S.barAuto; $Bar.miLock.IsChecked = -not [bool]$S.barFree; $Bar.lkHome.Visibility = $(if ($script:hubOn -or $null -ne $S.barDx -or $null -ne $S.barDy) { 'Visible' } else { 'Collapsed' }) } catch {}; try { $Bar.miObs.IsChecked = [bool]$S.obsOut; Menu-ObsLook } catch {}; try { $Bar.dgNew.Visibility = $(if ($S.diagSeen) { 'Collapsed' } else { 'Visible' }) } catch {} })
-  $root.ContextMenu = $cm; $Bar.miA = $miA; $Bar.miU = $miU; $Bar.cm = $cm; $Bar.miHide = $miHide; $Bar.miLock = $miLock; $Bar.lkHome = $lkHome; $Bar.miObs = $miObs; $Bar.dgNew = $dgNew; $Bar.obCopy = $obCopy; $Bar.obNew = $obNew; $Bar.miVi = $vi0; $Bar.miV = $miV; $Bar.miDV = $miDV; $Bar.updS = $us0; $Bar.updR = $ur0
+  $root.ContextMenu = $cm; $Bar.miA = $miA; $Bar.miU = $miU; $Bar.cm = $cm; $Bar.miHide = $miHide; $Bar.miLock = $miLock; $Bar.lkHome = $lkHome; $Bar.miObs = $miObs; $Bar.dgNew = $dgNew; $Bar.obCopy = $obCopy; $Bar.obHint = $obHint; $Bar.obNew = $obNew; $Bar.miVi = $vi0; $Bar.miV = $miV; $Bar.miDV = $miDV; $Bar.updS = $us0; $Bar.updR = $ur0
   $Bar.root = $root
   Drag-Arm $root { [bool]$S.barFree } { try { Bar-SavePos } catch { Log "도우미 바 자리 저장: $_" } } $true
   try {
@@ -7270,7 +7291,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30603
+$APPV = 30604
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -7989,7 +8010,7 @@ $LkT.Add_Tick({
         if (-not $was) { Lk-Tab }
       }
     }
-    if ($script:lk -and [bool]$script:lk.live -ne $live) { $script:lk.live = $live; if (-not $live -and $state.target -and $state.target.t -eq 'LINK') { $state.target = $null } }
+    if ($script:lk -and [bool]$script:lk.live -ne $live) { $script:lk.live = $live; if (-not $live -and $state.target -and $state.target.t -eq 'LINK') { $state.target = $null }; if (-not $live -and $state.lastTarget -and $state.lastTarget.t -eq 'LINK') { $state.lastTarget = $null } }
     if (-not (Lk-On)) { return }
     $id = Join-Path $LinkDir 'in'
     if (-not [IO.Directory]::Exists($id)) { return }

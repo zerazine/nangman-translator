@@ -933,6 +933,7 @@ do
       if rest and rest ~= "" then
         local who = rest
         C_Timer.After(0.15, function()
+          if NT.machEnd then NT.machEnd() end
           local fn = ChatFrame_SendTell or (ChatFrameUtil and ChatFrameUtil.SendTell)
           if fn then pcall(fn, who) end
         end)

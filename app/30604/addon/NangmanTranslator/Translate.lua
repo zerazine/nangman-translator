@@ -974,6 +974,7 @@ do
   function NT.machBusy() return mUntil > GetTime() end
   local function ebList() local t = {} for i = 1, (NUM_CHAT_WINDOWS or 10) do local e = _G["ChatFrame" .. i .. "EditBox"] if e then t[#t + 1] = e end end return t end
   local function machShow() mUntil = 0 for _, e in ipairs(ebList()) do if e.__ntMt then pcall(e.SetAlpha, e, e.__ntMt) e.__ntMt = nil end end end
+  NT.machEnd = machShow
   local mOn = CreateFrame("Button", "NangmanTrMachOn")
   mOn:SetScript("OnClick", function()
     mUntil = GetTime() + 6
