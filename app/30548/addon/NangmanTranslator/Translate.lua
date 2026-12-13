@@ -1230,7 +1230,22 @@ do
       if was then NT.say(((was == "전장" or was == "투기장") and was or "인던") .. "모드 끝") end
     end
   end
+  function NT.bgOffNow() return db().bgOff and true or false end
+  function NT.bgTesting() return T.bgTest and true or false end
+  function NT.bgTest(on)
+    if on then
+      if not db().on then return false end
+      T.bgTest = true
+      pcall(auto, "pvp")
+      return enter()
+    end
+    T.bgTest = nil
+    leave()
+    pcall(auto, NT.instType() or "none")
+    return true
+  end
   local function check()
+    if T.bgTest then return end
     local typ = NT.instType()
     if not typ then C_Timer.After(5, function() pcall(check) end) return end
     local d = db()
@@ -1262,7 +1277,7 @@ do
     if not InCombatLockdown() then
       local typ = NT.instType()
       local ok, err = true, nil
-      if typ then ok, err = pcall(auto, typ) end
+      if typ then ok, err = pcall(auto, T.bgTest and "pvp" or typ) end
       if not ok and err ~= T.autoErr then T.autoErr = err push("ER", "auto " .. tostring(err)) end
     end
     if NT.chatDualOn and NT.alive and NT.alive() then

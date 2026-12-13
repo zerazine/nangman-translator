@@ -4158,7 +4158,7 @@ function Handle($line) {
     'M' { $mt0 = $(if ($f.Count -gt 1) { (($f[1..($f.Count - 1)]) -join "`t") } else { '' }); $lb = $(if ($mt0) { Lost-Back $mt0 } else { 0 }); if ($lb -eq 1) { return }; if ($lb -ne 2 -and $script:sendEndAt -and ([DateTime]::Now - $script:sendEndAt).TotalSeconds -lt 3) { return }; $mt = $(if ($f.Count -gt 1) { (($f[1..($f.Count - 1)]) -join "`t") } else { '' }); if ($mt) { if ($state.inputOn -and $Inp.Text) { $mAt = [int]$script:enterLen; if ($script:enterAt -and ([DateTime]::Now - $script:enterAt).TotalSeconds -lt 3 -and $mAt -ge 0 -and $mAt -le $Inp.Text.Length) { $Inp.Text = $Inp.Text.Insert($mAt, $mt) } elseif (-not $Inp.Text.EndsWith($mt)) { $Inp.Text = $Inp.Text + $mt } } else { $Inp.Text = $mt }; $Inp.CaretIndex = $Inp.Text.Length }; $script:mOpen = [DateTime]::Now; $state.wantInput = [DateTime]::Now }
     'C' {
       $rec = @{ kind = 'C'; t = $f[1]; cnum = $f[2]; cname = $f[3]; sender = $f[4]; cls = $f[5]; col = $f[6]; msg = $f[7]; me = ($f[8] -eq '1'); test = ($f[9] -eq '1') }
-      if ([string]$rec.t -match '^(GUILD|OFFICER)$') { $gk = ((Plain $rec.msg).ToLower() -replace '[^a-z0-9가-힣]', ''); if ($gk.Length -ge 2) { [void]$GldSeen.Add(@{ k = $gk; t = [DateTime]::Now }); while ($GldSeen.Count -gt 60) { $GldSeen.RemoveAt(0) } } }
+      $gk = ((Plain $rec.msg).ToLower() -replace '[^a-z0-9가-힣]', ''); if ($gk.Length -ge 2) { [void]$GldSeen.Add(@{ k = $gk; t = [DateTime]::Now }); while ($GldSeen.Count -gt 120) { $GldSeen.RemoveAt(0) } }
       if ($rec.t -eq 'CHANNEL' -and [string]$rec.msg -match '\|K[a-z]\d+\|k') { $rec.msg = $COMM_HID; if ([string]$rec.sender -match '\|K') { $rec.sender = '' } }
       if (-not $rec.me -and (Data-Junk (Plain $rec.msg))) { return }
       $before = $null
@@ -7216,7 +7216,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30547
+$APPV = 30548
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -8313,12 +8313,11 @@ function Bg-OcrParse([string]$txt) {
     $mine = $false; foreach ($b0 in $script:bgSent) { if (($now - $b0.t).TotalSeconds -le 40 -and ($b0.k.Contains($ck) -or $ck.Contains($b0.k) -or $b0.k.Contains($ckx) -or [FTRO.Ocr]::Sim([string]$b0.k, $ck) -ge 0.6 -or [FTRO.Ocr]::Sim([string]$b0.k, $ckx) -ge 0.6)) { $mine = $true; break } }
     if ($mine) { continue }
     $me = $(if ($state.me) { [string]$state.me } else { [string]$S.lastMe })
-    if ($me -and [FTRO.Ocr]::Sim($me.ToLower(), ([string]$c.who).ToLower()) -ge 0.6) { continue }
-    if ([string]$c.t -match '^(GUILD|OFFICER)$') {
-      $gd = $false
-      foreach ($g0 in $GldSeen) { if (($now - $g0.t).TotalSeconds -le 120 -and ($g0.k.Contains($ck) -or $ck.Contains($g0.k) -or [FTRO.Ocr]::Sim([string]$g0.k, $ck) -ge 0.6)) { $gd = $true; break } }
-      if ($gd) { continue }
-    }
+    $meL = ($me.ToLower() -replace '[^a-z]', ''); $wL = (([string]$c.who).ToLower() -replace '[^a-z]', '')
+    if ($meL -and ([FTRO.Ocr]::Sim($meL, $wL) -ge 0.6 -or ($wL.Length -gt $meL.Length -and [FTRO.Ocr]::Sim($meL, $wL.Substring(0, $meL.Length)) -ge 0.75))) { continue }
+    $gd = $false
+    foreach ($g0 in $GldSeen) { if (($now - $g0.t).TotalSeconds -le 120 -and ($g0.k.Contains($ck) -or $ck.Contains($g0.k) -or [FTRO.Ocr]::Sim([string]$g0.k, $ck) -ge 0.6)) { $gd = $true; break } }
+    if ($gd) { continue }
     try { Bg-OcrShow $c } catch { Log ("전장 읽기 번역: {0} @{1}" -f $_, $_.InvocationInfo.ScriptLineNumber) }
   }
   $BgO.first = $false

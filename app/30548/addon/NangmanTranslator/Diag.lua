@@ -186,6 +186,24 @@ SLASH_NTDIAG1 = "/낭만진단"
 SLASH_NTDIAG2 = "/ntdiag"
 SlashCmdList.NTDIAG = function() show() NT.diagPush() end
 
+SLASH_NTBGTEST1 = "/낭만전장시험"
+SLASH_NTBGTEST2 = "/ntbgtest"
+SlashCmdList.NTBGTEST = function()
+  if not NT.bgTest then return end
+  local msg
+  if NT.bgTesting and NT.bgTesting() then
+    NT.bgTest(false)
+    msg = "전장 읽기 시험 끝"
+  elseif NT.bgOffNow and NT.bgOffNow() then
+    msg = "지금은 이미 전장·인던 읽기 중이에요"
+  elseif NT.bgTest(true) then
+    msg = "전장 읽기 시험 시작 · 전장처럼 게임 대화창을 화면에서 읽어요 · 다시 입력하면 끝"
+  else
+    msg = "번역창을 켠 상태에서 입력해 주세요"
+  end
+  if UIErrorsFrame then UIErrorsFrame:AddMessage(msg, 1, 0.84, 0.42) end
+end
+
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_ENTERING_WORLD")
 local due = 0
