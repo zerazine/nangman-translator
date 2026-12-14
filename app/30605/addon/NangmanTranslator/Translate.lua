@@ -296,23 +296,125 @@ local function hookCF()
     pendLines[#pendLines + 1] = { text, hexOf(r, g, b) }
   end)
 end
-local catOf = {}
+local catOf, evTy = {}, {}
+local CAT = { CHAT_MSG_LOOT = "loot", CHAT_MSG_MONEY = "loot", CHAT_MSG_CURRENCY = "loot", CHAT_MSG_COMBAT_XP_GAIN = "xp", CHAT_MSG_COMBAT_FACTION_CHANGE = "xp", CHAT_MSG_COMBAT_HONOR_GAIN = "xp", CHAT_MSG_SKILL = "xp", CHAT_MSG_MONSTER_SAY = "npc", CHAT_MSG_MONSTER_YELL = "npc", CHAT_MSG_MONSTER_EMOTE = "npc", CHAT_MSG_MONSTER_WHISPER = "npc", CHAT_MSG_RAID_BOSS_EMOTE = "npc", CHAT_MSG_RAID_BOSS_WHISPER = "npc" }
 do
-  local CAT = { CHAT_MSG_LOOT = "loot", CHAT_MSG_MONEY = "loot", CHAT_MSG_CURRENCY = "loot", CHAT_MSG_COMBAT_XP_GAIN = "xp", CHAT_MSG_COMBAT_FACTION_CHANGE = "xp", CHAT_MSG_COMBAT_HONOR_GAIN = "xp", CHAT_MSG_SKILL = "xp", CHAT_MSG_MONSTER_SAY = "npc", CHAT_MSG_MONSTER_YELL = "npc", CHAT_MSG_MONSTER_EMOTE = "npc", CHAT_MSG_MONSTER_WHISPER = "npc", CHAT_MSG_RAID_BOSS_EMOTE = "npc", CHAT_MSG_RAID_BOSS_WHISPER = "npc" }
   local cf = CreateFrame("Frame")
   for e in pairs(CAT) do pcall(cf.RegisterEvent, cf, e) end
   NT.onEvent(cf, function(_, e, msg)
-    if type(msg) == "string" and not secret(msg) and msg ~= "" then catOf[#catOf + 1] = { msg, CAT[e], GetTime() } end
+    if type(msg) == "string" and not secret(msg) and msg ~= "" then catOf[#catOf + 1] = { msg, CAT[e], GetTime(), evTy[e] } end
   end)
 end
+local FCL = { { "CHAT", "CHAT_CONFIG_CHAT_LEFT" }, { "CREATURE", "CHAT_CONFIG_CHAT_CREATURE_LEFT" }, { "COMBAT", "CHAT_CONFIG_OTHER_COMBAT" }, { "PVP", "CHAT_CONFIG_OTHER_PVP" }, { "SYSTEM", "CHAT_CONFIG_OTHER_SYSTEM", "OTHER" } }
+local TALK = { SAY = 1, EMOTE = 1, YELL = 1, GUILD = 1, OFFICER = 1, WHISPER = 1, BN_WHISPER = 1, PARTY = 1, PARTY_LEADER = 1, RAID = 1, RAID_LEADER = 1, RAID_WARNING = 1, INSTANCE_CHAT = 1, INSTANCE_CHAT_LEADER = 1, GUILD_DISCORD = 1, VOICE_TEXT = 1 }
+local function fcLists()
+  if not _G.CHAT_CONFIG_OTHER_SYSTEM then
+    local ld = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
+    if ld then pcall(ld, "Blizzard_ChatConfig") end
+  end
+  local n = 0
+  for _, g in ipairs(FCL) do if type(_G[g[2]]) == "table" then n = n + 1 end end
+  return n > 0
+end
+local function fcSafe(v) return (tostring(v or ""):gsub("[;=|:]", " ")) end
+local function fcLabel(e)
+  local tx = e.text
+  if type(tx) == "function" then local ok, v = pcall(tx) tx = ok and v or nil end
+  if type(tx) ~= "string" or tx == "" then tx = _G[e.type] end
+  if type(tx) ~= "string" or tx == "" then tx = e.type end
+  return tx
+end
+function NT.fcGroups()
+  if not T.s2 or not fcLists() then return end
+  local out = {}
+  for _, g in ipairs(FCL) do
+    local l = _G[g[2]]
+    if type(l) == "table" then
+      local items = {}
+      for _, e in ipairs(l) do
+        if type(e) == "table" and type(e.type) == "string" then
+          local ci = ChatTypeInfo and ChatTypeInfo[e.type]
+          local ok = type(ci) == "table" and type(ci.r) == "number"
+          items[#items + 1] = { e.type, fcLabel(e), ok and ci.r or 1, ok and ci.g or 1, ok and ci.b or 1 }
+        end
+      end
+      local hd = _G[g[3] or g[1]]
+      out[#out + 1] = { k = g[1], head = type(hd) == "string" and hd or g[1], items = items }
+    end
+  end
+  return out
+end
+local function filtCat()
+  if not fcLists() then return end
+  local out = {}
+  for _, g in ipairs(FCL) do
+    local l = _G[g[2]]
+    if type(l) == "table" then
+      local p = {}
+      for _, e in ipairs(l) do
+        if type(e) == "table" and type(e.type) == "string" then
+          local tx = fcLabel(e)
+          local ci, hx = ChatTypeInfo and ChatTypeInfo[e.type], ""
+          if type(ci) == "table" and type(ci.r) == "number" then hx = "=" .. string.format("%02x%02x%02x", math.floor(ci.r * 255 + 0.5), math.floor((ci.g or 1) * 255 + 0.5), math.floor((ci.b or 1) * 255 + 0.5)) end
+          p[#p + 1] = e.type .. "=" .. fcSafe(tx) .. hx
+        end
+      end
+      local hd = _G[g[3] or g[1]]
+      out[#out + 1] = g[1] .. ":" .. fcSafe(type(hd) == "string" and hd or g[1]) .. ":" .. table.concat(p, ";")
+    end
+  end
+  if #out > 0 then push("FC", table.concat(out, "|")) end
+end
+local function s2Reg()
+  if T.s2Reg or not fcLists() or type(ChatTypeGroup) ~= "table" then return end
+  T.s2Reg = true
+  local cf = CreateFrame("Frame")
+  for _, g in ipairs(FCL) do
+    local l = _G[g[2]]
+    if type(l) == "table" then
+      for _, e in ipairs(l) do
+        local ty = type(e) == "table" and e.type
+        local evs = type(ty) == "string" and not TALK[ty] and ChatTypeGroup[ty]
+        if type(evs) == "table" then
+          for _, ev in pairs(evs) do
+            if type(ev) == "string" and ev:find("^CHAT_MSG_") and ev ~= "CHAT_MSG_CHANNEL" and not evTy[ev] then
+              evTy[ev] = ty
+              if not CAT[ev] then pcall(cf.RegisterEvent, cf, ev) end
+            end
+          end
+        end
+      end
+    end
+  end
+  NT.onEvent(cf, function(_, e, msg)
+    if T.s2 and evTy[e] and type(msg) == "string" and not secret(msg) and msg ~= "" then catOf[#catOf + 1] = { msg, nil, GetTime(), evTy[e] } end
+  end)
+end
+function NT.tyOf(text)
+  if type(text) ~= "string" or secret(text) then return end
+  local now = GetTime()
+  for i = #catOf, 1, -1 do
+    local x = catOf[i]
+    if now - x[3] > 3 then break end
+    if x[4] and text:find(x[1], 1, true) then return x[4] end
+  end
+end
+function NT.s2On(on)
+  T.s2 = on and true or false
+  if T.s2 then pcall(s2Reg) pcall(filtCat) end
+end
 local function catFor(text, now)
-  local c = ""
+  local c, ty, hit = "", "", false
   for i = #catOf, 1, -1 do
     local x = catOf[i]
     if now - x[3] > 3 then table.remove(catOf, i)
-    elseif c == "" and text:find(x[1], 1, true) then c = "/" .. x[2] end
+    elseif not hit and (x[2] or T.s2) and text:find(x[1], 1, true) then
+      hit = true
+      if x[2] then c = "/" .. x[2] end
+      ty = x[4] or ""
+    end
   end
-  return c
+  return c, ty
 end
 
 local FAKE = {
@@ -484,7 +586,10 @@ local function lines(now)
   for _, l in ipairs(pl) do
     guard("S", function()
       local id = playerLineID(l[1])
-      if not (id and seenIDs[id]) then push("S", l[2] .. catFor(l[1], now), l[1]) end
+      if not (id and seenIDs[id]) then
+        local c, ty = catFor(l[1], now)
+        if T.s2 then push("S2", l[2], ty, l[1]) else push("S", l[2] .. c, l[1]) end
+      end
     end)
   end
   for id, at in pairs(seenIDs) do if now - at > 5 then seenIDs[id] = nil end end
@@ -619,7 +724,7 @@ do
   function NT.alive() return alive and true or false end
   local hf = CreateFrame("Frame")
   hf:RegisterEvent("PLAYER_ENTERING_WORLD")
-  NT.onEvent(hf, function(_, _, isLogin, isReload) if isLogin or isReload then local d0 = db() if isReload and d0.seenT and time() - d0.seenT < 900 then alive = true end C_Timer.After(4, function() local uh, th = "", "" if NT.chatHello then local ok, a, b = pcall(NT.chatHello) if ok then uh, th = a, b end end push("A", 1, "m", uh, th, alive and 1 or 0) end) end end)
+  NT.onEvent(hf, function(_, _, isLogin, isReload) if isLogin or isReload then local d0 = db() if isReload and d0.seenT and time() - d0.seenT < 900 then alive = true end C_Timer.After(4, function() local uh, th = "", "" if NT.chatHello then local ok, a, b = pcall(NT.chatHello) if ok then uh, th = a, b end end push("A", 1, "m", uh, th, alive and 1 or 0, T.s2 and 1 or 0) end) end end)
   function NT.seen()
     local was = alive
     alive = true
@@ -733,6 +838,20 @@ do
     if SetItemRef then pcall(SetItemRef, link, text, button, cf) end
     if id and not before and not refShown() and not IsModifiedClick() then forceShow(link) end
   end
+end
+
+SLASH_NTKAKAO1 = "/ㅋ"
+SLASH_NTKAKAO2 = "/z"
+SLASH_NTKAKAO3 = "/kt"
+SLASH_NTKAKAO4 = "/카톡"
+local ktN = 0
+SlashCmdList.NTKAKAO = function(arg)
+  arg = (arg or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if arg == "" or secret(arg) or not (NT.alive and NT.alive()) then return end
+  ktN = ktN + 1
+  local id = tostring(math.floor(GetTime() * 1000)) .. ".k" .. ktN
+  push("KT", id, "LINK", "", arg)
+  C_Timer.After(0.5, function() push("KT", id, "LINK", "", arg) end)
 end
 
 SLASH_NTLINK1 = "/ntlink"
@@ -1483,13 +1602,19 @@ do
     seen[eb] = true
     eb:HookScript("OnTextChanged", function(self)
       local t = self:GetText() or ""
+      local pl = self.__ntqLen or 0
+      self.__ntqLen = #t
       local hide = inner(t)
       local c = t:match("^/(%S+)$")
       if not hide and c and #c >= 2 then c = c:lower() for k in pairs(IN) do if k:sub(1, #c) == c then hide = true break end end end
+      if hide and not self.__ntq then
+        local o = NT.ours and NT.ours[self]
+        hide = (NT.machBusy and NT.machBusy()) or (o and GetTime() - o < 8) or #t - pl >= 3
+      end
       if hide then if not self.__ntq then self.__ntq = self:GetAlpha() end self:SetAlpha(0)
       elseif self.__ntq then self:SetAlpha(self.__ntq) self.__ntq = nil end
     end)
-    eb:HookScript("OnHide", function(self) if self.__ntq then self:SetAlpha(self.__ntq) self.__ntq = nil end end)
+    eb:HookScript("OnHide", function(self) self.__ntqLen = 0 if self.__ntq then self:SetAlpha(self.__ntq) self.__ntq = nil end end)
   end
   local qf = CreateFrame("Frame")
   qf:RegisterEvent("PLAYER_LOGIN")

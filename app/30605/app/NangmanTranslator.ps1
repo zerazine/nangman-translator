@@ -1571,7 +1571,7 @@ function Keys-Busy {
   return $false
 }
 $script:gcBusy0 = [DateTime]::Now
-function Game-Cmd([string]$line) { if ($line) { $mk = [regex]::Match($line, '^/ntchat (uplace|ulock) \S+ '); if ($mk.Success) { foreach ($o0 in @($GC.lines)) { if (([string]$o0).StartsWith($mk.Value)) { [void]$GC.lines.Remove($o0) } } }; $gk = [regex]::Match($line, '^/ntchat (place|ui|trst|choff|px|hi)( |$)'); if ($gk.Success) { $gp = '/ntchat ' + $gk.Groups[1].Value; foreach ($o0 in @($GC.lines)) { $s0 = [string]$o0; if ($s0 -eq $gp -or $s0.StartsWith($gp + ' ')) { [void]$GC.lines.Remove($o0) } } }; [void]$GC.lines.Add($line) }; if (-not $GcT.IsEnabled) { $script:gcBusy0 = [DateTime]::Now }; $script:feedHold = [DateTime]::Now.AddSeconds(15); $GcT.Stop(); $GcT.Interval = [TimeSpan]::FromMilliseconds($(if ($line -match '^/ntchat (friends|nudge)$') { 20 } elseif ($line -match '^/ntchat (dock|dockw|umove|undock|place|uplace) ') { 150 } elseif ($line -match '^/ntchat (ui|trst|tabs|choff|feed|center|lock) ') { 300 } else { 900 })); $GcT.Start() }
+function Game-Cmd([string]$line) { if ($line) { $mk = [regex]::Match($line, '^/ntchat (uplace|ulock) \S+ '); if ($mk.Success) { foreach ($o0 in @($GC.lines)) { if (([string]$o0).StartsWith($mk.Value)) { [void]$GC.lines.Remove($o0) } } }; $gk = [regex]::Match($line, '^/ntchat (place|ui|trst|choff|px|hi)( |$)'); if ($gk.Success) { $gp = '/ntchat ' + $gk.Groups[1].Value; foreach ($o0 in @($GC.lines)) { $s0 = [string]$o0; if ($s0 -eq $gp -or $s0.StartsWith($gp + ' ')) { [void]$GC.lines.Remove($o0) } } }; $add = $true; $tk = [regex]::Match($line, '^/ntchat tabs (\d+) '); if ($tk.Success) { $nv = [int64]$tk.Groups[1].Value; foreach ($o0 in @($GC.lines)) { $q0 = [regex]::Match([string]$o0, '^/ntchat tabs (\d+) '); if ($q0.Success) { $ov = [int64]$q0.Groups[1].Value; if ($ov -gt $nv) { $add = $false } elseif ($ov -lt $nv) { [void]$GC.lines.Remove($o0) } } } }; if ($add) { [void]$GC.lines.Add($line) } }; if (-not $GcT.IsEnabled) { $script:gcBusy0 = [DateTime]::Now }; $script:feedHold = [DateTime]::Now.AddSeconds(15); $GcT.Stop(); $GcT.Interval = [TimeSpan]::FromMilliseconds($(if ($line -match '^/ntchat (friends|nudge)$') { 20 } elseif ($line -match '^/ntchat (dock|dockw|umove|undock|place|uplace) ') { 150 } elseif ($line -match '^/ntchat (ui|trst|tabs|choff|feed|center|lock) ') { 300 } else { 900 })); $GcT.Start() }
 $script:gcWait = @{}; $script:gcSeq = [int64]0; $script:gcAck = $false
 function Gc-Key([string]$l) {
   $t = ($l -replace ' #\d+$', '') -split ' '
@@ -4276,7 +4276,7 @@ function Paint-Target {
   if ($tg -and $tg.t -eq 'LINK' -and $script:lk) {
     $cc = [System.Windows.Media.ColorConverter]::ConvertFromString('#' + [string]$script:lk.col)
     $ChM.text.Text = [string]$script:lk.label + ' ▾'; $ChM.bg.Background = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.Color]::FromArgb(38, $cc.R, $cc.G, $cc.B)); $ChM.text.Foreground = HexBr ([string]$script:lk.col)
-    if ($script:lk.room) { $Who.Text = [string]$script:lk.room + ' → '; $Who.Foreground = HexBr ([string]$script:lk.col); $Who.Visibility = 'Visible' } else { $Who.Text = ''; $Who.Visibility = 'Collapsed' }
+    $Who.Text = ''; $Who.Visibility = 'Collapsed'
     try { $NtP.root.Visibility = 'Collapsed' } catch {}
     $Lang.Text = '번역 안 함'
     return
@@ -4319,9 +4319,10 @@ function Boot-Busy {
 }
 function Dual-On { return ([bool]$S.chatDual -and (-not $state.off -or [bool]$state.bgOcr)) }
 function Enter-Input {
+  $script:sendExit = $false
   if (Dual-On) {
     $t0 = $state.target
-    if ($t0 -and $t0.t -eq 'WHISPER' -and $t0.name) { try { Game-Cmd ('/ntchat tell ' + [string]$t0.name) } catch { Log "기본창 귓말: $_" } }
+    if ($t0 -and $t0.t -eq 'WHISPER' -and $t0.name) { try { Send-Wow @('/ntchat tell ' + [string]$t0.name) $true } catch { Log "기본창 귓말: $_" } }
     return
   }
   $fg = [FTR]::Foreground(); if ($fg -ne $script:hwnd) { $state.prevFg = $fg }
@@ -4347,7 +4348,8 @@ function Exit-Input([bool]$back) {
   $state.idle = 99
   $Inp.Text = ''; $PrevG.Visibility = 'Collapsed'
   $script:noTr = $false; try { Nt-Paint } catch {}
-  if ($state.target) { $state.lastTarget = $state.target; if ($state.target.t -ne 'LINK') { $S.lastTarget = $state.target } }
+  if ($state.target -and $script:sendExit) { $state.lastTarget = $state.target; if ($state.target.t -ne 'LINK') { $S.lastTarget = $state.target } }
+  $script:sendExit = $false
   $state.target = $null
   [FTR]::NoActivate($script:hwnd, $true)
   try { CIn-Close } catch {}
@@ -4645,6 +4647,7 @@ function Jamo-Fix([string]$t) { if ('FTRK.Jamo' -as [type]) { try { return [FTRK
 function Do-Send {
   if (-not $state.target) { $state.target = Pick-Target }
   $txt = Jamo-Fix $Inp.Text.Trim(); $tg = $state.target
+  $script:sendExit = [bool]$txt
   Fix-ChanTg $tg
   if ($script:chanGone -and $txt -and -not $txt.StartsWith('/')) { Paint-Target; Set-Prev ("이 캐릭은 '{0}' 채널에 안 들어가 있어서 일반 대화로 바꿨어요 · Enter = 일반 대화로 보내기" -f $script:chanGone); $PrevG.Visibility = 'Visible'; $script:chanGone = $null; return }
   if (-not $txt) { Exit-Input $true; return }
@@ -4672,6 +4675,7 @@ $script:dualCur = $false
 function Dual-Send([string]$t, [string]$who, [string]$txt) {
   $txt = (Jamo-Fix $txt).Trim()
   if (-not $txt -or -not $t) { Dbg ('기본창 보내기: 빈 글이라 건너뜀 · ' + $t); return }
+  if ($t -eq 'LINK') { if (Lk-On) { Lk-Send $txt }; return }
   if ($state.sending) {
     if ($script:sendingAt -and ([DateTime]::Now - $script:sendingAt).TotalSeconds -gt 20) { Dbg '기본창 보내기: 앞 번역이 20초 넘게 안 끝나서 풀고 진행'; $state.sending = $false }
     else { [void]$script:dualQ.Add(@($t, $who, $txt)); Dbg ('기본창 보내기: 앞 글 번역 중이라 줄 세움 · ' + $script:dualQ.Count); return }
@@ -7291,7 +7295,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30604
+$APPV = 30605
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))

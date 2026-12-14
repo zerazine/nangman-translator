@@ -655,7 +655,8 @@ public static class Diag {
     else {
       C(o, S2, "번역기 애드온", 0, "켜짐 · 버전 " + (G(d, "v") ?? "?") + " · " + at.ToString("HH:mm") + " 받음", null);
       string cv = G(d, "cv");
-      if (!string.IsNullOrEmpty(cv)) C(o, S2, "화면 왼쪽 아래 가림", 1, cv, "'" + cv + "' 창이 화면 왼쪽 맨 아래를 덮고 있어요\n그 창을 조금 위로 옮겨 주세요");
+      if (!string.IsNullOrEmpty(cv) && sigOk) C(o, S2, "화면 왼쪽 아래 가림", 0, "겹친 창 있음 · 신호 정상", null);
+      else if (!string.IsNullOrEmpty(cv)) C(o, S2, "화면 왼쪽 아래 가림", 1, cv, "'" + cv + "' 창이 화면 왼쪽 맨 아래를 덮고 있어요\n그 창을 조금 위로 옮겨 주세요");
       else C(o, S2, "화면 왼쪽 아래 가림", 0, "없음", null);
       string cs = G(d, "c") ?? "", ov2 = G(d, "o");
       string[] cp = cs.Split(',');

@@ -365,7 +365,18 @@ do
   end
   NT.tabsPush = function() pushTabs() end
   do local ef = CreateFrame("Frame") ef:RegisterEvent("PLAYER_ENTERING_WORLD") NT.onEvent(ef, function() C_Timer.After(6, pushTabs) end) end
-  local function shows(f, key, tab) return tabOn(f, key, tab) end
+  local function shows(f, key, tab, ty)
+    if ty then local v = f["ch:!" .. ty:gsub("_", " ")] if v ~= nil then return v and true or false end end
+    return tabOn(f, key, tab)
+  end
+  local TALKTY = { "SAY", "YELL", "EMOTE", "PARTY", "PARTY_LEADER", "RAID", "RAID_LEADER", "RAID_WARNING", "INSTANCE_CHAT", "INSTANCE_CHAT_LEADER", "GUILD", "OFFICER", "WHISPER", "BN_WHISPER" }
+  local function talkTy(r, g, b)
+    if not ChatTypeInfo or secret(r) or secret(g) or secret(b) then return end
+    for _, k in ipairs(TALKTY) do
+      local i = ChatTypeInfo[k]
+      if i and math.abs((i.r or -1) - (r or -2)) < 0.004 and math.abs((i.g or -1) - (g or -2)) < 0.004 and math.abs((i.b or -1) - (b or -2)) < 0.004 then return k end
+    end
+  end
 
   local COPPER = { 0.725, 0.557, 0.373 }
   local HITXT = { 0.89, 0.765, 0.604 }
@@ -588,12 +599,14 @@ do
     if not ck and key ~= "sys" and type(text) == "string" and not secret(text) then
       for _, w in ipairs(SYS_WORDS) do if text:find(w, 1, true) then key = "sys" break end end
     end
+    local ty
+    if not ck then ty = (NT.tyOf and NT.tyOf(text)) or talkTy(r, g, b) end
     if not quiet then
-      hist[#hist + 1] = { text, r, g, b, key }
+      hist[#hist + 1] = { text, r, g, b, key, ty }
       if #hist > 400 then table.remove(hist, 1) end
     end
     for _, tb in ipairs(allTabs and allTabs() or TABS) do
-      if shows(filt(tb.key), key, tb.key) and frames[tb.key] then
+      if shows(filt(tb.key), key, tb.key, ty) and frames[tb.key] then
         pcall(frames[tb.key].AddMessage, frames[tb.key], text, r, g, b)
         if not quiet and tb.key ~= "all" and not (UD.isAct and UD.isAct(tb.key)) then for _, md in ipairs(medals) do if md.key == tb.key then md.unread = true md.glow:Show() end end end
       end
@@ -656,7 +669,7 @@ do
     local m = frames[key] if not m then return end
     m:Clear()
     local f = filt(key)
-    for _, h in ipairs(hist) do if shows(f, h[5], key) then pcall(m.AddMessage, m, h[1], h[2], h[3], h[4]) end end
+    for _, h in ipairs(hist) do if shows(f, h[5], key, h[6]) then pcall(m.AddMessage, m, h[1], h[2], h[3], h[4]) end end
   end
   local rebuildTabs
   local fpop
@@ -673,6 +686,35 @@ do
   end
   local function isCustom(k) return tostring(k):match("^c%d+$") ~= nil end
   local function popFill() end
+  local popPages, rowAt
+  local function tyKey(ty) return "ch:!" .. (ty:gsub("_", " ")) end
+  local function tyCat(ty)
+    if ty == "LOOT" or ty == "MONEY" or ty == "CURRENCY" then return "loot" end
+    if ty == "COMBAT_XP_GAIN" or ty == "COMBAT_FACTION_CHANGE" or ty == "COMBAT_HONOR_GAIN" or ty == "SKILL" then return "xp" end
+    if ty:find("^MONSTER_") then return "npc" end
+    if ty == "SAY" or ty == "YELL" or ty == "EMOTE" then return "say" end
+    if ty:find("^PARTY") then return "party" end
+    if ty:find("^RAID") then return "raid" end
+    if ty:find("^INSTANCE") then return "inst" end
+    if ty == "GUILD" or ty == "OFFICER" then return "guild" end
+    if ty:find("WHISPER") then return "whisper" end
+    return "sys"
+  end
+  local function tyOn(f, ty, tab)
+    local v = f[tyKey(ty)]
+    if v ~= nil then return v and true or false end
+    return tabOn(f, tyCat(ty), tab)
+  end
+  local function setTy(f, ty, on, tab, gs)
+    local c, mem = tyCat(ty), {}
+    for _, g in ipairs(gs or {}) do for _, it in ipairs(g.items) do if tyCat(it[1]) == c then mem[#mem + 1] = it[1] end end end
+    for _, m in ipairs(mem) do f[tyKey(m)] = tyOn(f, m, tab) end
+    f[tyKey(ty)] = on and true or false
+    local any = on and true or false
+    for _, m in ipairs(mem) do if f[tyKey(m)] then any = true end end
+    f[c] = any
+  end
+  local function rowOn(f, q, tab) if q[3] then return tyOn(f, q[3], tab) end return tabOn(f, q[1], tab) end
   local function setLabel(k, label, auto)
     label = tostring(label or ""):gsub("^%s+", ""):gsub("%s+$", "")
     local out, n = "", 0
@@ -741,6 +783,133 @@ do
     fpop:SetFrameStrata("TOOLTIP") fpop:SetFrameLevel(50)
     fpop:Show() fpop:Raise()
   end
+  rowAt = function(ri)
+    local b = fpop.rows[ri]
+    if not b then
+      b = CreateFrame("Button", nil, fpop) b:SetSize(132, 24)
+      b.box = flatBox(b) b.box.fill:SetPoint("LEFT", 1, 0)
+      b.t = b:CreateFontString(nil, "OVERLAY") b.t:SetFont(STANDARD_TEXT_FONT, 12, "") b.t:SetPoint("LEFT", b.box.fill, "RIGHT", 8, 0) b.t:SetPoint("RIGHT", -14, 0)
+      b.t:SetJustifyH("LEFT") b.t:SetWordWrap(false)
+      b.dot = b:CreateTexture(nil, "OVERLAY") b.dot:SetTexture(MEDIA .. "hb_disc", "CLAMP", "CLAMP", "TRILINEAR") b.dot:SetSize(8, 8) b.dot:SetPoint("RIGHT", -2, 0)
+      b:SetScript("OnClick", function(self)
+        local tk = fpop.key
+        local ff = filt(tk)
+        if self.ty then setTy(ff, self.ty, not tyOn(ff, self.ty, tk), tk, fpop.gs) else ff[self.k] = not tabOn(ff, self.k, tk) end
+        for _, c in ipairs(TS().ctabs) do
+          if c.key == tk and c.auto then
+            local nm = ""
+            for _, q in ipairs(fpop.order) do if rowOn(ff, q, tk) then nm = q[2] break end end
+            setLabel(tk, nm, true)
+          end
+        end
+        bumpTabs()
+        refill(tk)
+        popFill()
+      end)
+      fpop.rows[ri] = b
+    end
+    return b
+  end
+  local PAGES = { { "chat", "대화" }, { "chan", "채널" }, { "etc", "기타" }, { "ours", "낭만 번역기" } }
+  popPages = function(f, k, custom, gs)
+    fpop.gs = gs
+    fpop.page = fpop.page or "chat"
+    fpop:SetWidth(400)
+    fpop.chips = fpop.chips or {}
+    local cx = 14
+    for i, pg in ipairs(PAGES) do
+      local c = fpop.chips[i]
+      if not c then
+        c = CreateFrame("Button", nil, fpop) c:SetHeight(22)
+        c.bg = c:CreateTexture(nil, "BACKGROUND") c.bg:SetAllPoints()
+        c.edges = {}
+        for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", 0, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", 0, 1 }, { "TOPLEFT", "BOTTOMLEFT", 1, 0 }, { "TOPRIGHT", "BOTTOMRIGHT", 1, 0 } }) do
+          local l = c:CreateTexture(nil, "BORDER") l:SetPoint(e[1]) l:SetPoint(e[2]) if e[3] == 1 then l:SetWidth(1) else l:SetHeight(1) end
+          c.edges[#c.edges + 1] = l
+        end
+        c.t = c:CreateFontString(nil, "OVERLAY") c.t:SetFont(STANDARD_TEXT_FONT, 11.5, "") c.t:SetPoint("CENTER", 0, 0)
+        c:SetScript("OnClick", function(self) if fpop.page == self.pk then return end fpop.page = self.pk popFill() end)
+        fpop.chips[i] = c
+      end
+      c.pk = pg[1]
+      local sel = fpop.page == pg[1]
+      c.t:SetText(pg[2])
+      c:SetWidth(c.t:GetStringWidth() + 22)
+      c.bg:SetColorTexture(COPPER[1], COPPER[2], COPPER[3], sel and 0.18 or 0)
+      for _, l in ipairs(c.edges) do if sel then l:SetColorTexture(COPPER[1], COPPER[2], COPPER[3], 1) else l:SetColorTexture(1, 1, 1, 0.2) end end
+      if sel then c.t:SetTextColor(1, 0.91, 0.69) else c.t:SetTextColor(0.71, 0.68, 0.62) end
+      c:ClearAllPoints() c:SetPoint("TOPLEFT", cx, -36) c:Show()
+      cx = cx + c:GetWidth() + 6
+    end
+    local y, ri, hi, order = -66, 0, 0, {}
+    local function head(text)
+      hi = hi + 1
+      local h = fpop.heads[hi]
+      if not h then h = fpop:CreateFontString(nil, "OVERLAY") h:SetFont(STANDARD_TEXT_FONT, 10.5, "") h:SetTextColor(MUTED, MUTED, MUTED) fpop.heads[hi] = h end
+      h:ClearAllPoints() h:SetPoint("TOPLEFT", 14, y) h:SetText(text) h:Show()
+      y = y - 18
+    end
+    local function rows(list, one)
+      for n, it in ipairs(list) do
+        ri = ri + 1
+        local b = rowAt(ri)
+        local col = one and 0 or (n - 1) % 2
+        b.k, b.ty = it[1], it[4]
+        local on = rowOn(f, { it[1], it[2], it[4] }, k)
+        b:SetSize(one and 300 or 176, 24) b.dot:Hide()
+        b.box.set(on)
+        b.t:SetText(it[2])
+        if on then b.t:SetTextColor(it[3][1], it[3][2], it[3][3]) else b.t:SetTextColor(MUTED, MUTED, MUTED) end
+        b:ClearAllPoints() b:SetPoint("TOPLEFT", 14 + col * 186, y) b:Show()
+        if one or col == 1 or n == #list then y = y - 26 end
+        order[#order + 1] = { it[1], it[2], it[4] }
+      end
+      y = y - 4
+    end
+    local pg = fpop.page
+    if pg == "chan" then
+      local list, seen = {}, {}
+      local l = GetChannelList and NT.chanList() or {}
+      for i = 1, #l, 3 do
+        local nm = type(l[i + 1]) == "string" and (NT.chanDisp and NT.chanDisp(l[i + 1]) or l[i + 1])
+        local b = nm and chBase(nm)
+        if b then
+          local ck = chKey(b)
+          if not seen[ck] then
+            seen[ck] = true
+            local ci = ChatTypeInfo and ChatTypeInfo["CHANNEL" .. tostring(l[i])]
+            list[#list + 1] = { ck, l[i] .. ". " .. b, ci and { ci.r, ci.g, ci.b } or CHCOL }
+          end
+        end
+      end
+      if #list == 0 then for _, c in ipairs(CHFIX) do list[#list + 1] = { c.k, c.n, CHCOL } end end
+      rows(list, true)
+      fpop.note = fpop.note or fpop:CreateFontString(nil, "OVERLAY")
+      fpop.note:SetFont(STANDARD_TEXT_FONT, 10.5, "") fpop.note:SetTextColor(MUTED, MUTED, MUTED) fpop.note:SetText("이 캐릭이 들어간 채널만 보여요")
+      fpop.note:ClearAllPoints() fpop.note:SetPoint("TOPLEFT", 14, y) fpop.note:Show()
+      y = y - 18
+    elseif pg == "ours" then
+      if fpop.note then fpop.note:Hide() end
+      rows({ { "voice", "디코 음성", KCOL.voice } })
+    else
+      if fpop.note then fpop.note:Hide() end
+      for _, g in ipairs(gs) do
+        if (pg == "chat") == (g.k == "CHAT") then
+          if pg == "etc" then head(g.head) end
+          local list = {}
+          for _, it in ipairs(g.items) do list[#list + 1] = { tyKey(it[1]), it[2], { it[3], it[4], it[5] }, it[1] } end
+          rows(list)
+        end
+      end
+    end
+    fpop.order = order
+    for i = ri + 1, #fpop.rows do fpop.rows[i]:Hide() end
+    for i = hi + 1, #fpop.heads do fpop.heads[i]:Hide() end
+    fpop.del:ClearAllPoints() fpop.del:SetPoint("TOPLEFT", 14, y - 6) fpop.del:SetShown(custom)
+    fpop.dock:ClearAllPoints() fpop.dock:SetPoint("TOPLEFT", custom and 110 or 14, y - 6) fpop.dock:SetShown(UD.of(k) and true or false)
+    fpop.rs:ClearAllPoints() fpop.rs:SetPoint("TOPRIGHT", -14, y - 6)
+    fpop:SetHeight(-y + 34)
+  end
   popFill = function()
     if not fpop then return end
     local k = fpop.key
@@ -757,6 +926,11 @@ do
       local l = NT.chanList()
       for i = 1, #l, 3 do if type(l[i + 1]) == "string" then noteChan(l[i], NT.chanDisp and NT.chanDisp(l[i + 1]) or l[i + 1], true) end end
     end
+    local gs = NT.fcGroups and NT.fcGroups()
+    if gs and #gs > 0 then return popPages(f, k, custom, gs) end
+    fpop:SetWidth(450)
+    if fpop.chips then for _, c in ipairs(fpop.chips) do c:Hide() end end
+    if fpop.note then fpop.note:Hide() end
     local groups = { { "나와 하는 대화", {} }, { "채널 · 하나씩 따로", {} }, { "그 밖", {} } }
     for _, c in ipairs(CATS1) do table.insert(groups[1][2], { c[1], c[2], KCOL[c[1]] }) end
     local seen = {}
@@ -779,32 +953,10 @@ do
       y = y - 18
       for n, it in ipairs(g[2]) do
         ri = ri + 1
-        local b = fpop.rows[ri]
-        if not b then
-          b = CreateFrame("Button", nil, fpop) b:SetSize(132, 24)
-          b.box = flatBox(b) b.box.fill:SetPoint("LEFT", 1, 0)
-          b.t = b:CreateFontString(nil, "OVERLAY") b.t:SetFont(STANDARD_TEXT_FONT, 12, "") b.t:SetPoint("LEFT", b.box.fill, "RIGHT", 8, 0) b.t:SetPoint("RIGHT", -14, 0)
-          b.t:SetJustifyH("LEFT") b.t:SetWordWrap(false)
-          b.dot = b:CreateTexture(nil, "OVERLAY") b.dot:SetTexture(MEDIA .. "hb_disc", "CLAMP", "CLAMP", "TRILINEAR") b.dot:SetSize(8, 8) b.dot:SetPoint("RIGHT", -2, 0)
-          b:SetScript("OnClick", function(self)
-            local tk = fpop.key
-            local ff = filt(tk)
-            ff[self.k] = not tabOn(ff, self.k, tk)
-            for _, c in ipairs(TS().ctabs) do
-              if c.key == tk and c.auto then
-                local nm = ""
-                for _, q in ipairs(fpop.order) do if tabOn(ff, q[1], tk) then nm = q[2] break end end
-                setLabel(tk, nm, true)
-              end
-            end
-            bumpTabs()
-            refill(tk)
-            popFill()
-          end)
-          fpop.rows[ri] = b
-        end
+        local b = rowAt(ri)
         local col = (n - 1) % 3
-        b.k = it[1]
+        b.k, b.ty = it[1], nil
+        b:SetSize(132, 24) b.dot:Show()
         local on = tabOn(f, it[1], k)
         b.box.set(on)
         b.t:SetText(it[2])
@@ -926,7 +1078,7 @@ do
     local cmd, rest = arg:match("^(%S+)%s*(.*)$")
     if not cmd then return end
     if NT.seen then NT.seen() end
-    if cmd == "hi" then if NT.trAck then NT.trAck("hi") end if NT.diagPush and C_Timer then C_Timer.After(2, NT.diagPush) end return end
+    if cmd == "hi" then if NT.s2On then NT.s2On(rest == "s2") end if NT.trAck then NT.trAck("hi") end if NT.diagPush and C_Timer then C_Timer.After(2, NT.diagPush) end return end
     if cmd == "uplace" or cmd == "ulock" or cmd == "undock" or cmd == "lock" or cmd == "nudge" then rest = rest:gsub("(%d)[%a\128-\255]+$", "%1") end
     local c = cfg()
     if cmd == "tell" then

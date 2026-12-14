@@ -1,12 +1,12 @@
 {
- "v": 30604,
+ "v": 30605,
  "ver": "3.06",
  "date": "2026-12-14",
  "files": [
   {
    "p": "app/NangmanTranslator.ps1",
-   "sha256": "856de86fd78bef393511164b76c3a7128a6633dc56d1257a70ea5c8123770162",
-   "size": 741041
+   "sha256": "99f176e8378d15a8ee064cc46f0a82a9e9c0567d16bb35426d378b4ae342b4fb",
+   "size": 741433
   },
   {
    "p": "app/obs.html",
@@ -35,8 +35,8 @@
   },
   {
    "p": "app/ftr/FTR.cs",
-   "sha256": "39b32faffe98823f1eee83f2544a9cd938576609b19a13572051c185810d92f8",
-   "size": 52133
+   "sha256": "bacd01daebaf824c361f79d136a90b9e5b6d04c2fa730892825a7638c8ac534d",
+   "size": 52272
   },
   {
    "p": "app/ftr/FTRVoice.cs",
@@ -75,8 +75,8 @@
   },
   {
    "p": "addon/NangmanTranslator/Chat.lua",
-   "sha256": "06d6e570f45c38e4db80d695cf47a22dfbe08a3179386192527ae502802e9cfe",
-   "size": 164147
+   "sha256": "1c7136e48b7b4f2ed9cf3ba5c6f0da95bf35b1dae4e0e167a5745c7dda2e2608",
+   "size": 171621
   },
   {
    "p": "addon/NangmanTranslator/Core.lua",
@@ -115,8 +115,8 @@
   },
   {
    "p": "addon/NangmanTranslator/Translate.lua",
-   "sha256": "b9b2fbe7aa0c731491d0c95b2127c0f02aa16a607381849979ca410703b66975",
-   "size": 67651
+   "sha256": "e21e15567ba0c5edd08575f7749ca12642a3b0974bb5c2885f19fe675e68759a",
+   "size": 72643
   },
   {
    "p": "addon/NangmanTranslator/Diag.lua",
