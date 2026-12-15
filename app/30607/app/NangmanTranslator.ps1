@@ -7295,7 +7295,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30606
+$APPV = 30607
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -8131,6 +8131,7 @@ $BgOScript = {
     $H.lang = [string]$eng.RecognizerLanguage.LanguageTag + $(if ($en) { '+en' } else { '' })
     $mx = [int][Windows.Media.Ocr.OcrEngine]::MaxImageDimension
     $last = 0; $lastTxt = $null; $rep = $true
+    function LineY($ln) { try { $ys = @($ln.Words | ForEach-Object { $_.BoundingRect.Y }); if ($ys.Count -gt 0 -and $null -ne $ys[0]) { return [double]$ys[0] } } catch {}; return 0.0 }
     while (-not $H.stop) {
       if (-not $en -and $H.enNew -and ([string]$eng.RecognizerLanguage.LanguageTag).StartsWith('ko')) { $H.enNew = $false; try { $en = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage((New-Object Windows.Globalization.Language 'en-US')) } catch {}; if ($en) { $H.lang = [string]$eng.RecognizerLanguage.LanguageTag + '+en' } }
       $r = $H.rect
@@ -8151,9 +8152,9 @@ $BgOScript = {
         $kl = @($t3.Result.Lines)
         if ($en) {
           $et = @(); $ey = @()
-          try { $t4 = $asTask.MakeGenericMethod([Windows.Media.Ocr.OcrResult]).Invoke($null, @($en.RecognizeAsync($t2.Result))); if ($t4.Wait(5000)) { foreach ($l in @($t4.Result.Lines)) { $et += [string]$l.Text; $ey += [double]$(try { $l.Words[0].BoundingRect.Y } catch { 0 }) } } } catch {}
-          $kt = @(); $ky = @(); foreach ($l in $kl) { $kt += [string]$l.Text; $ky += [double]$(try { $l.Words[0].BoundingRect.Y } catch { 0 }) }
-          $lastTxt = [FTRO.Ocr]::Merge([string[]]$kt, [double[]]$ky, [string[]]$et, [double[]]$ey)
+          try { $t4 = $asTask.MakeGenericMethod([Windows.Media.Ocr.OcrResult]).Invoke($null, @($en.RecognizeAsync($t2.Result))); if ($t4.Wait(5000)) { foreach ($l in @($t4.Result.Lines)) { $et += [string]$l.Text; $ey += (LineY $l) } } } catch {}
+          $kt = @(); $ky = @(); foreach ($l in $kl) { $kt += [string]$l.Text; $ky += (LineY $l) }
+          try { $lastTxt = [FTRO.Ocr]::Merge([string[]]$kt, [double[]]$ky, [string[]]$et, [double[]]$ey) } catch { $H.err = [string]$_; $lastTxt = ($kt -join "`n") }
         } else { $lastTxt = (@($kl | ForEach-Object { $_.Text }) -join "`n") }
         $rep = $false
         $H.q.Enqueue($lastTxt)
