@@ -2380,7 +2380,7 @@ do
     local URL = "https://nangman-translator.tistory.com"
     local NEED = 1
     local L = ko and {
-      t1 = "낭만 번역기를 설치해 보세요", d1 = "PC 번역기를 같이 켜면 영어 대화가 한국어로, 내 말은 영어로 번역돼요.", b1 = "설치 안내 열기", b2 = "나중에",
+      t1 = "낭만 번역기를 설치해 보세요", d1 = "PC 번역기를 같이 켜면 영어 대화가 한국어로, 내 말은 다국어로 번역돼요.", b1 = "설치 안내 열기", b2 = "나중에",
       t2 = "설치 안내", d2 = "링크가 선택돼 있어요. Ctrl+C로 복사해서 브라우저에 붙여넣으세요.", s1 = "페이지에서 번역기 받기 · 설치", s2 = "번역기 실행 · 와우는 켜 둔 그대로",
       t3 = "번역기와 연결됐어요", d3 = "이제 대화가 번역돼요. 설정은 대화창 톱니에서 바꿀 수 있어요.",
       t4 = "번역기 업데이트가 필요해요", d4 = "애드온이 더 새 버전이에요. 설치 안내 페이지에서 번역기를 새로 받아 주세요.",
@@ -2430,6 +2430,7 @@ do
       K.e:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
       K.e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
       K.e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+      K.e:SetScript("OnKeyDown", function(self, key) if key == "C" and IsControlKeyDown() then C_Timer.After(0.1, function() self:ClearFocus() end) end end)
       K.s = {}
       for i = 1, 2 do
         local o = CreateFrame("Frame", nil, K) o:SetSize(200, 18)
@@ -2444,7 +2445,7 @@ do
       local W = math.floor(math.max(260, math.min(420, (host and host:GetWidth() or 380) - 20)))
       if host == P then W = math.min(W, 380) end
       K:ClearAllPoints() K:SetWidth(W)
-      if host == P then K:SetPoint("BOTTOMLEFT", P, "TOPLEFT", 10, 8) elseif host then K:SetPoint("BOTTOMLEFT", host, "TOPLEFT", 0, 34) else K:SetPoint("CENTER", UIParent, "CENTER", 0, -120) end
+      if mode == "update" or (mode == "link" and K.from == "update") then K:SetPoint("TOP", UIParent, "TOP", 0, -170) elseif host == P then K:SetPoint("BOTTOMLEFT", P, "TOPLEFT", 10, 8) elseif host then K:SetPoint("BOTTOMLEFT", host, "TOPLEFT", 0, 34) else K:SetPoint("CENTER", UIParent, "CENTER", 0, -120) end
       local m = mode
       local ok, up = m == "ok", m == "update"
       K.t:SetText(ok and L.t3 or up and L.t4 or m == "link" and L.t2 or L.t1)
@@ -2473,6 +2474,12 @@ do
       K:SetHeight(math.floor(y + 13))
     end
     function show(m)
+      if m == "ok" then
+        if K then K:Hide() end
+        mode = nil
+        if RaidNotice_AddMessage and RaidWarningFrame then pcall(RaidNotice_AddMessage, RaidWarningFrame, L.t3, { r = 0.55, g = 0.9, b = 0.55 }, 4) end
+        return
+      end
       if not K then mk() end
       if m ~= "link" then K.from = nil end
       mode = m

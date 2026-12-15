@@ -124,7 +124,18 @@ local function pushS(...)
   if nl then pendBytes = pendBytes:sub(1, nl) .. rec .. pendBytes:sub(nl + 1) else pendBytes = pendBytes .. rec end
 end
 function NT.trAck(sq) pushS("B", sq) end
-do local hf = CreateFrame("Frame") hf:RegisterEvent("PLAYER_ENTERING_WORLD") NT.onEvent(hf, function(_, _, isLogin) if isLogin then C_Timer.After(5, function() pushS("B", "hi") end) end end) end
+do
+  local got
+  local ack = NT.trAck
+  function NT.trAck(sq) if sq == "hi" then got = true end ack(sq) end
+  local hf = CreateFrame("Frame")
+  hf:RegisterEvent("PLAYER_ENTERING_WORLD")
+  NT.onEvent(hf, function(_, _, isLogin)
+    if not isLogin then return end
+    got = nil
+    for _, s in ipairs({ 5, 12, 20, 30, 45 }) do C_Timer.After(s, function() if not got then pushS("B", "hi") end end) end
+  end)
+end
 local pendLow = ""
 T.push = push
 NT.push = push
@@ -654,8 +665,8 @@ end
 SLASH_NTTRANSLATE1 = "/nttr"
 SLASH_NTTRANSLATE2 = "/번역"
 SlashCmdList.NTTRANSLATE = function(arg)
-  if NT.seen then NT.seen() end
   arg = (arg or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if NT.seen and arg ~= "안내" and arg ~= "guide" then NT.seen() end
   if arg:find("^켜기") then arg = "켜기" elseif arg:find("^끄기") then arg = "끄기" end
   if arg == "안내" or arg == "guide" then if NT.instShow then NT.instShow("install") end return end
   if arg == "테스트" or arg == "test" then
@@ -784,7 +795,7 @@ do
 end
 
 do
-  local alive, waited
+  local alive, waited, contact
   function NT.alive() return alive and true or false end
   local hf = CreateFrame("Frame")
   hf:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -792,6 +803,7 @@ do
   function NT.seen()
     local was = alive
     alive = true
+    contact = true
     db().seenT = time()
     if not was and waited then
       waited = nil
@@ -808,12 +820,14 @@ do
   local pf = CreateFrame("Frame")
   pf:RegisterEvent("PLAYER_ENTERING_WORLD")
   NT.onEvent(pf, function(_, _, isLogin, isReload)
-    if not isLogin or isReload then return end
-    C_Timer.After(45, function()
-      if alive then return end
+    if not (isLogin or isReload) then return end
+    contact = nil
+    C_Timer.After(isReload and 15 or 45, function()
+      if contact then return end
+      alive = false
       local d = db()
       if d.on then setOn(false) d.autoOff = true end
-      if not d.seenT then return end
+      if not d.seenT or isReload then return end
       waited = true
       NT.say("번역기가 꺼져 있다면 바탕화면 '낭만타우렌 와우 포에버 번역기'를 켜 주세요")
       if RaidNotice_AddMessage and RaidWarningFrame then
