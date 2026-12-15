@@ -1,0 +1,61 @@
+{
+ "v": 1,
+ "date": "2026-12-15",
+ "files": [
+  {
+   "p": "addon/NangmanTranslator/Buttons.lua",
+   "sha256": "60376db11e63c3a9582b8040bcef45f8f13ce5f918159dd0ece8ec3206e0aaf2",
+   "size": 3797
+  },
+  {
+   "p": "addon/NangmanTranslator/Chat.lua",
+   "sha256": "7b6a94a0327a055f42b76ce9fdb21e6f9d5d1c00e8bbba001064c2ce9df9fef2",
+   "size": 186070
+  },
+  {
+   "p": "addon/NangmanTranslator/Core.lua",
+   "sha256": "7fbea536853eae3c8fac48f448a4b2b852055853030f1edafc4ef3aa01ef0e7f",
+   "size": 7634
+  },
+  {
+   "p": "addon/NangmanTranslator/Diag.lua",
+   "sha256": "119220d6b2e7bab19574a9e1bd06eddd817ae536edca033be1479e7462c0bec9",
+   "size": 12117
+  },
+  {
+   "p": "addon/NangmanTranslator/Feed.lua",
+   "sha256": "8558a699ee599253ffa55f20c6001dd972a226c6186a8f4db58c68097bd04202",
+   "size": 18975
+  },
+  {
+   "p": "addon/NangmanTranslator/LinkNames.lua",
+   "sha256": "8332cbc2b8b6ea3dfda96dc8daa16544fc8f340b2b1f4f512ab100096d8a5aef",
+   "size": 10525
+  },
+  {
+   "p": "addon/NangmanTranslator/LinkNamesData.lua",
+   "sha256": "9d5e0ea0d4dda167c89ca0898b0f3e28e436e2b3a08135ece71b5c0602d43517",
+   "size": 1674230
+  },
+  {
+   "p": "addon/NangmanTranslator/NangmanTranslator.toc",
+   "sha256": "11121676cb084d2f007a867e4f9f9884616a11208e412ebf6bc604b037ff696e",
+   "size": 529
+  },
+  {
+   "p": "addon/NangmanTranslator/NangmanTranslator_Camelot.toc",
+   "sha256": "b08b3b7e8bc766893c2f7af938932f45476e27de5d8539b27bb6c0a519193688",
+   "size": 529
+  },
+  {
+   "p": "addon/NangmanTranslator/NangmanTranslator_Mainline.toc",
+   "sha256": "c59787d7838f9d0a6f1f6229ec694714142f89181f6b0d3fca30cce80daf4d8d",
+   "size": 530
+  },
+  {
+   "p": "addon/NangmanTranslator/Translate.lua",
+   "sha256": "47c34b7ca2ba2c51343fb8d9c4d08976872eb98dda63dbda93c749d627ad00c2",
+   "size": 77671
+  }
+ ]
+}

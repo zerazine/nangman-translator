@@ -163,8 +163,61 @@ function NT.diagPush()
   if ok and code and NT.push then pcall(NT.push, "DG", code) end
 end
 
-local function show()
-  local ok, t = pcall(NT.diag)
+local function sec(v)
+  if issecretvalue and issecretvalue(v) then return "잠김" end
+  if v == nil then return "없음" end
+  return tostring(v)
+end
+
+local function palDiag()
+  local o = { "[낭만 친구 진단]" }
+  local function add(s) o[#o + 1] = s end
+  local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+  add("파티 인원 " .. sec(n) .. " · 레이드 " .. sec(IsInRaid and IsInRaid()))
+  local pre = (IsInRaid and IsInRaid()) and "raid" or "party"
+  for i = 1, math.min(5, math.max(n, 4)) do
+    local u = pre .. i
+    if UnitExists(u) then
+      local ok1, nm, rl = pcall(UnitName, u)
+      local ok2, _, cf = pcall(UnitClass, u)
+      local ok3, lv = pcall(UnitLevel, u)
+      local ok4, g = pcall(UnitGUID, u)
+      local line = u .. " 이름=" .. sec(ok1 and nm) .. " 서버=" .. sec(ok1 and rl) .. " 직업=" .. sec(ok2 and cf) .. " 레벨=" .. sec(ok3 and lv) .. " GUID=" .. ((ok4 and g and not (issecretvalue and issecretvalue(g))) and "있음" or sec(ok4 and g))
+      if ok4 and g and C_FriendList and C_FriendList.IsFriend then local okf, f = pcall(C_FriendList.IsFriend, g) line = line .. " 친구=" .. sec(okf and f) end
+      if ok4 and g and GetPlayerInfoByGUID then local okp, c2, _, r2 = pcall(GetPlayerInfoByGUID, g) line = line .. " GUID직업=" .. sec(okp and c2) end
+      add(line)
+    end
+  end
+  if C_FriendList and C_FriendList.GetNumFriends then
+    local ok, nf = pcall(C_FriendList.GetNumFriends)
+    add("친구 수=" .. sec(ok and nf))
+    if ok and type(nf) == "number" and nf > 0 and C_FriendList.GetFriendInfoByIndex then
+      for i = 1, math.min(nf, 3) do
+        local okf, fi = pcall(C_FriendList.GetFriendInfoByIndex, i)
+        if okf and type(fi) == "table" then add("친구" .. i .. " 이름=" .. sec(fi.name) .. " 레벨=" .. sec(fi.level) .. " 직업=" .. sec(fi.className) .. " 접속=" .. sec(fi.connected) .. " GUID=" .. (fi.guid and "있음" or "없음")) else add("친구" .. i .. " 정보 못 읽음") end
+      end
+    end
+  else add("C_FriendList 없음") end
+  local okI, iname, itype, diff, dname, maxp, _, _, iid = pcall(GetInstanceInfo)
+  add("지금 장소=" .. sec(okI and iname) .. " 종류=" .. sec(okI and itype) .. " 번호=" .. sec(okI and iid))
+  local okZ, z = pcall(GetRealZoneText)
+  local okS, sz = pcall(GetSubZoneText)
+  add("지역=" .. sec(okZ and z) .. " 세부=" .. sec(okS and sz))
+  if C_Map and C_Map.GetBestMapForUnit then
+    for _, u in ipairs({ "player", pre .. "1" }) do
+      if UnitExists(u) then
+        local okm, mid = pcall(C_Map.GetBestMapForUnit, u)
+        local mn = "-"
+        if okm and type(mid) == "number" and C_Map.GetMapInfo then local oki, mi = pcall(C_Map.GetMapInfo, mid) if oki and type(mi) == "table" then mn = sec(mi.name) end end
+        add(u .. " 지도=" .. sec(okm and mid) .. " " .. mn)
+      end
+    end
+  else add("C_Map 없음") end
+  return table.concat(o, "\n")
+end
+
+local function show(fn)
+  local ok, t = pcall(fn or NT.diag)
   if not ok then t = "[낭만 진단] 점검 중 오류: " .. tostring(t) end
   local w = _G.NangmanDiagWin
   if not w then
@@ -179,8 +232,11 @@ local function show()
     tinsert(UISpecialFrames, "NangmanDiagWin")
   end
   w.eb:SetText(t) w:Show() w.eb:SetFocus() w.eb:HighlightText()
-  NT.diagPush()
+  if not fn then NT.diagPush() end
 end
+
+SLASH_NTPAL1 = "/ntpal"
+SlashCmdList.NTPAL = function() show(palDiag) end
 
 SLASH_NTDIAG1 = "/낭만진단"
 SLASH_NTDIAG2 = "/ntdiag"

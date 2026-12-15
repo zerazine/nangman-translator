@@ -187,12 +187,13 @@ NT.chanDisp = chanDisp
 local function hexOf(r, g, b) return string.format("%02x%02x%02x", math.floor((r or 1) * 255 + 0.5), math.floor((g or 1) * 255 + 0.5), math.floor((b or 1) * 255 + 0.5)) end
 NT.hexOf = hexOf
 local function classHex(guid)
-  if not guid or guid == "" or secret(guid) or not GetPlayerInfoByGUID then return "" end
-  local ok, _, cls = pcall(GetPlayerInfoByGUID, guid)
-  if not ok or not cls then return "" end
+  if not guid or guid == "" or secret(guid) or not GetPlayerInfoByGUID then return "", "" end
+  local ok, _, cls, _, _, sx = pcall(GetPlayerInfoByGUID, guid)
+  if not ok or not cls then return "", "" end
+  if sx == nil or secret(sx) then sx = "" end
   local c = (CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[cls]) or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[cls])
-  if not c then return "" end
-  return hexOf(c.r, c.g, c.b)
+  if not c then return "", tostring(sx) end
+  return hexOf(c.r, c.g, c.b), tostring(sx)
 end
 NT.classHex = classHex
 local myName = UnitName("player")
@@ -269,10 +270,12 @@ local function onChatEv(_, ev, msg, sender, lang, chanStr, target, flags, zoneId
   local col = ChatTypeInfo and ChatTypeInfo[t == "CHANNEL" and ("CHANNEL" .. tostring(chanIdx or "")) or t]
   if not col and ChatTypeInfo then col = ChatTypeInfo[t] end
   lineNo = lineNo + 1
-  local f = { "C", t, cnum, cname, sender or "", classHex(guid), col and hexOf(col.r, col.g, col.b) or "ffffff", msg or "", me, 0, lineNo }
-  ((me ~= 1 and (t == "CHANNEL" or t == "SAY" or t == "YELL" or t == "EMOTE")) and pushMid or push)(f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], SID, "0")
+  local hx, sx = classHex(guid)
+  if me == 1 then sx = "" end
+  local f = { "C", t, cnum, cname, sender or "", hx, col and hexOf(col.r, col.g, col.b) or "ffffff", msg or "", me, 0, lineNo }
+  ((me ~= 1 and (t == "CHANNEL" or t == "SAY" or t == "YELL" or t == "EMOTE")) and pushMid or push)(f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], SID, "0", sx)
   remember(f)
-  if t ~= "CHANNEL" then C_Timer.After(1.2, function() pushMid(f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], SID, "2") end) end
+  if t ~= "CHANNEL" then C_Timer.After(1.2, function() pushMid(f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], SID, "2", sx) end) end
 end
 local function pkv(...) return select("#", ...), { ... } end
 NT.onEvent(evf, function(self, ev, ...)
@@ -401,7 +404,7 @@ function NT.tyOf(text)
 end
 function NT.s2On(on)
   T.s2 = on and true or false
-  if T.s2 then pcall(s2Reg) pcall(filtCat) end
+  if T.s2 then pcall(s2Reg) pcall(filtCat) if NT.palRoster then C_Timer.After(1, NT.palRoster) end end
 end
 local function catFor(text, now)
   local c, ty, hit = "", "", false
@@ -489,7 +492,8 @@ local function applyHide()
 end
 
 local function info()
-  local name, realm = UnitFullName and UnitFullName("player")
+  local name, realm
+  if UnitFullName then name, realm = UnitFullName("player") end
   if not name then name = UnitName("player") end
   if not realm or realm == "" then realm = GetRealmName and GetRealmName() or "" end
   local _, cls = UnitClass("player")
@@ -525,7 +529,7 @@ local function geo()
   local sh = (UIParent:GetTop() or 768) * UIParent:GetEffectiveScale() * ph / 768
   local L, Tp = p:GetLeft() * s, sh - p:GetTop() * s
   local lk = (NT.chatCfg and NT.chatCfg().locked) and "1" or "0"
-  local g = string.format("%d\t%d\t%d\t%d\t%.4f\t%s", math.floor(L + 0.5), math.floor(Tp + 0.5), math.floor(p:GetWidth() * s + 0.5), math.floor(p:GetHeight() * s + 0.5), s, lk)
+  local g = string.format("%d\t%d\t%d\t%d\t%.4f\t%s\t%.0f", math.floor(L + 0.5), math.floor(Tp + 0.5), math.floor(p:GetWidth() * s + 0.5), math.floor(p:GetHeight() * s + 0.5), s, lk, NT.chatCfg and NT.chatCfg().gseq or 0)
   if g ~= lastGeo then lastGeo = g push("G", g) end
   local ug = NT.undockGeo and NT.undockGeo() or ""
   if ug ~= T.lastUG then T.lastUG = ug push("Z", ug) end
@@ -653,6 +657,7 @@ SlashCmdList.NTTRANSLATE = function(arg)
   if NT.seen then NT.seen() end
   arg = (arg or ""):gsub("^%s+", ""):gsub("%s+$", "")
   if arg:find("^켜기") then arg = "켜기" elseif arg:find("^끄기") then arg = "끄기" end
+  if arg == "안내" or arg == "guide" then if NT.instShow then NT.instShow("install") end return end
   if arg == "테스트" or arg == "test" then
     local d = db()
     if not d.on then NT.setTranslate(true) end
@@ -697,6 +702,65 @@ function NT.setScreenH(h)
 end
 
 do
+  local rf, sent, due, near = CreateFrame("Frame"), {}, false, {}
+  local function mapOf(u)
+    if not (C_Map and C_Map.GetBestMapForUnit) then return nil end
+    local ok, id = pcall(C_Map.GetBestMapForUnit, u)
+    if ok and type(id) == "number" and not secret(id) then return id end
+  end
+  local function roster()
+    due = false
+    if not T.s2 or not (IsInGroup and IsInGroup()) then wipe(near) return end
+    local inI, it = IsInInstance()
+    local dun, zone, myMap = "", "", nil
+    if inI and (it == "party" or it == "raid") then local ok, nm = pcall(GetInstanceInfo) if ok and type(nm) == "string" and not secret(nm) then dun = nm end
+    elseif not inI then
+      local ok, z = pcall(GetRealZoneText)
+      if ok and type(z) == "string" and not secret(z) then zone = z end
+      myMap = mapOf("player")
+    end
+    local pre = IsInRaid() and "raid" or "party"
+    for i = 1, GetNumGroupMembers() do
+      local u = pre .. i
+      if UnitExists(u) and not UnitIsUnit(u, "player") and UnitIsPlayer(u) then
+        local nm, rl = UnitName(u)
+        local lv = UnitLevel(u)
+        if type(nm) == "string" and not secret(nm) and nm ~= "" and nm ~= UNKNOWNOBJECT then
+          if type(rl) == "string" and rl ~= "" and not secret(rl) then nm = nm .. "-" .. rl end
+          if secret(lv) or type(lv) ~= "number" then lv = 0 end
+          local inst = dun
+          if inst == "" then
+            local z = (zone ~= "" and myMap and mapOf(u) == myMap) and zone or nil
+            local w = near[nm]
+            if z and not (w and w.z == z) then near[nm] = { z = z, t = GetTime() } elseif not z then near[nm] = nil end
+            if z and GetTime() - near[nm].t >= 300 then inst = z end
+          end
+          local k = nm .. "|" .. lv .. "|" .. inst
+          if sent[nm] ~= k then sent[nm] = k push("PM", nm, lv, classHex(UnitGUID(u)), inst) end
+        end
+      end
+    end
+  end
+  NT.palRoster = function() wipe(sent) pcall(roster) end
+  C_Timer.NewTicker(60, function() if T.s2 and IsInGroup and IsInGroup() then pcall(roster) end end)
+  for _, e in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "UNIT_LEVEL" }) do pcall(rf.RegisterEvent, rf, e) end
+  pcall(rf.RegisterEvent, rf, "CHAT_MSG_WHISPER")
+  NT.onEvent(rf, function(_, ev, _, sender, _, _, _, _, _, _, _, _, _, guid)
+    if ev == "CHAT_MSG_WHISPER" then
+      if not T.s2 or type(guid) ~= "string" or secret(guid) or not (C_FriendList and C_FriendList.IsFriend) then return end
+      local ok, fr = pcall(C_FriendList.IsFriend, guid)
+      if ok and fr == true and type(sender) == "string" and not secret(sender) then
+        local lv = 0
+        if C_FriendList.GetFriendInfo then local okf, fi = pcall(C_FriendList.GetFriendInfo, (sender:match("^[^-]+"))) if okf and type(fi) == "table" and type(fi.level) == "number" and not secret(fi.level) then lv = fi.level end end
+        push("PF", sender, lv)
+      end
+      return
+    end
+    if not due then due = true C_Timer.After(2, function() pcall(roster) end) end
+  end)
+end
+
+do
   local jf = CreateFrame("Frame")
   jf:RegisterEvent("GROUP_JOINED") jf:RegisterEvent("GROUP_LEFT") jf:RegisterEvent("PLAYER_ENTERING_WORLD")
   NT.onEvent(jf, function(_, ev)
@@ -733,6 +797,7 @@ do
       waited = nil
       if RaidNotice_AddMessage and RaidWarningFrame then pcall(RaidNotice_AddMessage, RaidWarningFrame, "번역기 연결됨 · 번역을 시작합니다", { r = 0.55, g = 0.9, b = 0.55 }, 3) end
     end
+    if NT.instSeen then NT.instSeen() end
     if not was and NT.chatSettingsRefresh then C_Timer.After(0, NT.chatSettingsRefresh) end
     local d = db()
     if d.autoOff then
@@ -748,12 +813,54 @@ do
       if alive then return end
       local d = db()
       if d.on then setOn(false) d.autoOff = true end
+      if not d.seenT then return end
       waited = true
       NT.say("번역기가 꺼져 있다면 바탕화면 '낭만타우렌 와우 포에버 번역기'를 켜 주세요")
       if RaidNotice_AddMessage and RaidWarningFrame then
         pcall(RaidNotice_AddMessage, RaidWarningFrame, "번역기 연결을 기다리는 중이에요", { r = 1, g = 0.82, b = 0.4 })
       end
     end)
+  end)
+end
+
+do
+  local last
+  local function qnow()
+    local t = ""
+    local ok, n = pcall(GetNumQuestWatches)
+    if ok and n and n > 0 and GetQuestIndexForWatch then
+      local ok2, idx = pcall(GetQuestIndexForWatch, 1)
+      if ok2 and idx then local ok3, ti = pcall(GetQuestLogTitle, idx) if ok3 and type(ti) == "string" and not NT.secret(ti) then t = ti end end
+    end
+    local z = GetRealZoneText and GetRealZoneText() or ""
+    if type(z) ~= "string" or NT.secret(z) then z = "" end
+    if t == "" and GetNumQuestLogEntries then
+      local okn, num = pcall(GetNumQuestLogEntries)
+      local head, first = nil, nil
+      for i = 1, (okn and num or 0) do
+        local okt, ti, _, _, isHeader = pcall(GetQuestLogTitle, i)
+        if okt and type(ti) == "string" and not NT.secret(ti) then
+          if isHeader then head = ti
+          else
+            first = first or ti
+            if head == z then t = ti break end
+          end
+        end
+      end
+      if t == "" and first then t = first end
+    end
+    local s = t .. "\t" .. z
+    if s == last then return end
+    last = s
+    push("Q", t, z)
+  end
+  function NT.qReset() last = nil pcall(qnow) end
+  local qf, pend = CreateFrame("Frame"), nil
+  for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "QUEST_WATCH_LIST_CHANGED", "QUEST_WATCH_UPDATE", "QUEST_LOG_UPDATE", "ZONE_CHANGED_NEW_AREA" }) do pcall(qf.RegisterEvent, qf, e) end
+  NT.onEvent(qf, function()
+    if pend then return end
+    pend = true
+    C_Timer.After(1, function() pend = nil pcall(qnow) end)
   end)
 end
 

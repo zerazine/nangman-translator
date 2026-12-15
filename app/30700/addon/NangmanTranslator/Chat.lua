@@ -146,6 +146,7 @@ do
   local P
   local frames, active = {}, "all"
   local medals, tabBtns = {}, {}
+  local fitTabs, tabMoreDot
   local TABS = {
     { key = "all", name = "전체" },
     { key = "party", name = "파티 · 공대 · 인던" },
@@ -589,6 +590,7 @@ do
       if on then md.unread = nil md.glow:Hide() if md.spin then md.spin:Hide() end end
       md.glow:SetShown(not on and md.unread and true or false)
     end
+    if fitTabs then fitTabs() end
     if frames[key] then frames[key]:ResetAllFadeTimes() end
   end
   local function route(text, r, g, b, quiet)
@@ -608,7 +610,7 @@ do
     for _, tb in ipairs(allTabs and allTabs() or TABS) do
       if shows(filt(tb.key), key, tb.key, ty) and frames[tb.key] then
         pcall(frames[tb.key].AddMessage, frames[tb.key], text, r, g, b)
-        if not quiet and tb.key ~= "all" and not (UD.isAct and UD.isAct(tb.key)) then for _, md in ipairs(medals) do if md.key == tb.key then md.unread = true md.glow:Show() end end end
+        if not quiet and tb.key ~= "all" and not (UD.isAct and UD.isAct(tb.key)) then for _, md in ipairs(medals) do if md.key == tb.key then md.unread = true md.glow:Show() end end if tabMoreDot then tabMoreDot() end end
       end
     end
   end
@@ -1078,7 +1080,7 @@ do
     local cmd, rest = arg:match("^(%S+)%s*(.*)$")
     if not cmd then return end
     if NT.seen then NT.seen() end
-    if cmd == "hi" then if NT.s2On then NT.s2On(rest == "s2") end if NT.trAck then NT.trAck("hi") end if NT.diagPush and C_Timer then C_Timer.After(2, NT.diagPush) end return end
+    if cmd == "hi" then if NT.s2On then NT.s2On(rest:match("^s2") and true or false) end if NT.engVer then NT.engVer(tonumber(rest:match("p(%d+)")) or 0) end if NT.trAck then NT.trAck("hi") end if NT.qReset then NT.qReset() end if NT.diagPush and C_Timer then C_Timer.After(2, NT.diagPush) end return end
     if cmd == "uplace" or cmd == "ulock" or cmd == "undock" or cmd == "lock" or cmd == "nudge" then rest = rest:gsub("(%d)[%a\128-\255]+$", "%1") end
     local c = cfg()
     if cmd == "tell" then
@@ -1159,7 +1161,7 @@ do
       c.keep = (rest == "1")
     elseif cmd == "font" then
       local n = tonumber(rest) if n then c.font = math.max(10, math.min(20, math.floor(n + 0.5))) applyFont() if NT.infoNow then NT.infoNow() end end
-    elseif cmd == "nudge" and P and (NT.trOn() or NT.chatDual()) then
+    elseif cmd == "nudge" and P then
       local dx, dy, dw, dh = rest:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%S+)$")
       dx, dy, dw, dh = tonumber(dx) or 0, tonumber(dy) or 0, tonumber(dw) or 0, tonumber(dh) or 0
       local l, b = P:GetLeft(), P:GetBottom()
@@ -1171,9 +1173,10 @@ do
         c.w, c.h = w, h
         place()
       end
-    elseif cmd == "place" and P and (NT.trOn() or NT.chatDual()) then
-      local x, y, w, h = rest:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%S+)$")
+    elseif cmd == "place" and P then
+      local x, y, w, h, sq = rest:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s*(%S*)$")
       x, y, w, h = tonumber(x), tonumber(y), tonumber(w), tonumber(h)
+      if tonumber(sq) then c.gseq = math.max(c.gseq or 0, tonumber(sq)) end
       if x and y and w and h then
         local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
         w = math.max(240, math.min(sw, w)) h = math.max(120, math.min(sh, h))
@@ -1182,12 +1185,15 @@ do
         place()
       end
     elseif cmd == "lock" then
-      c.locked = (rest == "1")
+      local lv, sq = rest:match("^(%S+)%s*(%S*)$")
+      c.locked = (lv == "1")
+      if tonumber(sq) then c.gseq = math.max(c.gseq or 0, tonumber(sq)) end
       if P and P.lockPaint then P.lockPaint() end
     elseif cmd == "uplace" and P then
-      local id, x, y, w, h = rest:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)$")
+      local id, x, y, w, h, sq = rest:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s*(%S*)$")
       local uw = id and UD.get(id)
       x, y, w, h = tonumber(x), tonumber(y), tonumber(w), tonumber(h)
+      if uw and tonumber(sq) then uw.gseq = math.max(uw.gseq or 0, tonumber(sq)) end
       if uw and x and y and w and h then
         local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
         w = math.max(180, math.min(sw, w)) h = math.max(90, math.min(sh, h))
@@ -1196,8 +1202,9 @@ do
         UD.place(uw)
       end
     elseif cmd == "ulock" then
-      local id, v = rest:match("^(%S+)%s+(%S+)$")
+      local id, v, sq = rest:match("^(%S+)%s+(%S+)%s*(%S*)$")
       local uw = id and UD.get(id)
+      if uw and tonumber(sq) then uw.gseq = math.max(uw.gseq or 0, tonumber(sq)) end
       if uw and (v == "1") ~= (uw.locked and true or false) then UD.lock(id) end
     elseif cmd == "utab" and P then
       if tabBtns[rest] then selTab(rest) end
@@ -1508,7 +1515,25 @@ do
       o.l:ClearAllPoints() o.s:ClearAllPoints() o.s:SetText("")
       return o
     end
-    local fontOpen = false
+    local fontOpen, openSec = false, nil
+    local function secRow(key, title, summary, can)
+      local o = get("secrow", function()
+        local b = box(CreateFrame("Button", nil, C), 6) b.t = fs(b, 13.5) b.t:SetPoint("LEFT", 12, 0) b.s = fs(b, 10.5)
+        b.ar = b:CreateTexture(nil, "OVERLAY") b.ar:SetTexture(MEDIA .. "tri_down", "CLAMP", "CLAMP", "TRILINEAR") b.ar:SetSize(7, 7)
+        return b
+      end)
+      local open = can and openSec == key
+      y = y + 8
+      o:SetPoint("TOPLEFT", C, "TOPLEFT", 0, -y) o:SetSize(SXW, 34) o:SetAlpha(can and 1 or 0.38) o:EnableMouse(can and true or false)
+      o.bg({ 1, 1, 1 }, open and 6 / 255 or 12 / 255)
+      o.t:SetFont(fontFile(), 13.5, "") o.t:SetText(title) col(o.t, open and SX.gold or SX.cream)
+      o.ar:ClearAllPoints() o.ar:SetVertexColor(SX.sub[1], SX.sub[2], SX.sub[3])
+      if open then o.ar:SetRotation(0) o.ar:SetPoint("LEFT", o.t, "RIGHT", 8, 0) else o.ar:SetRotation(math.pi / 2) o.ar:SetPoint("RIGHT", -12, 0) end
+      o.s:SetFont(fontFile(), 10.5, "") o.s:SetText(open and "" or (summary or "")) col(o.s, SX.mut) o.s:ClearAllPoints() o.s:SetPoint("RIGHT", o.ar, "LEFT", -8, 0)
+      act(o, function() openSec = open and "" or key end)
+      y = y + 34 + 2
+      return open
+    end
     local FNM = { maple = "메이플스토리", wow = "이사만루체", bing = "빙그레", malgun = "맑은 고딕", pret = "프리텐다드", war = "워헤이븐" }
     local function faceFile(k) local fc = FACES[k] if fc then local path = MEDIA .. fc[1] .. ".ttf" if fontReady(path) then return path end end return STANDARD_TEXT_FONT end
     local function setUI(kind, v)
@@ -1542,230 +1567,244 @@ do
         y = 24
       end
       local st, alive = trState(), trAlive()
-      head("번역")
       local trOnNow = NT.trOn()
-      if not (alive and trOnNow) then local n = text(alive and "번역이 꺼져 있어요 · 번역을 켜면 바꿀 수 있어요" or "PC 번역기를 켜면 바꿀 수 있어요", 10.5, { 0.851, 0.718, 0.478 }, 2, -2) y = y + n:GetHeight() + 4 dim = 0.38 end
+      local trDim = not (alive and trOnNow)
+      if openSec == nil then openSec = trDim and "ui" or "tr" end
+      if trDim then local n = text(alive and "번역이 꺼져 있어요 · 흐린 항목은 번역을 켜면 바꿀 수 있어요" or "흐린 항목은 PC 번역기를 켜면 바꿀 수 있어요", 10.5, { 0.851, 0.718, 0.478 }, 2, 6) y = y + n:GetHeight() + 12 else y = y + 8 end
       local cw = (SXW + 8) / 2 - 8
       local sws = {
-        { "번역 표시", (st.o ~= false), function() st.o = not (st.o ~= false) toPC("origoff", "", (st.o ~= false) and "1" or "0") end, function(on) return on and "원문과 함께 보기" or "번역된 글만 보기" end },
+        { "번역 표시", (st.o ~= false), function() st.o = not (st.o ~= false) toPC("origoff", "", (st.o ~= false) and "1" or "0") end, function(on) return on and "원문과 함께 보기" or "번역된 글만 보기" end, nil, trDim },
       }
-      if st.vok then sws[#sws + 1] = { "디스코드 음성 번역", st.v and true or false, function() st.v = not st.v toPC("voice", "", st.v and "1" or "0") end, function() return (st.vs or "") .. " · 켜면 일반·파티·공대·귓말만 번역" end } end
-      sws[#sws + 1] = { "내 이름 부르면 강조", (st.c ~= false), function() st.c = not (st.c ~= false) toPC("calloff", "", (st.c ~= false) and "1" or "0") end, function(on) return on and "주황색 · 가운데에도 띄움" or "강조 안 함" end }
-      sws[#sws + 1] = { "영어 표현 학습", (st.e ~= false), function() st.e = not (st.e ~= false) toPC("engoff", "", (st.e ~= false) and "1" or "0") end, function() return "카드 보기" end, function() toPC("engshow", "", "1") end }
+      if st.vok then sws[#sws + 1] = { "디스코드 음성 번역", st.v and true or false, function() st.v = not st.v toPC("voice", "", st.v and "1" or "0") end, function() return (st.vs or "") .. " · 켜면 일반·파티·공대·귓말만 번역" end, nil, trDim } end
+      sws[#sws + 1] = { "내 이름 부르면 강조", (st.c ~= false), function() st.c = not (st.c ~= false) toPC("calloff", "", (st.c ~= false) and "1" or "0") end, function(on) return on and "주황색 · 가운데에도 띄움" or "강조 안 함" end, nil, not alive }
+      sws[#sws + 1] = { "영어 표현 학습", (st.e ~= false), function() st.e = not (st.e ~= false) toPC("engoff", "", (st.e ~= false) and "1" or "0") end, function() return "카드 보기" end, function() toPC("engshow", "", "1") end, trDim }
       sws[#sws + 1] = { "집중 대화창", (NT.feedEnabled and NT.feedEnabled() or false), function() local D = NT.db() D.partyFeedOn = not (D.partyFeedOn == true) if not D.partyFeedOn and NT.feedClear then pcall(NT.feedClear) end feedChanged() end, function() return "인던 · 레이드 · 전장 모드" end }
       for i, it in ipairs(sws) do
         local ci = (i - 1) % 2
+        dim = it[6] and 0.38 or nil
         local o = switch(ci * (cw + 8), cw, it[1], it[4](it[2]), it[2], it[3])
         if not o.lk then o.lk = CreateFrame("Button", nil, o) end
         if not o.lkA then o.lkA = o:CreateTexture(nil, "OVERLAY") o.lkA:SetTexture(MEDIA .. "tri_down", "CLAMP", "CLAMP", "TRILINEAR") o.lkA:SetSize(6, 6) o.lkA:SetRotation(math.pi / 2) end
-        if it[5] then
+        if it[5] and not dim then
           col(o.s, SX.gold) o.lk:SetFrameLevel(o:GetFrameLevel() + 5) o.lk:ClearAllPoints() o.lk:SetPoint("TOPLEFT", o.s, "TOPLEFT", -2, 2)
           o.lk:SetSize(o.s:GetStringWidth() + 16, o.s:GetStringHeight() + 4) o.lk:SetScript("OnClick", it[5]) o.lk:Show()
           o.lkA:ClearAllPoints() o.lkA:SetPoint("LEFT", o.s, "LEFT", o.s:GetStringWidth() + 4, 0) o.lkA:SetVertexColor(SX.gold[1], SX.gold[2], SX.gold[3]) o.lkA:Show()
         else o.lk:Hide() o.lkA:Hide() end
         if ci == 1 or i == #sws then y = y + 38 + 8 end
       end
+      dim = nil
       y = y - 8
-      head("대화창 기본설정")
-      seg({ { false, "낭만 대화창" }, { true, "와우 기본 대화창 같이 쓰기", new = true } }, c.dual and true or false, function(v) setUI("dual", v) end)
-      head("번역할 대화", "모든 탭 공통", false)
-      local tl = {}
-      local trv = type(st.tr) == "table" and st.tr or {}
+      local trN, trv0 = 0, type(st.tr) == "table" and st.tr or {}
       for _, k in ipairs(TRK) do
-        if k == "otherch" and type(st.och) == "table" and #st.och > 0 then
-          for _, oc in ipairs(st.och) do
-            local num = GetChannelName and select(1, GetChannelName(oc.n)) or 0
-            if secret(num) then num = 0 end
-            tl[#tl + 1] = { label = ((num and num > 0) and (num .. ". ") or "") .. oc.n, color = hxc(TRC.otherch), on = oc.on, f = function() oc.on = not oc.on toPC("trch", "och:" .. string.lower(oc.n), oc.on and "1" or "0") end }
-          end
-        else
-          tl[#tl + 1] = { label = TRN[k], color = hxc(TRC[k]), on = trv[k] and true or false, f = function() trv[k] = not trv[k] st.tr = trv toPC("tr", k, trv[k] and "1" or "0") end }
-        end
+        if k == "otherch" and type(st.och) == "table" and #st.och > 0 then for _, oc in ipairs(st.och) do if oc.on then trN = trN + 1 end end
+        elseif trv0[k] then trN = trN + 1 end
       end
-      chips(tl)
-      do
-        local dsv = dim dim = nil
-        y = y + 14
-        local fon = NT.feedEnabled and NT.feedEnabled() or false
-        local card = get("card", function()
-          local f = box(CreateFrame("Frame", nil, C), 8)
-          edge(f, 8, { 0.431, 0.353, 0.208, 1 })
-          f.lb = f:CreateTexture(nil, "BORDER") f.lb:SetColorTexture(0.431, 0.353, 0.208, 1) f.lb:SetWidth(2) f.lb:SetPoint("TOPLEFT", 1, -4) f.lb:SetPoint("BOTTOMLEFT", 1, 4)
-          f.hd = CreateFrame("Button", nil, f) f.hd:SetPoint("TOPLEFT", 12, -10) f.hd:SetPoint("TOPRIGHT", -12, -10) f.hd:SetHeight(30)
-          f.t = fs(f.hd, 13.5) f.t:SetPoint("TOPLEFT", 0, 0) f.s = fs(f.hd, 10) f.s:SetPoint("TOPLEFT", f.t, "BOTTOMLEFT", 0, -2)
-          return f
-        end)
-        card.bg({ 0.878, 0.725, 0.353 }, 13 / 255)
-        card:SetPoint("TOPLEFT", C, "TOPLEFT", 0, -y) card:SetWidth(SXW)
-        card.t:SetFont(fontFile(), 13.5, "") card.t:SetText("집중 대화창") col(card.t, SX.gold)
-        card.s:SetFont(fontFile(), 10, "") card.s:SetText(fon and "화면 가운데(캐릭터 머리 위)에 대화와 번역을 크게 · 전장 · 인던 · 레이드에서도 여기서 번역" or "켜 두면 전장 · 인던 · 레이드에서도 이 창으로 번역을 볼 수 있어요") col(card.s, { 0.749, 0.682, 0.525 })
-        local tg = toggle(card.hd, fon) tg:ClearAllPoints() tg:SetPoint("RIGHT", 0, 0)
-        card.hd:SetScript("OnClick", function()
-          local D = NT.db() D.partyFeedOn = not (D.partyFeedOn == true)
-          if not D.partyFeedOn and NT.feedClear then pcall(NT.feedClear) end
-          feedChanged()
-          rebuild()
-        end)
-        local y0 = y
-        y = y + 10 + 30 + 4
-        if fon then
-          local function sub(str, top) y = y + (top or 8) local o = text(str, 10.5, SX.mut, 14) y = y + o:GetHeight() + 4 end
-          local save = SXW
-          SXW = save - 24
-          local cx0 = 12
-          sub("띄울 대화 (모든 탭 공통)", 2)
-          local cl = {}
-          for _, it in ipairs({ { "party", "파티", "aaaaff" }, { "raid", "공격대", "ff7f00" }, { "inst", "인던", "aad4ff" }, { "guild", "길드", "40ff40" }, { "whisper", "귓말", "ff80ff" }, { "say", "일반 · 외침", "ffffff" } }) do
-            cl[#cl + 1] = { label = it[2], color = hxc(it[3]), on = c.center[it[1]] and true or false, f = function() c.center[it[1]] = not c.center[it[1]] end }
-          end
-          if st.vok then cl[#cl + 1] = { label = "디스코드 음성", color = hxc("ffe9b8"), on = (st.vc ~= false), f = function() st.vc = not (st.vc ~= false) toPC("vcen", "", (st.vc ~= false) and "1" or "0") end } end
-          local before = used.chip or 0
-          chips(cl)
-          for i = before + 1, used.chip do local o = pools.chip[i] local p, rel, rp, x0, y1 = o:GetPoint(1) o:ClearAllPoints() o:SetPoint(p, rel, rp, x0 + cx0, y1) end
-          sub("채널")
-          local jl = joinedBases()
-          if #jl == 0 then local o = text("게임에서 채널 목록을 받으면 나와요", 11, SX.mut, 14) y = y + o:GetHeight() + 6
+      local trSum = trDim and "집중 대화창 설정은 바로 바꿀 수 있어요" or ("번역 " .. trN .. "곳 · 보내기 " .. (st.g and "외부 API" or "자체 번역"))
+      if secRow("tr", "번역 설정", trSum, true) then
+        dim = trDim and 0.38 or nil
+        head("번역할 대화", "모든 탭 공통", false)
+        local tl = {}
+        local trv = type(st.tr) == "table" and st.tr or {}
+        for _, k in ipairs(TRK) do
+          if k == "otherch" and type(st.och) == "table" and #st.och > 0 then
+            for _, oc in ipairs(st.och) do
+              local num = GetChannelName and select(1, GetChannelName(oc.n)) or 0
+              if secret(num) then num = 0 end
+              tl[#tl + 1] = { label = ((num and num > 0) and (num .. ". ") or "") .. oc.n, color = hxc(TRC.otherch), on = oc.on, f = function() oc.on = not oc.on toPC("trch", "och:" .. string.lower(oc.n), oc.on and "1" or "0") end }
+            end
           else
-            local chl = {}
-            local chOn = c.center.channel and true or false
-            for _, j in ipairs(jl) do chl[#chl + 1] = { label = j.n .. ". " .. j.b, color = hxc("ffc0c0"), on = chOn and centerChOn(j.b) and true or false, f = function() toggleChOff(j.b) end } end
-            before = used.chip or 0
-            chips(chl)
-            for i = before + 1, used.chip do local o = pools.chip[i] local p, rel, rp, x0, y1 = o:GetPoint(1) o:ClearAllPoints() o:SetPoint(p, rel, rp, x0 + cx0, y1) end
+            tl[#tl + 1] = { label = TRN[k], color = hxc(TRC[k]), on = trv[k] and true or false, f = function() trv[k] = not trv[k] st.tr = trv toPC("tr", k, trv[k] and "1" or "0") end }
           end
-          SXW = save
-          y = y + 4
-          local ab = get("adj", function()
-            local b = box(CreateFrame("Frame", nil, C), 6) b.l = fs(b, 12.5) b.l:SetPoint("BOTTOMLEFT", b, "LEFT", 12, 1) b.s = fs(b, 9.5) b.s:SetPoint("TOPLEFT", b, "LEFT", 12, -1)
-            b.btn = box(CreateFrame("Button", nil, b), 4) b.btn:SetSize(70, 22) b.btn:SetPoint("RIGHT", -8, 0) b.btn.l = fs(b.btn, 11.5) b.btn.l:SetPoint("CENTER", 0, 0)
-            return b
-          end)
-          ab:SetPoint("TOPLEFT", C, "TOPLEFT", 12, -y) ab:SetSize(SXW - 24, 38) ab.bg({ 1, 1, 1 }, 10 / 255)
-          ab.l:SetFont(fontFile(), 12.5, "") ab.l:SetText("위치 · 크기 · 줄 수 · 글자 · 사라짐") col(ab.l, SX.cream)
-          ab.s:SetFont(fontFile(), 9.5, "") ab.s:SetText("글자 " .. tostring(c.cfont or 13) .. " · 조절하기를 누르면 끌어서 옮기고 크기를 바꿔요") col(ab.s, SX.mut)
-          ab.btn.l:SetFont(fontFile(), 11.5, "") ab.btn.l:SetText("조절하기") col(ab.btn.l, SX.dark) ab.btn.bg({ COPPER[1], COPPER[2], COPPER[3] }, 230 / 255)
-          ab.btn:SetWidth(math.floor(ab.btn.l:GetStringWidth() + 24.5))
-          ab.btn:SetScript("OnClick", function() s:Hide() if NT.feedMove and not (NT.feedMoving and NT.feedMoving()) then pcall(NT.feedMove) end end)
-          y = y + 38 + 12
-        else
-          y = y + 6
         end
-        card:SetHeight(y - y0)
-        dim = dsv
-      end
-      y = y - 6
-      head("보내기 번역", "받기는 늘 자체 번역", false)
-      do
-        local o = rowBox(44)
-        local gon = st.g and true or false
-        local tg = toggle(o, gon) tg:ClearAllPoints() tg:SetPoint("RIGHT", -12, 0)
-        o.l:SetFont(fontFile(), 12.5, "") o.l:SetText("제미나이 번역 (선택)") col(o.l, gon and SX.cream or SX.sub) o.l:SetPoint("BOTTOMLEFT", o, "LEFT", 12, 1)
-        o.s:SetFont(fontFile(), 9.5, "") o.s:SetText(st.k and "GEMINI API 사용 시 보내는 번역 품질이 향상될 수 있습니다 · 키는 PC 설정에서" or "키 입력은 PC 번역기 설정에서 해 주세요") col(o.s, SX.mut) o.s:SetPoint("TOPLEFT", o, "LEFT", 12, -1)
-        local hit = get("gemhit", function() local b = CreateFrame("Button", nil, C) return b end)
-        hit:SetPoint("TOPLEFT", o, "TOPLEFT") hit:SetPoint("BOTTOMRIGHT", o, "BOTTOMRIGHT") hit:EnableMouse(not dim)
-        act(hit, function() st.g = not st.g toPC("sendeng", "", st.g and "2" or "1") end)
-        y = y + 44
+        chips(tl)
+        do
+          local dsv = dim dim = nil
+          y = y + 14
+          local fon = NT.feedEnabled and NT.feedEnabled() or false
+          local card = get("card", function()
+            local f = box(CreateFrame("Frame", nil, C), 8)
+            edge(f, 8, { 0.431, 0.353, 0.208, 1 })
+            f.lb = f:CreateTexture(nil, "BORDER") f.lb:SetColorTexture(0.431, 0.353, 0.208, 1) f.lb:SetWidth(2) f.lb:SetPoint("TOPLEFT", 1, -4) f.lb:SetPoint("BOTTOMLEFT", 1, 4)
+            f.hd = CreateFrame("Button", nil, f) f.hd:SetPoint("TOPLEFT", 12, -10) f.hd:SetPoint("TOPRIGHT", -12, -10) f.hd:SetHeight(30)
+            f.t = fs(f.hd, 13.5) f.t:SetPoint("TOPLEFT", 0, 0) f.s = fs(f.hd, 10) f.s:SetPoint("TOPLEFT", f.t, "BOTTOMLEFT", 0, -2)
+            return f
+          end)
+          card.bg({ 0.878, 0.725, 0.353 }, 13 / 255)
+          card:SetPoint("TOPLEFT", C, "TOPLEFT", 0, -y) card:SetWidth(SXW)
+          card.t:SetFont(fontFile(), 13.5, "") card.t:SetText("집중 대화창") col(card.t, SX.gold)
+          card.s:SetFont(fontFile(), 10, "") card.s:SetText(fon and "화면 가운데(캐릭터 머리 위)에 대화와 번역을 크게 · 전장 · 인던 · 레이드에서도 여기서 번역" or "켜 두면 전장 · 인던 · 레이드에서도 이 창으로 번역을 볼 수 있어요") col(card.s, { 0.749, 0.682, 0.525 })
+          local tg = toggle(card.hd, fon) tg:ClearAllPoints() tg:SetPoint("RIGHT", 0, 0)
+          card.hd:SetScript("OnClick", function()
+            local D = NT.db() D.partyFeedOn = not (D.partyFeedOn == true)
+            if not D.partyFeedOn and NT.feedClear then pcall(NT.feedClear) end
+            feedChanged()
+            rebuild()
+          end)
+          local y0 = y
+          y = y + 10 + 30 + 4
+          if fon then
+            local function sub(str, top) y = y + (top or 8) local o = text(str, 10.5, SX.mut, 14) y = y + o:GetHeight() + 4 end
+            local save = SXW
+            SXW = save - 24
+            local cx0 = 12
+            sub("띄울 대화 (모든 탭 공통)", 2)
+            local cl = {}
+            for _, it in ipairs({ { "party", "파티", "aaaaff" }, { "raid", "공격대", "ff7f00" }, { "inst", "인던", "aad4ff" }, { "guild", "길드", "40ff40" }, { "whisper", "귓말", "ff80ff" }, { "say", "일반 · 외침", "ffffff" } }) do
+              cl[#cl + 1] = { label = it[2], color = hxc(it[3]), on = c.center[it[1]] and true or false, f = function() c.center[it[1]] = not c.center[it[1]] end }
+            end
+            if st.vok then cl[#cl + 1] = { label = "디스코드 음성", color = hxc("ffe9b8"), on = (st.vc ~= false), f = function() st.vc = not (st.vc ~= false) toPC("vcen", "", (st.vc ~= false) and "1" or "0") end } end
+            local before = used.chip or 0
+            chips(cl)
+            for i = before + 1, used.chip do local o = pools.chip[i] local p, rel, rp, x0, y1 = o:GetPoint(1) o:ClearAllPoints() o:SetPoint(p, rel, rp, x0 + cx0, y1) end
+            sub("채널")
+            local jl = joinedBases()
+            if #jl == 0 then local o = text("게임에서 채널 목록을 받으면 나와요", 11, SX.mut, 14) y = y + o:GetHeight() + 6
+            else
+              local chl = {}
+              local chOn = c.center.channel and true or false
+              for _, j in ipairs(jl) do chl[#chl + 1] = { label = j.n .. ". " .. j.b, color = hxc("ffc0c0"), on = chOn and centerChOn(j.b) and true or false, f = function() toggleChOff(j.b) end } end
+              before = used.chip or 0
+              chips(chl)
+              for i = before + 1, used.chip do local o = pools.chip[i] local p, rel, rp, x0, y1 = o:GetPoint(1) o:ClearAllPoints() o:SetPoint(p, rel, rp, x0 + cx0, y1) end
+            end
+            SXW = save
+            y = y + 4
+            local ab = get("adj", function()
+              local b = box(CreateFrame("Frame", nil, C), 6) b.l = fs(b, 12.5) b.l:SetPoint("BOTTOMLEFT", b, "LEFT", 12, 1) b.s = fs(b, 9.5) b.s:SetPoint("TOPLEFT", b, "LEFT", 12, -1)
+              b.btn = box(CreateFrame("Button", nil, b), 4) b.btn:SetSize(70, 22) b.btn:SetPoint("RIGHT", -8, 0) b.btn.l = fs(b.btn, 11.5) b.btn.l:SetPoint("CENTER", 0, 0)
+              return b
+            end)
+            ab:SetPoint("TOPLEFT", C, "TOPLEFT", 12, -y) ab:SetSize(SXW - 24, 38) ab.bg({ 1, 1, 1 }, 10 / 255)
+            ab.l:SetFont(fontFile(), 12.5, "") ab.l:SetText("위치 · 크기 · 줄 수 · 글자 · 사라짐") col(ab.l, SX.cream)
+            ab.s:SetFont(fontFile(), 9.5, "") ab.s:SetText("글자 " .. tostring(c.cfont or 13) .. " · 조절하기를 누르면 끌어서 옮기고 크기를 바꿔요") col(ab.s, SX.mut)
+            ab.btn.l:SetFont(fontFile(), 11.5, "") ab.btn.l:SetText("조절하기") col(ab.btn.l, SX.dark) ab.btn.bg({ COPPER[1], COPPER[2], COPPER[3] }, 230 / 255)
+            ab.btn:SetWidth(math.floor(ab.btn.l:GetStringWidth() + 24.5))
+            ab.btn:SetScript("OnClick", function() s:Hide() if NT.feedMove and not (NT.feedMoving and NT.feedMoving()) then pcall(NT.feedMove) end end)
+            y = y + 38 + 12
+          else
+            y = y + 6
+          end
+          card:SetHeight(y - y0)
+          dim = dsv
+        end
+        y = y - 6
+        head("보내기 번역", "받기는 늘 자체 번역", false)
+        do
+          local o = rowBox(44)
+          local gon = st.g and true or false
+          local tg = toggle(o, gon) tg:ClearAllPoints() tg:SetPoint("RIGHT", -12, 0)
+          o.l:SetFont(fontFile(), 12.5, "") o.l:SetText("외부 API 번역 (선택)") col(o.l, gon and SX.cream or SX.sub) o.l:SetPoint("BOTTOMLEFT", o, "LEFT", 12, 1)
+          o.s:SetFont(fontFile(), 9.5, "") o.s:SetText(st.k and "보내기 번역 품질이 좋아져요 · 키는 PC 설정에서" or "키 입력은 PC 번역기 설정에서 해 주세요") col(o.s, SX.mut) o.s:SetPoint("TOPLEFT", o, "LEFT", 12, -1)
+          local hit = get("gemhit", function() local b = CreateFrame("Button", nil, C) return b end)
+          hit:SetPoint("TOPLEFT", o, "TOPLEFT") hit:SetPoint("BOTTOMRIGHT", o, "BOTTOMRIGHT") hit:EnableMouse(not dim)
+          act(hit, function() st.g = not st.g toPC("sendeng", "", st.g and "2" or "1") end)
+          y = y + 44
+        end
       end
       dim = nil
-      head("대화창 세부설정")
-      do
-        local o = rowBox(38, 10)
-        o.l:SetFont(fontFile(), 12.5, "") o.l:SetText("글자") col(o.l, SX.cream) o.l:SetPoint("LEFT", 12, 0)
-        local px = SXW - 8 - 26
-        key(px, "+", function() setUI("fz", math.min(20, c.font + 1)) end)
-        local v = text(tostring(c.font), 13, SX.gold, 0, 0, UIFONT) v.t:SetWidth(30) v.t:SetJustifyH("CENTER") v:SetWidth(30) v:ClearAllPoints() v:SetPoint("TOPLEFT", C, "TOPLEFT", px - 30, -(y + 19 - v:GetHeight() / 2))
-        key(px - 30 - 26, "−", function() setUI("fz", math.max(10, c.font - 1)) end)
-        local cur = c.face or "maple"
-        local function drop(label, file, w, x, open)
-          local b = get("dropbtn", function() local b = box(CreateFrame("Button", nil, C), 4) b.ar = b:CreateTexture(nil, "OVERLAY") b.ar:SetTexture(MEDIA .. "tri_down", "CLAMP", "CLAMP", "TRILINEAR") b.ar:SetSize(7, 7) b.ar:SetPoint("RIGHT", -8, 0) b.l = fs(b, 11.5) b.l:SetPoint("LEFT", 10, 0) b.l:SetPoint("RIGHT", b.ar, "LEFT", -4, 0) b.l:SetJustifyH("LEFT") return b end)
-          b.l:SetFont(file, 11.5, "") b.l:SetText(label) col(b.l, SX.gold) b.ar:SetVertexColor(SX.gold[1], SX.gold[2], SX.gold[3])
-          if fontOpen == open then b.ar:SetTexCoord(0, 1, 1, 0) b.bg({ COPPER[1], COPPER[2], COPPER[3] }, 56 / 255) else b.ar:SetTexCoord(0, 1, 0, 1) b.bg({ 1, 1, 1 }, 31 / 255) end
-          b:SetSize(w, 24) b:SetPoint("TOPLEFT", C, "TOPLEFT", x, -(y + 7)) b:SetAlpha(dim or 1)
-          act(b, function() if fontOpen == open then fontOpen = false else fontOpen = open end end)
-        end
-        local function dropList(items, w, x, f)
-          local top = y + 4
-          local h = #items * 28 + 6
-          local bg = get("dropbg", function() return box(CreateFrame("Frame", nil, C), 6) end)
-          bg:SetFrameLevel(C:GetFrameLevel() + 30) bg:EnableMouse(true)
-          bg:SetPoint("TOPLEFT", C, "TOPLEFT", x, -top) bg:SetSize(w, h) bg.bg({ 0.094, 0.086, 0.078 }, 0.97)
-          for i, it in ipairs(items) do
-            local o = get("dropitem", function() local b = box(CreateFrame("Button", nil, C), 4) b.l = fs(b, 12) b.l:SetPoint("LEFT", 9, 0) return b end)
-            o:SetFrameLevel(C:GetFrameLevel() + 31)
-            o:SetPoint("TOPLEFT", C, "TOPLEFT", x + 3, -(top + 3 + (i - 1) * 28)) o:SetSize(w - 6, 28)
-            if it[4] then o.bg({ COPPER[1], COPPER[2], COPPER[3] }, 230 / 255) else o.bg({ 1, 1, 1 }, 0) end
-            o.l:SetFont(it[3], 12, "") o.l:SetText(it[2]) col(o.l, it[4] and SX.dark or SX.seg)
-            act(o, function() fontOpen = false f(it[1]) end)
+      local uiSum = (FNM[c.face or "maple"] or "메이플스토리") .. " " .. tostring(c.font) .. " · 배경 " .. math.floor((c.bg or 0) * 100 + 0.5) .. "% · " .. (({ [15] = "15초", [30] = "30초", [60] = "1분", [120] = "2분", [0] = "안 사라짐" })[c.fade or 60] or "")
+      if secRow("ui", "대화창 설정", uiSum, true) then
+        do y = y + 4 local bl = text("기본 대화창", 12.5, SX.cream, 2) y = y + bl:GetHeight() + 6 end
+        seg({ { false, "낭만 대화창" }, { true, "와우 기본 대화창 같이 쓰기", new = true } }, c.dual and true or false, function(v) setUI("dual", v) end)
+        do
+          local o = rowBox(38, 10)
+          o.l:SetFont(fontFile(), 12.5, "") o.l:SetText("글자") col(o.l, SX.cream) o.l:SetPoint("LEFT", 12, 0)
+          local px = SXW - 8 - 26
+          key(px, "+", function() setUI("fz", math.min(20, c.font + 1)) end)
+          local v = text(tostring(c.font), 13, SX.gold, 0, 0, UIFONT) v.t:SetWidth(30) v.t:SetJustifyH("CENTER") v:SetWidth(30) v:ClearAllPoints() v:SetPoint("TOPLEFT", C, "TOPLEFT", px - 30, -(y + 19 - v:GetHeight() / 2))
+          key(px - 30 - 26, "−", function() setUI("fz", math.max(10, c.font - 1)) end)
+          local cur = c.face or "maple"
+          local function drop(label, file, w, x, open)
+            local b = get("dropbtn", function() local b = box(CreateFrame("Button", nil, C), 4) b.ar = b:CreateTexture(nil, "OVERLAY") b.ar:SetTexture(MEDIA .. "tri_down", "CLAMP", "CLAMP", "TRILINEAR") b.ar:SetSize(7, 7) b.ar:SetPoint("RIGHT", -8, 0) b.l = fs(b, 11.5) b.l:SetPoint("LEFT", 10, 0) b.l:SetPoint("RIGHT", b.ar, "LEFT", -4, 0) b.l:SetJustifyH("LEFT") return b end)
+            b.l:SetFont(file, 11.5, "") b.l:SetText(label) col(b.l, SX.gold) b.ar:SetVertexColor(SX.gold[1], SX.gold[2], SX.gold[3])
+            if fontOpen == open then b.ar:SetTexCoord(0, 1, 1, 0) b.bg({ COPPER[1], COPPER[2], COPPER[3] }, 56 / 255) else b.ar:SetTexCoord(0, 1, 0, 1) b.bg({ 1, 1, 1 }, 31 / 255) end
+            b:SetSize(w, 24) b:SetPoint("TOPLEFT", C, "TOPLEFT", x, -(y + 7)) b:SetAlpha(dim or 1)
+            act(b, function() if fontOpen == open then fontOpen = false else fontOpen = open end end)
+          end
+          local function dropList(items, w, x, f)
+            local top = y + 4
+            local h = #items * 28 + 6
+            local bg = get("dropbg", function() return box(CreateFrame("Frame", nil, C), 6) end)
+            bg:SetFrameLevel(C:GetFrameLevel() + 30) bg:EnableMouse(true)
+            bg:SetPoint("TOPLEFT", C, "TOPLEFT", x, -top) bg:SetSize(w, h) bg.bg({ 0.094, 0.086, 0.078 }, 0.97)
+            for i, it in ipairs(items) do
+              local o = get("dropitem", function() local b = box(CreateFrame("Button", nil, C), 4) b.l = fs(b, 12) b.l:SetPoint("LEFT", 9, 0) return b end)
+              o:SetFrameLevel(C:GetFrameLevel() + 31)
+              o:SetPoint("TOPLEFT", C, "TOPLEFT", x + 3, -(top + 3 + (i - 1) * 28)) o:SetSize(w - 6, 28)
+              if it[4] then o.bg({ COPPER[1], COPPER[2], COPPER[3] }, 230 / 255) else o.bg({ 1, 1, 1 }, 0) end
+              o.l:SetFont(it[3], 12, "") o.l:SetText(it[2]) col(o.l, it[4] and SX.dark or SX.seg)
+              act(o, function() fontOpen = false f(it[1]) end)
+            end
+          end
+          local FW, WW = 112, 64
+          local wx = px - 30 - 26 - 10 - WW
+          local fx = wx - 10 - FW
+          drop(FNM[cur] or "메이플스토리", faceFile(cur), FW, fx, "font")
+          drop(c.thin and "얇게" or "보통", fontFile(), WW, wx, "wt")
+          y = y + 38
+          if fontOpen == "font" then
+            local fl = {}
+            for _, k in ipairs({ "maple", "wow", "bing", "malgun", "pret", "war" }) do fl[#fl + 1] = { k, FNM[k], faceFile(k), k == cur } end
+            dropList(fl, FW, fx, function(k) setUI("face", k) end)
+          elseif fontOpen == "wt" then
+            dropList({ { false, "보통", fontFile(), not c.thin }, { true, "얇게", fontFile(), c.thin and true or false } }, WW, wx, function(v) setUI("thin", v) end)
           end
         end
-        local FW, WW = 112, 64
-        local wx = px - 30 - 26 - 10 - WW
-        local fx = wx - 10 - FW
-        drop(FNM[cur] or "메이플스토리", faceFile(cur), FW, fx, "font")
-        drop(c.thin and "얇게" or "보통", fontFile(), WW, wx, "wt")
-        y = y + 38
-        if fontOpen == "font" then
-          local fl = {}
-          for _, k in ipairs({ "maple", "wow", "bing", "malgun", "pret", "war" }) do fl[#fl + 1] = { k, FNM[k], faceFile(k), k == cur } end
-          dropList(fl, FW, fx, function(k) setUI("face", k) end)
-        elseif fontOpen == "wt" then
-          dropList({ { false, "보통", fontFile(), not c.thin }, { true, "얇게", fontFile(), c.thin and true or false } }, WW, wx, function(v) setUI("thin", v) end)
+        do
+          y = y + 12
+          local l = text("배경 진하기", 12.5, SX.cream, 2) local v = text(string.format("%d%%", math.floor(c.bg * 100 + 0.5)), 12, SX.gold, 0)
+          v.t:SetWidth(SXW - 2) v.t:SetJustifyH("RIGHT")
+          y = y + l:GetHeight() + 4
+          local sl = get("slider", function()
+            local f = CreateFrame("Button", nil, C)
+            f.tk = f:CreateTexture(nil, "BACKGROUND") f.tk:SetColorTexture(1, 1, 1, 38 / 255) f.tk:SetHeight(4) f.tk:SetPoint("LEFT") f.tk:SetPoint("RIGHT")
+            f.fl = f:CreateTexture(nil, "ARTWORK") f.fl:SetColorTexture(COPPER[1], COPPER[2], COPPER[3], 1) f.fl:SetHeight(4) f.fl:SetPoint("LEFT")
+            f.kn = f:CreateTexture(nil, "OVERLAY") f.kn:SetTexture(MEDIA .. "hb_disc", "CLAMP", "CLAMP", "TRILINEAR") f.kn:SetSize(14, 14) f.kn:SetVertexColor(SX.gold[1], SX.gold[2], SX.gold[3], 1)
+            function f.show(v01) local W = SXW - 4 f.fl:SetWidth(math.max(0.01, v01 * W)) f.kn:ClearAllPoints() f.kn:SetPoint("LEFT", math.max(0, v01 * W - 7), 0) if f.lab then f.lab.t:SetText(string.format("%d%%", math.floor(v01 * 100 + 0.5))) end end
+            local function at() local x = GetCursorPosition() / f:GetEffectiveScale() local v01 = math.floor(math.max(0, math.min(1, (x - f:GetLeft()) / (SXW - 4))) * 20 + 0.5) / 20 return v01 end
+            f:SetScript("OnMouseDown", function(self) self.drag = true local v01 = at() cfg().bg = v01 applyBg() self.show(v01) end)
+            NT.onUpdate(f, function(self) if self.drag then if not IsMouseButtonDown("LeftButton") then self.drag = nil setUI("bg", cfg().bg) else local v01 = at() if v01 ~= cfg().bg then cfg().bg = v01 applyBg() self.show(v01) end end end end)
+            return f
+          end)
+          sl.lab = v
+          sl:SetPoint("TOPLEFT", C, "TOPLEFT", 0, -y) sl:SetSize(SXW, 22) sl.show(c.bg)
+          y = y + 24
         end
-      end
-      do
-        y = y + 12
-        local l = text("배경 진하기", 12.5, SX.cream, 2) local v = text(string.format("%d%%", math.floor(c.bg * 100 + 0.5)), 12, SX.gold, 0)
-        v.t:SetWidth(SXW - 2) v.t:SetJustifyH("RIGHT")
-        y = y + l:GetHeight() + 4
-        local sl = get("slider", function()
-          local f = CreateFrame("Button", nil, C)
-          f.tk = f:CreateTexture(nil, "BACKGROUND") f.tk:SetColorTexture(1, 1, 1, 38 / 255) f.tk:SetHeight(4) f.tk:SetPoint("LEFT") f.tk:SetPoint("RIGHT")
-          f.fl = f:CreateTexture(nil, "ARTWORK") f.fl:SetColorTexture(COPPER[1], COPPER[2], COPPER[3], 1) f.fl:SetHeight(4) f.fl:SetPoint("LEFT")
-          f.kn = f:CreateTexture(nil, "OVERLAY") f.kn:SetTexture(MEDIA .. "hb_disc", "CLAMP", "CLAMP", "TRILINEAR") f.kn:SetSize(14, 14) f.kn:SetVertexColor(SX.gold[1], SX.gold[2], SX.gold[3], 1)
-          function f.show(v01) local W = SXW - 4 f.fl:SetWidth(math.max(0.01, v01 * W)) f.kn:ClearAllPoints() f.kn:SetPoint("LEFT", math.max(0, v01 * W - 7), 0) if f.lab then f.lab.t:SetText(string.format("%d%%", math.floor(v01 * 100 + 0.5))) end end
-          local function at() local x = GetCursorPosition() / f:GetEffectiveScale() local v01 = math.floor(math.max(0, math.min(1, (x - f:GetLeft()) / (SXW - 4))) * 20 + 0.5) / 20 return v01 end
-          f:SetScript("OnMouseDown", function(self) self.drag = true local v01 = at() cfg().bg = v01 applyBg() self.show(v01) end)
-          NT.onUpdate(f, function(self) if self.drag then if not IsMouseButtonDown("LeftButton") then self.drag = nil setUI("bg", cfg().bg) else local v01 = at() if v01 ~= cfg().bg then cfg().bg = v01 applyBg() self.show(v01) end end end end)
-          return f
-        end)
-        sl.lab = v
-        sl:SetPoint("TOPLEFT", C, "TOPLEFT", 0, -y) sl:SetSize(SXW, 22) sl.show(c.bg)
-        y = y + 24
-      end
-      local function lbl(str) y = y + 10 local o = text(str, 12.5, SX.cream, 2) y = y + o:GetHeight() + 6 end
-      lbl("글 사라짐")
-      local fv = c.fade or 60
-      seg({ { 15, "15초" }, { 30, "30초" }, { 60, "1분" }, { 120, "2분" }, { 0, "안 사라짐" } }, fv, function(v) setUI("fade", v) end)
-      lbl("대화창 인터페이스")
-      seg({ { false, "가만히 두면 투명" }, { true, "항상 보이기" } }, c.keep and true or false, function(v) setUI("keep", v) end)
-      lbl("번역 끈 동안 대화창")
-      seg({ { false, "낭만 대화창" }, { true, "와우 기본 대화창" } }, c.native and true or false, function(v) setUI("native", v) end)
-      do
-        y = y + 10
-        local function link(x, str, c0, f)
-          local o = get("link", function() local b = CreateFrame("Button", nil, C) b.l = fs(b, 11.5) b.l:SetPoint("LEFT", 0, 0) return b end)
-          o.l:SetFont(fontFile(), 11.5, "") o.l:SetText(str) col(o.l, c0)
-          local w = math.floor(o.l:GetStringWidth() + 0.5) o:SetSize(w, 18) o:SetPoint("TOPLEFT", C, "TOPLEFT", x, -y)
-          o:SetScript("OnClick", f)
-          return x + w + 14
+        local function lbl(str) y = y + 10 local o = text(str, 12.5, SX.cream, 2) y = y + o:GetHeight() + 6 end
+        lbl("글 사라짐")
+        local fv = c.fade or 60
+        seg({ { 15, "15초" }, { 30, "30초" }, { 60, "1분" }, { 120, "2분" }, { 0, "안 사라짐" } }, fv, function(v) setUI("fade", v) end)
+        lbl("대화창 인터페이스")
+        seg({ { false, "가만히 두면 투명" }, { true, "항상 보이기" } }, c.keep and true or false, function(v) setUI("keep", v) end)
+        lbl("번역 끈 동안 대화창")
+        seg({ { false, "낭만 대화창" }, { true, "와우 기본 대화창" } }, c.native and true or false, function(v) setUI("native", v) end)
+        do
+          y = y + 10
+          local function link(x, str, c0, f)
+            local o = get("link", function() local b = CreateFrame("Button", nil, C) b.l = fs(b, 11.5) b.l:SetPoint("LEFT", 0, 0) return b end)
+            o.l:SetFont(fontFile(), 11.5, "") o.l:SetText(str) col(o.l, c0)
+            local w = math.floor(o.l:GetStringWidth() + 0.5) o:SetSize(w, 18) o:SetPoint("TOPLEFT", C, "TOPLEFT", x, -y)
+            o:SetScript("OnClick", f)
+            return x + w + 14
+          end
+          local x = link(0, "사용법", SX.gold, function()
+            s:Hide()
+            for _, ln in ipairs({ "── 대화창 사용법 ──", "· Enter = 입력 · Tab = 보낼 곳 바꾸기 · Esc = 입력 취소", "· 탭 오른쪽 클릭 = 그 탭에 보일 대화 고르기 · 탭 끌기 = 따로 떼기", "· Ctrl + 오른쪽 클릭 = 창 위치 잠금·풀기" }) do DEFAULT_CHAT_FRAME:AddMessage("|cffe3c39a" .. ln .. "|r") end
+          end)
+          x = link(x, "대화창 위치·크기 처음대로", { 0.878, 0.541, 0.439 }, function() local c1 = cfg() c1.pos, c1.w, c1.h = nil, nil, nil place() end)
+          local pm = NT.feedMoving and NT.feedMoving()
+          link(x, pm and "파티 대화 옮기기 끝" or "파티 대화 옮기기", SX.gold, function()
+            local on = NT.feedMove and NT.feedMove()
+            if UIErrorsFrame then UIErrorsFrame:AddMessage(on and "파티 대화 옮기기 · 끌어서 이동 · 오른쪽 아래 끌기 = 크기 · 다 옮기면 다시 누르기" or "파티 대화 위치 잠금", 1, 0.84, 0.42) end
+            rebuild()
+          end)
+          y = y + 18 + 10
+          local sp = get("sep", function() local f = CreateFrame("Frame", nil, C) f.t = f:CreateTexture(nil, "ARTWORK") f.t:SetColorTexture(1, 1, 1, 20 / 255) f.t:SetPoint("LEFT", -15, 0) f.t:SetPoint("RIGHT", 15, 0) f.t:SetHeight(1) return f end)
+          sp:SetPoint("TOPLEFT", C, "TOPLEFT", 0, -y) sp:SetSize(SXW, 1)
+          y = y + 7
+          local i3 = text("탭 오른쪽 클릭: 그 탭에 보일 대화 · Ctrl + 오른쪽 클릭: 창 위치 잠금·풀기", 9.5, SX.mut, 0)
+          y = y + i3:GetHeight()
         end
-        local x = link(0, "사용법", SX.gold, function()
-          s:Hide()
-          for _, ln in ipairs({ "── 대화창 사용법 ──", "· Enter = 입력 · Tab = 보낼 곳 바꾸기 · Esc = 입력 취소", "· 탭 오른쪽 클릭 = 그 탭에 보일 대화 고르기 · 탭 끌기 = 따로 떼기", "· Ctrl + 오른쪽 클릭 = 창 위치 잠금·풀기" }) do DEFAULT_CHAT_FRAME:AddMessage("|cffe3c39a" .. ln .. "|r") end
-        end)
-        x = link(x, "대화창 위치·크기 처음대로", { 0.878, 0.541, 0.439 }, function() local c1 = cfg() c1.pos, c1.w, c1.h = nil, nil, nil place() end)
-        local pm = NT.feedMoving and NT.feedMoving()
-        link(x, pm and "파티 대화 옮기기 끝" or "파티 대화 옮기기", SX.gold, function()
-          local on = NT.feedMove and NT.feedMove()
-          if UIErrorsFrame then UIErrorsFrame:AddMessage(on and "파티 대화 옮기기 · 끌어서 이동 · 오른쪽 아래 끌기 = 크기 · 다 옮기면 다시 누르기" or "파티 대화 위치 잠금", 1, 0.84, 0.42) end
-          rebuild()
-        end)
-        y = y + 18 + 10
-        local sp = get("sep", function() local f = CreateFrame("Frame", nil, C) f.t = f:CreateTexture(nil, "ARTWORK") f.t:SetColorTexture(1, 1, 1, 20 / 255) f.t:SetPoint("LEFT", -15, 0) f.t:SetPoint("RIGHT", 15, 0) f.t:SetHeight(1) return f end)
-        sp:SetPoint("TOPLEFT", C, "TOPLEFT", 0, -y) sp:SetSize(SXW, 1)
-        y = y + 7
-        local i3 = text("탭 오른쪽 클릭: 그 탭에 보일 대화 · Ctrl + 오른쪽 클릭: 창 위치 잠금·풀기", 9.5, SX.mut, 0)
-        y = y + i3:GetHeight()
       end
       C:SetHeight(y) SC:SetHeight(y)
       local maxH = math.floor(UIParent:GetHeight() * 0.86)
@@ -1775,7 +1814,7 @@ do
     s.rebuild = rebuild
     s:SetScript("OnShow", function(self)
       self:SetFrameStrata("TOOLTIP") self:SetFrameLevel(50) self:Raise()
-      fontOpen = false
+      fontOpen = false openSec = nil
       sf:SetVerticalScroll(0)
       rebuild()
     end)
@@ -1819,11 +1858,15 @@ do
     m:SetScript("OnMouseUp", lockClick)
     m:Hide()
     frames[key] = m
+    pcall(applyFont) pcall(applyFade)
     return m
   end
   local function addTab()
     local t = TS()
-    if #t.ctabs >= 4 then return end
+    if #t.ctabs >= 5 then
+      if plusBtn then GameTooltip:SetOwner(plusBtn, "ANCHOR_BOTTOM") GameTooltip:AddLine("탭은 최대 5개까지 만들 수 있어요", 1, 0.84, 0.42) GameTooltip:Show() end
+      return
+    end
     local i = 1
     local used = {} for _, c in ipairs(t.ctabs) do used[c.key] = true end
     while used["c" .. i] do i = i + 1 end
@@ -1852,6 +1895,106 @@ do
     md:RegisterForDrag("LeftButton") md:SetScript("OnDragStart", function(self) UD.tabDragStart(self) end) md:SetScript("OnDragStop", function(self) UD.tabDragStop(self) end)
     tabBtns[tb.key] = md
     return md
+  end
+  local moreBtn, morePop
+  local tabHid = {}
+  tabMoreDot = function()
+    if not moreBtn then return end
+    local any = false
+    for _, md in ipairs(tabHid) do if md.unread then any = true end end
+    moreBtn.dot:SetShown(any)
+  end
+  local function moreOpen()
+    if #tabHid == 0 then return end
+    if not morePop then
+      morePop = CreateFrame("Frame", nil, UIParent) morePop:SetFrameStrata("DIALOG") morePop:EnableMouse(true) morePop:SetClampedToScreen(true)
+      for _, x in ipairs(plate(morePop, "BACKGROUND", 6, R_ALL)) do x:SetVertexColor(0.075, 0.069, 0.063, 0.96) end
+      edge(morePop, 6, EDGEC)
+      morePop.rows = {}
+    end
+    for _, r in ipairs(morePop.rows) do r:Hide() end
+    for i, md in ipairs(tabHid) do
+      local r = morePop.rows[i]
+      if not r then
+        r = CreateFrame("Button", nil, morePop) r:SetSize(130, 24)
+        r.hl = r:CreateTexture(nil, "BACKGROUND") r.hl:SetAllPoints() r.hl:SetColorTexture(COPPER[1], COPPER[2], COPPER[3], 0.19) r.hl:Hide()
+        r.t = r:CreateFontString(nil, "OVERLAY") r.t:SetFont(UIFONT, 11.5, "") r.t:SetPoint("LEFT", 10, 0)
+        r.d = r:CreateTexture(nil, "OVERLAY") r.d:SetTexture(MEDIA .. "hb_disc", "CLAMP", "CLAMP", "TRILINEAR") r.d:SetSize(6, 6) r.d:SetPoint("RIGHT", -9, 0) r.d:SetVertexColor(DOT[1], DOT[2], DOT[3], 1)
+        r:SetScript("OnEnter", function(self) self.hl:Show() self.t:SetTextColor(TABON[1], TABON[2], TABON[3]) end)
+        r:SetScript("OnLeave", function(self) self.hl:Hide() self.t:SetTextColor(TABOFF[1], TABOFF[2], TABOFF[3]) end)
+        r:SetScript("OnClick", function(self) morePop:Hide() selTab(self.key) end)
+        morePop.rows[i] = r
+      end
+      r.key = md.key r.t:SetText(md.t:GetText() or "") r.t:SetTextColor(TABOFF[1], TABOFF[2], TABOFF[3]) r.hl:Hide()
+      r.d:SetShown(md.unread and true or false)
+      r:ClearAllPoints() r:SetPoint("TOPLEFT", morePop, "TOPLEFT", 3, -3 - (i - 1) * 24) r:Show()
+    end
+    morePop:SetSize(136, #tabHid * 24 + 6)
+    morePop:ClearAllPoints() morePop:SetPoint("TOPRIGHT", moreBtn, "BOTTOMRIGHT", 0, -4)
+    morePop:Show()
+  end
+  fitTabs = function()
+    if not P or not P.tabBar or #medals == 0 then return end
+    if not moreBtn then
+      moreBtn = CreateFrame("Button", nil, P.chrome) moreBtn:SetFrameLevel(P:GetFrameLevel() + 6)
+      moreBtn.pl = pill(moreBtn, 19)
+      moreBtn.pl.set({ 1, 1, 1, 0.004 }, { 0.890, 0.765, 0.604, 0.40 })
+      moreBtn.t = moreBtn:CreateFontString(nil, "OVERLAY") moreBtn.t:SetFont(UIFONT, 10.5, "") moreBtn.t:SetTextColor(0.890, 0.765, 0.604) moreBtn.t:SetPoint("LEFT", 8, 0)
+      moreBtn.dot = moreBtn:CreateTexture(nil, "OVERLAY") moreBtn.dot:SetTexture(MEDIA .. "hb_disc", "CLAMP", "CLAMP", "TRILINEAR") moreBtn.dot:SetSize(5, 5) moreBtn.dot:SetPoint("LEFT", moreBtn.t, "RIGHT", 4, 0) moreBtn.dot:SetVertexColor(DOT[1], DOT[2], DOT[3], 1) moreBtn.dot:Hide()
+      moreBtn:SetScript("OnClick", function() if morePop and morePop:IsShown() then morePop:Hide() else moreOpen() end end)
+      moreBtn:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:AddLine("숨은 탭 보기", 1, 0.84, 0.42) GameTooltip:Show() end)
+      moreBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    local lft, gr = P.tabBar:GetLeft(), (P.friendsBtn or P.gear) and (P.friendsBtn or P.gear):GetLeft()
+    local avail = (lft and gr) and (gr - lft - 14) or (P:GetWidth() - 90)
+    local tw, sum, n = {}, 0, #medals
+    for i, md in ipairs(medals) do tw[i] = math.ceil(md.t:GetStringWidth() or 30) sum = sum + tw[i] end
+    local over = n > 1 and sum + n * 14 + 26 > avail
+    local vis, isVis, mw = {}, {}, 0
+    wipe(tabHid)
+    if over then
+      moreBtn.t:SetText("⋯ 0")
+      mw = math.ceil(moreBtn.t:GetStringWidth() or 20) + 30
+      local run = 0
+      for i = 1, n do
+        if #vis > 0 and run + tw[i] + 14 > avail - mw - 26 then break end
+        vis[#vis + 1] = i run = run + tw[i] + 14
+      end
+      local ai
+      for i, md in ipairs(medals) do if md.key == active then ai = i end end
+      local has = false for _, i in ipairs(vis) do if i == ai then has = true end end
+      if ai and not has then
+        run = run + tw[ai] + 14
+        while #vis > 1 and run > avail - mw - 26 do local l = table.remove(vis) run = run - tw[l] - 14 end
+        vis[#vis + 1] = ai
+        table.sort(vis)
+      end
+    else for i = 1, n do vis[i] = i end end
+    for _, i in ipairs(vis) do isVis[i] = true end
+    local vsum = 0 for _, i in ipairs(vis) do vsum = vsum + tw[i] end
+    local gap = math.max(14, math.min(30, math.floor((avail - mw - 26 - vsum) / math.max(1, #vis))))
+    local prev
+    for i, md in ipairs(medals) do
+      if isVis[i] then
+        md:SetSize(tw[i] + gap, 28)
+        md.under:ClearAllPoints() md.under:SetPoint("BOTTOM", md, "BOTTOM", 0, 0) md.under:SetWidth(tw[i] + 8)
+        md.glow:ClearAllPoints() md.glow:SetPoint("TOPRIGHT", md, "TOPRIGHT", -math.max(1, gap / 2 - 5), -4)
+        md:ClearAllPoints()
+        if prev then md:SetPoint("BOTTOMLEFT", prev, "BOTTOMRIGHT", 0, 0) else md:SetPoint("BOTTOMLEFT", P.tabBar, "BOTTOMLEFT", 8, 0) end
+        md:Show() prev = md
+      else md:Hide() tabHid[#tabHid + 1] = md end
+    end
+    if #tabHid > 0 then
+      moreBtn.t:SetText("⋯ " .. #tabHid)
+      moreBtn.pl.size(math.ceil(moreBtn.t:GetStringWidth() or 20) + 25)
+      moreBtn:ClearAllPoints() moreBtn:SetPoint("LEFT", prev, "RIGHT", 2, 0) moreBtn:Show()
+    else moreBtn:Hide() if morePop then morePop:Hide() end end
+    if plusBtn then
+      plusBtn:ClearAllPoints()
+      if #tabHid > 0 then plusBtn:SetPoint("LEFT", moreBtn, "RIGHT", 2, 0) else plusBtn:SetPoint("BOTTOMLEFT", prev, "BOTTOMRIGHT", 2, 0) end
+      plusBtn:Show()
+    end
+    tabMoreDot()
   end
   rebuildTabs = function()
     if not P then return end
@@ -1887,14 +2030,10 @@ do
       plusBtn.hl = plate(plusBtn, "HIGHLIGHT", 4, R_TOP) for _, x in ipairs(plusBtn.hl) do x:SetVertexColor(1, 1, 1, 0.09) end
       plusBtn:SetFrameLevel(P:GetFrameLevel() + 6)
       plusBtn:SetScript("OnClick", addTab)
-      plusBtn:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:AddLine("탭 추가", 1, 0.84, 0.42) GameTooltip:Show() end)
+      plusBtn:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:AddLine(#TS().ctabs < 5 and "탭 추가" or "탭은 최대 5개까지 만들 수 있어요", 1, 0.84, 0.42) GameTooltip:Show() end)
       plusBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end
     plusBtn:ClearAllPoints() plusBtn:SetPoint("BOTTOMLEFT", prev, "BOTTOMRIGHT", 2, 0)
-    local room = (#TS().ctabs < 4)
-    local pr, gr = prev and prev:GetRight(), (P.friendsBtn or P.gear) and (P.friendsBtn or P.gear):GetLeft()
-    if room and pr and gr and pr + 28 > gr then room = false end
-    plusBtn:SetShown(room)
     if not keep[active] or UD.of(active) then active = "all" end
     selTab(active)
   end
@@ -1915,6 +2054,25 @@ do
   function UD.isAct(key) local w = UD.of(key) if w then return w.act == key end return active == key end
   function UD.newId() local i = 1 while UD.get("u" .. i) do i = i + 1 end return "u" .. i end
   function UD.trOn() return NT.trOn() end
+  function NT.mouseGate(root, off)
+    local saved = root.ntMouse or {}
+    root.ntMouse = saved
+    local function walk(f)
+      if f.EnableMouse and f.IsMouseEnabled then
+        if off then
+          if f:IsMouseEnabled() then saved[f] = (saved[f] or 0) + 1 f:EnableMouse(false) end
+          if f.IsMouseWheelEnabled and f:IsMouseWheelEnabled() then saved[f] = (saved[f] or 0) + 2 f:EnableMouseWheel(false) end
+        end
+      end
+      for _, c in ipairs({ f:GetChildren() }) do walk(c) end
+    end
+    if off then walk(root) return end
+    for f, v in pairs(saved) do
+      if v == 1 or v == 3 then pcall(f.EnableMouse, f, true) end
+      if v >= 2 then pcall(f.EnableMouseWheel, f, true) end
+    end
+    root.ntMouse = {}
+  end
   function UD.paintLock(U, w)
     local lk = U.lockBtn
     local c = w.locked and TABOFF or COPPER
@@ -2001,6 +2159,7 @@ do
         do local w0 = UD.get(self.id) self.grip:SetShown((w0 and not w0.locked and (self:IsMouseOver() or self.gripping)) and true or false) end
         local ua = UD.trOn() and 0 or 1
         if self:GetAlpha() ~= ua then self:SetAlpha(ua) end
+        if (ua == 0) ~= (self.ntGate or false) or (ua == 0 and GetTime() > (self.ntGateT or 0)) then self.ntGate = ua == 0 self.ntGateT = GetTime() + 1 NT.mouseGate(self, ua == 0) end
         if ua == 0 then target = 0 if a ~= 0 then a = 0 self.chrome:SetAlpha(0) end end
         if a ~= target then a = target > a and math.min(target, a + el * 6) or math.max(target, a - el * 1.5) self.chrome:SetAlpha(a) end
         acc = acc + el
@@ -2210,10 +2369,133 @@ do
       local U = UD.win[w.id]
       if U and U:IsShown() and U:GetLeft() then
         local s = U:GetEffectiveScale() * ph / 768
-        out[#out + 1] = string.format("%s,%d,%d,%d,%d,%s,%s,%s", w.id, math.floor(U:GetLeft() * s + 0.5), math.floor(sh - U:GetTop() * s + 0.5), math.floor(U:GetWidth() * s + 0.5), math.floor(U:GetHeight() * s + 0.5), w.locked and "1" or "0", tostring(w.act or ""), table.concat(w.tabs, "/"))
+        out[#out + 1] = string.format("%s,%d,%d,%d,%d,%s,%s,%s,%.0f", w.id, math.floor(U:GetLeft() * s + 0.5), math.floor(sh - U:GetTop() * s + 0.5), math.floor(U:GetWidth() * s + 0.5), math.floor(U:GetHeight() * s + 0.5), w.locked and "1" or "0", tostring(w.act or ""), table.concat(w.tabs, "/"), w.gseq or 0)
       end
     end
     return table.concat(out, ";")
+  end
+
+  do
+    local ko = not GetLocale or GetLocale() == "koKR"
+    local URL = "https://nangman-translator.tistory.com"
+    local NEED = 1
+    local L = ko and {
+      t1 = "낭만 번역기를 설치해 보세요", d1 = "PC 번역기를 같이 켜면 영어 대화가 한국어로, 내 말은 영어로 번역돼요.", b1 = "설치 안내 열기", b2 = "나중에",
+      t2 = "설치 안내", d2 = "링크가 선택돼 있어요. Ctrl+C로 복사해서 브라우저에 붙여넣으세요.", s1 = "페이지에서 번역기 받기 · 설치", s2 = "번역기 실행 · 와우는 켜 둔 그대로",
+      t3 = "번역기와 연결됐어요", d3 = "이제 대화가 번역돼요. 설정은 대화창 톱니에서 바꿀 수 있어요.",
+      t4 = "번역기 업데이트가 필요해요", d4 = "애드온이 더 새 버전이에요. 설치 안내 페이지에서 번역기를 새로 받아 주세요.",
+    } or {
+      t1 = "Install the Nangman Translator", d1 = "Run the PC translator with this addon to translate chat both ways.", b1 = "Open install guide", b2 = "Later",
+      t2 = "Install guide", d2 = "The link is selected. Press Ctrl+C and paste it into your browser.", s1 = "Download and install the translator", s2 = "Run it · keep WoW open",
+      t3 = "Translator connected", d3 = "Chat is now translated. Settings are under the chat gear.",
+      t4 = "Translator update needed", d4 = "This addon is newer than your translator. Get the latest one from the install page.",
+    }
+    local K, mode, skip, skipU
+    local function fstr(o, size, c)
+      local t = o:CreateFontString(nil, "OVERLAY") t:SetFont(UIFONT, size, "") t:SetShadowOffset(0, 0) t:SetJustifyH("LEFT") t:SetTextColor(c[1], c[2], c[3])
+      return t
+    end
+    local function btn(on)
+      local b = CreateFrame("Button", nil, K) b.pl = pill(b, 26)
+      b.t = fstr(b, 12, on and { 0.106, 0.086, 0.071 } or { 0.851, 0.812, 0.722 }) b.t:SetPoint("CENTER", 0, 0) b.t:SetJustifyH("CENTER")
+      b.pl.set(on and { COPPER[1], COPPER[2], COPPER[3], 1 } or { 1, 1, 1, 22 / 255 }, nil)
+      b:SetScript("OnEnter", function() b.pl.set(on and { 0.80, 0.62, 0.42, 1 } or { 1, 1, 1, 36 / 255 }, nil) end)
+      b:SetScript("OnLeave", function() b.pl.set(on and { COPPER[1], COPPER[2], COPPER[3], 1 } or { 1, 1, 1, 22 / 255 }, nil) end)
+      return b
+    end
+    local show
+    local function close()
+      if K then K.e:ClearFocus() K:Hide() end
+      if mode == "update" or (K and K.from == "update") then skipU = true else skip = true end
+      mode = nil
+    end
+    local function mk()
+      K = CreateFrame("Frame", "NangmanTrInstall", UIParent)
+      K:SetFrameStrata("MEDIUM") K:SetToplevel(true) K:EnableMouse(true) K:SetClampedToScreen(true)
+      for _, t in ipairs(plate(K, "BACKGROUND", 8, R_ALL)) do t:SetVertexColor(0.086, 0.078, 0.071, 0.97) end
+      edge(K, 8, { 0.353, 0.275, 0.188, 1 })
+      K.dot = K:CreateTexture(nil, "OVERLAY") K.dot:SetTexture(DISC, "CLAMP", "CLAMP", "TRILINEAR") K.dot:SetSize(8, 8) K.dot:SetVertexColor(0.56, 0.82, 0.56)
+      K.t = fstr(K, 13.5, { 0.941, 0.902, 0.816 })
+      K.d = fstr(K, 11, { 0.749, 0.710, 0.627 }) K.d:SetWordWrap(true)
+      K.x = CreateFrame("Button", nil, K) K.x:SetSize(22, 22) K.x:SetPoint("TOPRIGHT", -6, -7)
+      K.x.t = fstr(K.x, 18, { 0.616, 0.573, 0.490 }) K.x.t:SetPoint("CENTER", 0, 1) K.x.t:SetText("×")
+      K.x:SetScript("OnClick", close)
+      K.b1 = btn(true) K.b2 = btn(false)
+      K.b1:SetScript("OnClick", function() K.from = mode show("link") end)
+      K.b2:SetScript("OnClick", close)
+      K.e = CreateFrame("EditBox", nil, K) K.e:SetAutoFocus(false) K.e:SetHeight(26) K.e:SetFont(UIFONT, 11.5, "") K.e:SetTextColor(0.941, 0.902, 0.816) K.e:SetTextInsets(9, 9, 0, 0)
+      for _, t in ipairs(plate(K.e, "BACKGROUND", 5, R_ALL)) do t:SetVertexColor(0.05, 0.047, 0.043, 1) end
+      edge(K.e, 5, { 0.290, 0.251, 0.212, 1 })
+      K.e:SetScript("OnTextChanged", function(self, user) if user then self:SetText(URL) self:HighlightText() end end)
+      K.e:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+      K.e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+      K.e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+      K.s = {}
+      for i = 1, 2 do
+        local o = CreateFrame("Frame", nil, K) o:SetSize(200, 18)
+        o.c = o:CreateTexture(nil, "ARTWORK") o.c:SetTexture(DISC, "CLAMP", "CLAMP", "TRILINEAR") o.c:SetSize(17, 17) o.c:SetPoint("LEFT") o.c:SetVertexColor(0.227, 0.192, 0.153)
+        o.n = fstr(o, 10.5, { 0.878, 0.725, 0.353 }) o.n:SetPoint("CENTER", o.c, "CENTER", 0, 0) o.n:SetText(i)
+        o.t = fstr(o, 11.5, { 0.851, 0.812, 0.722 }) o.t:SetPoint("LEFT", o.c, "RIGHT", 7, 0)
+        K.s[i] = o
+      end
+    end
+    local function lay()
+      local host = (P and P:IsShown()) and P or ChatFrame1
+      local W = math.floor(math.max(260, math.min(420, (host and host:GetWidth() or 380) - 20)))
+      if host == P then W = math.min(W, 380) end
+      K:ClearAllPoints() K:SetWidth(W)
+      if host == P then K:SetPoint("BOTTOMLEFT", P, "TOPLEFT", 10, 8) elseif host then K:SetPoint("BOTTOMLEFT", host, "TOPLEFT", 0, 34) else K:SetPoint("CENTER", UIParent, "CENTER", 0, -120) end
+      local m = mode
+      local ok, up = m == "ok", m == "update"
+      K.t:SetText(ok and L.t3 or up and L.t4 or m == "link" and L.t2 or L.t1)
+      K.t:SetTextColor(unpack(up and { 0.878, 0.725, 0.353 } or { 0.941, 0.902, 0.816 }))
+      K.d:SetText(ok and L.d3 or up and L.d4 or m == "link" and L.d2 or L.d1)
+      K.dot:SetShown(ok)
+      K.t:ClearAllPoints() K.t:SetPoint("TOPLEFT", ok and 28 or 14, -13) K.t:SetWidth(W - 48)
+      K.dot:ClearAllPoints() K.dot:SetPoint("RIGHT", K.t, "LEFT", -6, 0)
+      local y = 13 + K.t:GetStringHeight() + 7
+      K.d:ClearAllPoints() K.d:SetPoint("TOPLEFT", 14, -y) K.d:SetWidth(W - 28)
+      y = y + K.d:GetStringHeight()
+      K.b1:Hide() K.b2:Hide() K.e:Hide() K.s[1]:Hide() K.s[2]:Hide()
+      if m == "install" or up then
+        y = y + 11
+        local bw = up and (W - 28) or math.floor((W - 34) / 2)
+        K.b1.pl.size(bw) K.b1.t:SetText(L.b1) K.b1:ClearAllPoints() K.b1:SetPoint("TOPLEFT", 14, -y) K.b1:Show()
+        if not up then K.b2.pl.size(bw) K.b2.t:SetText(L.b2) K.b2:ClearAllPoints() K.b2:SetPoint("TOPLEFT", K.b1, "TOPRIGHT", 6, 0) K.b2:Show() end
+        y = y + 26
+      elseif m == "link" then
+        y = y + 9
+        K.e:ClearAllPoints() K.e:SetPoint("TOPLEFT", 14, -y) K.e:SetWidth(W - 28) K.e:Show()
+        y = y + 26 + 8
+        for i = 1, 2 do local o = K.s[i] o:ClearAllPoints() o:SetPoint("TOPLEFT", 14, -y) o:SetWidth(W - 28) o.t:SetText(i == 1 and L.s1 or L.s2) o:Show() y = y + 20 end
+        y = y - 2
+      end
+      K:SetHeight(math.floor(y + 13))
+    end
+    function show(m)
+      if not K then mk() end
+      if m ~= "link" then K.from = nil end
+      mode = m
+      lay() K:Show() K:Raise()
+      if m == "link" then K.e:SetText(URL) K.e:SetFocus() K.e:HighlightText() else K.e:ClearFocus() end
+      if m == "ok" then C_Timer.After(5, function() if mode == "ok" and K then K:Hide() mode = nil end end) end
+    end
+    function NT.instShow(m) skip, skipU = nil, nil show(m) end
+    function NT.instSeen() if mode == "install" or (mode == "link" and K.from ~= "update") then show("ok") end end
+    function NT.engVer(p)
+      NT.engP = p
+      if p < NEED then
+        if not skipU and mode ~= "update" and mode ~= "link" then show("update") end
+      elseif mode == "update" or (mode == "link" and K.from == "update") then show("ok") end
+    end
+    local ef = CreateFrame("Frame") ef:RegisterEvent("PLAYER_ENTERING_WORLD")
+    NT.onEvent(ef, function(_, _, isLogin, isReload)
+      if not (isLogin or isReload) then return end
+      C_Timer.After(8, function()
+        if skip or mode or (NT.alive and NT.alive()) or NT.tr().seenT then return end
+        show("install")
+      end)
+    end)
   end
 
   local function build()
@@ -2298,22 +2580,12 @@ do
       if settings:IsShown() then settings:Hide() else settings:ClearAllPoints() settings:SetPoint("BOTTOMRIGHT", P, "TOPRIGHT", 0, 8) settings:Show() end
     end)
     do
-      local cen = CreateFrame("Button", nil, cap) cen:SetPoint("RIGHT", cap, "RIGHT", -5, 0) cen:SetFrameLevel(cap:GetFrameLevel() + 4)
-      cen:SetSize(28, 19)
-      local function ct(file, w, h, u, layer) local t = cen:CreateTexture(nil, layer) t:SetTexture(MEDIA .. file, "CLAMP", "CLAMP", "TRILINEAR") t:SetTexCoord(0, u[1], 0, u[2]) t:SetSize(w, h) t:SetPoint("CENTER") return t end
-      local cf, cr = ct("cen_fill", 28, 19, { 224 / 256, 152 / 256 }, "BACKGROUND"), ct("cen_rim", 28, 19, { 224 / 256, 152 / 256 }, "BORDER")
-      cen.pl = { set = function(bg, rim) cf:SetVertexColor(bg[1], bg[2], bg[3], bg[4]) if rim then cr:SetVertexColor(rim[1], rim[2], rim[3], rim[4]) cr:Show() else cr:Hide() end end }
-      cen.g = { ct("cen_icon", 14, 14, { 112 / 128, 112 / 128 }, "ARTWORK") }
-      local tr = CreateFrame("Button", nil, cap) tr:SetPoint("RIGHT", cen, "LEFT", -4, 0) tr:SetFrameLevel(cap:GetFrameLevel() + 4)
+      local tr = CreateFrame("Button", nil, cap) tr:SetPoint("RIGHT", cap, "RIGHT", -5, 0) tr:SetFrameLevel(cap:GetFrameLevel() + 4)
       tr.pl = pill(tr, 19)
       tr.t = tr:CreateFontString(nil, "OVERLAY") tr.t:SetFont(UIFONT, 10.5, "") tr.t:SetPoint("CENTER", 0, 0)
       local function trOn2() return NT.trOn() end
       local hinted, blinkT = false, nil
       local function paint()
-        local fon = NT.feedEnabled and NT.feedEnabled() or false
-        if fon then cen.pl.set({ 0.878, 0.725, 0.353, 1 }, nil) else cen.pl.set({ 0, 0, 0, 0.004 }, { 0.910, 0.780, 0.416, 0.35 }) end
-        local c = fon and { 0.078, 0.078, 0.078, 1 } or { 0.741, 0.702, 0.604, 1 }
-        for _, t in ipairs(cen.g) do t:SetVertexColor(c[1], c[2], c[3], c[4]) end
         local on = trOn2()
         if on then hinted = false end
         tr.t:SetText(on and "번역 ON" or "번역 OFF")
@@ -2321,35 +2593,6 @@ do
         if blinkT and not on then return end
         if on then tr.pl.set({ 0.725, 0.557, 0.373, 46 / 255 }, { 0.725, 0.557, 0.373, 204 / 255 }) tr.t:SetTextColor(0.890, 0.765, 0.604)
         else tr.pl.set({ 1, 1, 1, 10 / 255 }, { 1, 1, 1, 38 / 255 }) tr.t:SetTextColor(0.416, 0.416, 0.416) end
-      end
-      cen:SetScript("OnClick", function() local D = NT.db() D.partyFeedOn = not (D.partyFeedOn == true) if not D.partyFeedOn and NT.feedClear then pcall(NT.feedClear) end paint() feedChanged() if NT.chatSettingsRefresh then NT.chatSettingsRefresh() end end)
-      cen:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:AddLine("집중 대화창", 1, 0.84, 0.42) GameTooltip:AddLine((NT.feedEnabled and NT.feedEnabled()) and "켜짐 (클릭 = 끄기)" or "꺼짐 (클릭 = 켜기)", 0.9, 0.9, 0.9) GameTooltip:Show() end)
-      cen:SetScript("OnLeave", function() GameTooltip:Hide() end)
-      do
-        local tip
-        local function done() NT.db().tipFocus = true if tip then tip:Hide() end end
-        local tk, acc, shown = CreateFrame("Frame"), 0, 0
-        NT.onUpdate(tk, function(self, el)
-          acc = acc + el if acc < 0.25 then return end
-          if NT.db().tipFocus then if tip then tip:Hide() end self:SetScript("OnUpdate", nil) return end
-          if not (P and P:IsVisible() and cen:IsVisible()) then acc = 0 if tip then tip:Hide() end return end
-          if tip and tip:IsShown() then shown = shown + acc if shown > 15 then done() end acc = 0 return end
-          acc = 0
-          if not tip then
-            tip = CreateFrame("Frame", nil, UIParent) tip:SetFrameStrata("DIALOG") tip:EnableMouse(true)
-            local bg = tip:CreateTexture(nil, "BACKGROUND") bg:SetTexture(MEDIA .. "tip_bubble", "CLAMP", "CLAMP", "TRILINEAR") bg:SetTexCoord(0, 1200 / 2048, 0, 204 / 256) bg:SetAllPoints()
-            local t1 = tip:CreateFontString(nil, "OVERLAY") t1:SetFont(UIFONT, 12.5, "") t1:SetTextColor(TABON[1], TABON[2], TABON[3]) t1:SetPoint("TOPLEFT", 47, -9) t1:SetText("집중 대화창")
-            local t2 = tip:CreateFontString(nil, "OVERLAY") t2:SetFont(UIFONT, 10.5, "") t2:SetTextColor(TABOFF[1], TABOFF[2], TABOFF[3]) t2:SetPoint("TOPLEFT", t1, "BOTTOMLEFT", 0, -3) t2:SetText("전장 입장 시에는 집중 대화창에서 번역을 보실 수 있어요")
-            tip:SetSize(math.max(300, math.ceil(t2:GetStringWidth() + 84)), 51)
-            local x = CreateFrame("Button", nil, tip) x:SetSize(22, 22) x:SetPoint("CENTER", tip, "TOPRIGHT", -18, -22)
-            x.t = x:CreateTexture(nil, "OVERLAY") x.t:SetTexture(MEDIA .. "tip_x", "CLAMP", "CLAMP", "TRILINEAR") x.t:SetSize(12, 12) x.t:SetPoint("CENTER") x.t:SetVertexColor(0.56, 0.525, 0.435)
-            x:SetScript("OnEnter", function(b) b.t:SetVertexColor(TABON[1], TABON[2], TABON[3]) end)
-            x:SetScript("OnLeave", function(b) b.t:SetVertexColor(0.56, 0.525, 0.435) end)
-            x:SetScript("OnClick", done)
-          end
-          tip:ClearAllPoints() tip:SetPoint("BOTTOMLEFT", cen, "TOP", -42, 2)
-          tip:Show()
-        end)
       end
       tr:SetScript("OnClick", function() if NT.setTranslate then NT.setTranslate(not (NT.trOn and NT.trOn())) end paint() end)
       tr:SetScript("OnEnter", function(self)
@@ -2428,6 +2671,7 @@ do
       local function outside()
         if (DropDownList1 and over(DropDownList1)) or (DropDownList2 and over(DropDownList2)) then return end
         if settings and settings:IsShown() and not over(settings) and not over(P.gear) then settings:Hide() end
+        if morePop and morePop:IsShown() and not over(morePop) and not over(moreBtn) then morePop:Hide() end
         if fpop and fpop:IsShown() and not over(fpop) then
           local onTab = over(plusBtn)
           for _, b in pairs(tabBtns) do if over(b) then onTab = true end end
@@ -2439,6 +2683,7 @@ do
       elseif WorldFrame then WorldFrame:HookScript("OnMouseDown", outside) end
     end
     rebuildTabs()
+    P:HookScript("OnSizeChanged", function() if fitTabs then fitTabs() end end)
     local mw, mh = math.max(1000, math.floor(UIParent:GetWidth())), math.max(700, math.floor(UIParent:GetHeight()))
     if P.SetResizeBounds then P:SetResizeBounds(260, 120, mw, mh) elseif P.SetMinResize then P:SetMinResize(260, 120) P:SetMaxResize(mw, mh) end
     local grip = CreateFrame("Button", nil, chrome)
@@ -2606,6 +2851,7 @@ do
         if not NT.trOn() then chrome:SetAlpha(a) end
       end
       if P.grip then P.grip:SetShown(not cfg().locked and (self:IsMouseOver() or self.gripping) and true or false) end
+      do local g = NT.trOn() and true or false if g ~= (self.ntGate or false) or (g and GetTime() > (self.ntGateT or 0)) then self.ntGate = g self.ntGateT = GetTime() + 1 NT.mouseGate(self, g) end end
       cap.ph:SetShown(not (eb and eb:IsShown() and (typing or (eb:GetText() or "") ~= "")) and not (cin and cap.ch:GetParent() == cin))
       acc = acc + el
       if acc > 0.2 then

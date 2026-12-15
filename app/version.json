@@ -1,11 +1,11 @@
 {
- "v": 30607,
- "ver": "3.06",
+ "v": 30700,
+ "ver": "3.07",
  "date": "2026-12-15",
  "files": [
   {
    "p": "app/NangmanTranslator.ps1",
-   "sha256": "8c6c0830cc034bf86327e625aa70bcf2d051b21a856643440513b57a7e9c518f",
+   "sha256": "ea9a98f5f9d36d1137f26fb96b997386e4ba08c03b8e18e4775228a6be337a3d",
    "size": 741591
   },
   {
@@ -20,8 +20,13 @@
   },
   {
    "p": "app/NangmanTranslator.exe",
-   "sha256": "5932f895736ee3fb1aa255381cbbd71e92f2cca48d638aad8134ca46afce1511",
-   "size": 108032
+   "sha256": "617b31774caaed9110aee38bd8c50c14bcb9153e6b9d5a065d7e54457a9c7fa6",
+   "size": 54784
+  },
+  {
+   "p": "app/NangmanEngine.dll",
+   "sha256": "a8fc48e810bd40fef21b7a93457fc86ba726e924a2752870a67b937605fb9d71",
+   "size": 861696
   },
   {
    "p": "app/Uninstall.exe",
@@ -75,8 +80,8 @@
   },
   {
    "p": "addon/NangmanTranslator/Chat.lua",
-   "sha256": "1c7136e48b7b4f2ed9cf3ba5c6f0da95bf35b1dae4e0e167a5745c7dda2e2608",
-   "size": 171621
+   "sha256": "7b6a94a0327a055f42b76ce9fdb21e6f9d5d1c00e8bbba001064c2ce9df9fef2",
+   "size": 186070
   },
   {
    "p": "addon/NangmanTranslator/Core.lua",
@@ -115,13 +120,13 @@
   },
   {
    "p": "addon/NangmanTranslator/Translate.lua",
-   "sha256": "e21e15567ba0c5edd08575f7749ca12642a3b0974bb5c2885f19fe675e68759a",
-   "size": 72643
+   "sha256": "47c34b7ca2ba2c51343fb8d9c4d08976872eb98dda63dbda93c749d627ad00c2",
+   "size": 77671
   },
   {
    "p": "addon/NangmanTranslator/Diag.lua",
-   "sha256": "65882e6a79e059b86a3fdc95b632f9df9fd4e829c47f171926c36cfab29d1aac",
-   "size": 9112
+   "sha256": "119220d6b2e7bab19574a9e1bd06eddd817ae536edca033be1479e7462c0bec9",
+   "size": 12117
   },
   {
    "p": "addon/NangmanTranslator/media/GJ_Binggrae.ttf",
