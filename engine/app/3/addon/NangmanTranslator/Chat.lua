@@ -991,9 +991,9 @@ do
     if x and x.__ntPar and x.GetParent and x:GetParent() == grave then pcall(x.SetParent, x, x.__ntPar) end
   end
   local function bgOffG() local d = NangmanTranslatorDB return d and type(d.translate) == "table" and d.translate.bgOff and true or false end
-  function NT.chatDual() return (cfg().dual and (NT.trOn() or bgOffG())) and true or false end
-  function NT.chatNativeOff() return (cfg().native and not NT.trOn()) and true or false end
-  function NT.chatNative() return (cfg().native and not NT.trOn()) or NT.chatDual() end
+  function NT.chatDual() return (cfg().dual and (NT.trLive() or bgOffG())) and true or false end
+  function NT.chatNativeOff() return (cfg().native and not NT.trLive()) and true or false end
+  function NT.chatNative() return (cfg().native and not NT.trLive()) or NT.chatDual() end
   local function showBlizz()
     for i = 1, (NUM_CHAT_WINDOWS or 10) do unbury(_G["ChatFrame" .. i .. "Tab"]) unbury(_G["ChatFrame" .. i .. "ButtonFrame"]) end
     unbury(_G.GeneralDockManager) unbury(_G.ChatFrameMenuButton) unbury(_G.ChatFrameChannelButton) unbury(_G.QuickJoinToastButton)
@@ -1324,7 +1324,7 @@ do
   end
   local function layKey()
     if NT.chatDual() then return "dual" end
-    if NT.trOn() then return "solo" end
+    if NT.trLive() then return "solo" end
     return "off"
   end
   local function snap(cc) return { pos = cc.pos and { cc.pos[1], cc.pos[2] } or false, w = cc.w or false, h = cc.h or false } end
@@ -2053,7 +2053,7 @@ do
   function UD.of(key) for _, w in ipairs(UD.list()) do for _, k in ipairs(w.tabs) do if k == key then return w end end end end
   function UD.isAct(key) local w = UD.of(key) if w then return w.act == key end return active == key end
   function UD.newId() local i = 1 while UD.get("u" .. i) do i = i + 1 end return "u" .. i end
-  function UD.trOn() return NT.trOn() end
+  function UD.trOn() return NT.trLive() end
   function NT.mouseGate(root, off)
     local saved = root.ntMouse or {}
     root.ntMouse = saved
@@ -2713,7 +2713,7 @@ do
       end
       local function phPaint() CIN.ph:SetShown((eb:GetText() or "") == "") end
       eb:HookScript("OnTextChanged", phPaint)
-      local function centerOK() return not NT.trOn() and NT.feedEnabled and NT.feedEnabled() and _G.NangmanTrPartyFeed and _G.NangmanTrPartyFeed:GetLeft() and eb:HasFocus() end
+      local function centerOK() return not NT.trLive() and NT.feedEnabled and NT.feedEnabled() and _G.NangmanTrPartyFeed and _G.NangmanTrPartyFeed:GetLeft() and eb:HasFocus() end
       local function ebSkin(on)
         for _, r in ipairs({ eb:GetRegions() }) do if r.GetObjectType and r:GetObjectType() == "Texture" then r:SetAlpha(on and 0 or 1) end end
         local nm = eb:GetName()
@@ -2848,17 +2848,17 @@ do
         end
       end
       local cin = _G.NangmanTrCenterInput
-      local centered = not NT.trOn() and NT.feedEnabled and NT.feedEnabled() and _G.NangmanTrPartyFeed and _G.NangmanTrPartyFeed:GetLeft() and true or false
+      local centered = not NT.trLive() and NT.feedEnabled and NT.feedEnabled() and _G.NangmanTrPartyFeed and _G.NangmanTrPartyFeed:GetLeft() and true or false
       local typing = eb and eb:HasFocus() and not (NT.machBusy and NT.machBusy()) and not centered and not (cin and eb:GetParent() == cin)
       local want = (typing or self:IsMouseOver(6, -4, -4, 4) or (settings and settings:IsShown()) or (fpop and fpop:IsShown()) or sizing or self.gripping or UD.tdrag or UD.mv) and 1 or nil
       if want then idle = 0 else idle = idle + el end
       local target = want or ((cfg().keep or idle <= 4 or NT.tr().bgOff) and 1 or 0)
       if a ~= target then
         a = target > a and math.min(target, a + el * 6) or math.max(target, a - el * 1.5)
-        if not NT.trOn() then chrome:SetAlpha(a) end
+        if not NT.trLive() then chrome:SetAlpha(a) end
       end
       if P.grip then P.grip:SetShown(not cfg().locked and (self:IsMouseOver() or self.gripping) and true or false) end
-      do local g = NT.trOn() and true or false if g ~= (self.ntGate or false) or (g and GetTime() > (self.ntGateT or 0)) then self.ntGate = g self.ntGateT = GetTime() + 1 NT.mouseGate(self, g) end end
+      do local g = NT.trLive() and true or false if g ~= (self.ntGate or false) or (g and GetTime() > (self.ntGateT or 0)) then self.ntGate = g self.ntGateT = GetTime() + 1 NT.mouseGate(self, g) end end
       cap.ph:SetShown(not (eb and eb:IsShown() and (typing or (eb:GetText() or "") ~= "")) and not (cin and cap.ch:GetParent() == cin))
       acc = acc + el
       if acc > 0.2 then

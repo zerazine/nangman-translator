@@ -142,7 +142,7 @@ local function ding(isMe)
   if #lines == 0 and not isMe then playHalf(sndId()) end
 end
 local function trActive()
-  if not (NT.trOn() and NT.push) then return false end
+  if not (NT.trLive() and NT.push) then return false end
   return cdb().lock or test
 end
 local trLast = 0

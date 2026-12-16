@@ -66,6 +66,8 @@ function NT.trOn()
   return d and type(d.translate) == "table" and d.translate.on and true or false
 end
 
+function NT.trLive() return NT.trOn() and (not NT.alive or NT.alive()) end
+
 function NT.say(t) print("|cffe6c066[번역기]|r " .. t) end
 
 do
