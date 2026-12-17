@@ -233,13 +233,16 @@ do
     nm = nm:match("^(.-) %- ") or nm
     nm = nm:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+%d+$", "")
     nm = nm:match("%(([Ss]ervices)%)") or nm:match("%((서비스)%)") or nm
+    nm = nm:gsub("%s*%(([^%)]*)%)", " %1"):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
     if nm == "" then return end
     return nm
   end
   local function chOffList() local t = {} for b in tostring(cfg().cenChOff or ""):gmatch("[^,]+") do t[#t + 1] = b end return t end
+  local function chNorm(b) return (tostring(b):gsub("[%s%(%)%[%]%-_%.]", ""):lower()) end
   local function centerChOn(nm)
     local b = chBase(nm) if not b then return true end
-    for _, x in ipairs(chOffList()) do if x == b then return false end end
+    b = chNorm(b)
+    for _, x in ipairs(chOffList()) do if chNorm(chBase(x) or x) == b then return false end end
     return true
   end
   NT.centerChOn = centerChOn
@@ -3231,14 +3234,29 @@ end
 
 do
   local orig, hooked, cur, busy = {}, {}, nil, false
-  local function keep(o, f, sz, fl)
-    if busy or not cur or f == cur or not sz then return end
+  local LOG = {}
+  local function note(o, how, f)
+    local n = (o.GetName and o:GetName()) or "?"
+    local st = (debugstack and debugstack(4, 2, 0) or ""):gsub("Interface[/\\]AddOns[/\\]", ""):gsub("%s*\n%s*", " < ")
+    LOG[#LOG + 1] = date("%H:%M:%S") .. " " .. n .. " " .. how .. " " .. tostring(f):match("[^/\\]*$") .. " | " .. st:sub(1, 160)
+    if #LOG > 40 then table.remove(LOG, 1) end
+  end
+  local function back(o, how)
+    if busy or not cur then return end
+    local f, sz, fl = o:GetFont()
+    if not sz or f == cur then return end
+    note(o, how, f)
     orig[o] = f
     busy = true pcall(o.SetFont, o, cur, sz, fl or "") busy = false
   end
+  local function keep(o) back(o, "SetFont") end
+  local function keepObj(o) back(o, "SetFontObject") end
   local function fix(o, file)
     if type(o) ~= "table" or not o.GetFont then return end
-    if not hooked[o] and o.SetFont then hooked[o] = true hooksecurefunc(o, "SetFont", keep) end
+    if not hooked[o] and o.SetFont then
+      hooked[o] = true hooksecurefunc(o, "SetFont", keep)
+      if o.SetFontObject then hooksecurefunc(o, "SetFontObject", keepObj) end
+    end
     local f, sz, fl = o:GetFont()
     if not sz then return end
     busy = true
@@ -3258,6 +3276,7 @@ do
     local file = c and c.bfont and NT.chatFontFile and NT.chatFontFile() or nil
     if file and file:sub(1, #MEDIA) ~= MEDIA then return end
     cur = file
+    NangmanChatFontOwned = file and true or nil
     for _, n in ipairs({ "ChatFontNormal", "ChatFontSmall", "ChatFontLarge" }) do fix(_G[n], file) end
     for i = 1, (NUM_CHAT_WINDOWS or 10) + 20 do
       local cf = _G["ChatFrame" .. i]
@@ -3268,6 +3287,37 @@ do
       end
     end
   end
+  C_Timer.NewTicker(3, function()
+    if not cur or busy then return end
+    for o in pairs(hooked) do back(o, "sweep") end
+  end)
+  SLASH_NTBFONT1 = "/낭대글꼴"
+  SlashCmdList.NTBFONT = function()
+    local c = NT.chatCfg and NT.chatCfg()
+    local cf = ChatFrame1 and ChatFrame1:GetFont()
+    local fo = ChatFontNormal and ChatFontNormal:GetFont()
+    local t = "켬=" .. tostring(c and c.bfont) .. " 지금=" .. tostring(cur) .. "\n창1=" .. tostring(cf) .. "\n기본=" .. tostring(fo) .. "\n----\n" .. (#LOG > 0 and table.concat(LOG, "\n") or "(되돌린 기록 없음)")
+    local w = _G.NangmanFontDiag
+    if not w then
+      w = CreateFrame("Frame", "NangmanFontDiag", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+      w:SetSize(560, 360) w:SetPoint("CENTER") w:SetFrameStrata("DIALOG") w:EnableMouse(true) w:SetMovable(true)
+      w:RegisterForDrag("LeftButton") w:SetScript("OnDragStart", w.StartMoving) w:SetScript("OnDragStop", w.StopMovingOrSizing)
+      if w.SetBackdrop then w:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }) w:SetBackdropColor(0.05, 0.05, 0.05, 0.95) w:SetBackdropBorderColor(0.88, 0.73, 0.35, 0.8) end
+      local sf = CreateFrame("ScrollFrame", nil, w, "UIPanelScrollFrameTemplate") sf:SetPoint("TOPLEFT", 10, -10) sf:SetPoint("BOTTOMRIGHT", -30, 32)
+      local eb = CreateFrame("EditBox", nil, sf) eb:SetMultiLine(true) eb:SetFontObject(GameFontHighlightSmall) eb:SetWidth(510) eb:SetAutoFocus(false)
+      eb:SetScript("OnEscapePressed", function() w:Hide() end) sf:SetScrollChild(eb) w.eb = eb
+      local x = CreateFrame("Button", nil, w, "UIPanelButtonTemplate") x:SetSize(60, 20) x:SetPoint("BOTTOMRIGHT", -8, 6) x:SetText(CLOSE or "닫기") x:SetScript("OnClick", function() w:Hide() end)
+    end
+    w.eb:SetText(t) w:Show() w.eb:SetFocus() w.eb:HighlightText()
+  end
+  local late = CreateFrame("Frame")
+  local lateQ
+  late:RegisterEvent("ADDON_LOADED")
+  late:SetScript("OnEvent", function()
+    if lateQ or not cur then return end
+    lateQ = true
+    C_Timer.After(0.3, function() lateQ = nil pcall(NT.baseFont) end)
+  end)
   local ev = CreateFrame("Frame")
   ev:RegisterEvent("PLAYER_LOGIN")
   ev:SetScript("OnEvent", function()
