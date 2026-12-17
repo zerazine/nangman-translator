@@ -1636,6 +1636,29 @@ do
       koSeen[(l:gsub("%-.*$", ""))] = true
     end)
   end
+  local function dualTo(ct, target)
+    if not wantTr(ct, target) then return nil end
+    if (ct == "WHISPER" or ct == "BN_WHISPER") and type(target) == "string" and not secret(target) then
+      local l0 = target:lower()
+      if koSeen[l0] or koSeen[(l0:gsub("%-.*$", ""))] then return nil end
+      local kp = NT.koPeers
+      if type(kp) == "table" then
+        local l = target:lower()
+        if kp[l] or kp[(l:gsub("%-.*$", ""))] then return nil end
+        for k in pairs(kp) do if k:gsub("%-.*$", "") == l then return nil end end
+      end
+    end
+    local tg = ""
+    if (ct == "WHISPER" or ct == "CHANNEL") and not secret(target) and target ~= nil then tg = tostring(target) end
+    if ct == "BN_WHISPER" then
+      if secret(target) or target == nil or not BNet_GetBNetIDAccount then return nil end
+      local okB, id = pcall(BNet_GetBNetIDAccount, target)
+      if not okB or not id or secret(id) then return nil end
+      if koSeen["bn:" .. tostring(id)] then return nil end
+      tg = tostring(id)
+    end
+    return tg
+  end
   local ksN = 0
   local function dualGrab(msg, ct, target)
     if not (NT.chatDual and NT.chatDual()) then return false end
@@ -1645,30 +1668,12 @@ do
     if NT.machBusy and NT.machBusy() then return false end
     local plain = msg:gsub("|c[^|]*|H.-|h.-|h|r", ""):gsub("|H.-|h.-|h", "")
     if not (plain:find("[\234-\237][\128-\191][\128-\191]") or plain:find("\227[\132-\134][\128-\191]")) then return false end
-    if not wantTr(ct, target) then return false end
-    if (ct == "WHISPER" or ct == "BN_WHISPER") and type(target) == "string" and not secret(target) then
-      local l0 = target:lower()
-      if koSeen[l0] or koSeen[(l0:gsub("%-.*$", ""))] then return false end
-      local kp = NT.koPeers
-      if type(kp) == "table" then
-        local l = target:lower()
-        if kp[l] or kp[(l:gsub("%-.*$", ""))] then return false end
-        for k in pairs(kp) do if k:gsub("%-.*$", "") == l then return false end end
-      end
-    end
+    local tg = dualTo(ct, target)
+    if not tg then return false end
     local okS, sh = pcall(IsShiftKeyDown)
     if okS and not secret(sh) and sh then return false end
     local function tok(l) local id = T.linkSend and T.linkSend(l) return id and ("{L" .. id .. "}") or "" end
     local text = msg:gsub("(|c[^|]*|H.-|h.-|h|r)", tok):gsub("(|H.-|h.-|h)", tok)
-    local tg = ""
-    if (ct == "WHISPER" or ct == "CHANNEL") and not secret(target) and target ~= nil then tg = tostring(target) end
-    if ct == "BN_WHISPER" then
-      if secret(target) or target == nil or not BNet_GetBNetIDAccount then return false end
-      local okB, id = pcall(BNet_GetBNetIDAccount, target)
-      if not okB or not id or secret(id) then return false end
-      if koSeen["bn:" .. tostring(id)] then return false end
-      tg = tostring(id)
-    end
     ksN = ksN + 1
     local id = tostring(math.floor(GetTime() * 1000)) .. "." .. ksN
     push("KT", id, ct, tg, text)
@@ -1709,6 +1714,49 @@ do
     local ok, grab = pcall(dualGrab, t, ct, target)
     if ok and grab then eb:SetText("") end
   end
+  local pv = {}
+  local function pvOff()
+    pv.due = nil
+    if pv.on then pv.on = nil pv.last = nil push("KP", "", "", 0, 0, 0, "") end
+  end
+  local function pvRun(eb)
+    pv.due = nil
+    if not (eb:IsVisible() and eb:HasFocus()) then pvOff() return end
+    if not (NT.chatDual and NT.chatDual()) or not ((db().on or db().bgOff) and NT.alive()) then pvOff() return end
+    local t = eb:GetText()
+    if type(t) ~= "string" or secret(t) or t == "" or t:sub(1, 1) == "/" or t:find("{fk", 1, true) then pvOff() return end
+    local plain = t:gsub("|c[^|]*|H.-|h.-|h|r", " "):gsub("|H.-|h.-|h", " "):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+    if not (plain:find("[\234-\237][\128-\191][\128-\191]") or plain:find("\227[\132-\134][\128-\191]")) then pvOff() return end
+    local ct = eb.GetAttribute and eb:GetAttribute("chatType")
+    if type(ct) ~= "string" or secret(ct) then pvOff() return end
+    local target
+    if ct == "WHISPER" or ct == "BN_WHISPER" then target = eb:GetAttribute("tellTarget") elseif ct == "CHANNEL" then target = eb:GetAttribute("channelTarget") end
+    local ok, tg = pcall(dualTo, ct, target)
+    if not ok or not tg then pvOff() return end
+    local l, tp, w = eb:GetLeft(), eb:GetTop(), eb:GetWidth()
+    if not (l and tp and w) then return end
+    local ph = NT.screenH()
+    local s = eb:GetEffectiveScale() * ph / 768
+    local sh = (UIParent:GetTop() or 768) * UIParent:GetEffectiveScale() * ph / 768
+    local x, y, ww = math.floor(l * s + 0.5), math.floor(sh - tp * s + 0.5), math.floor(w * s + 0.5)
+    local key = ct .. "\t" .. tg .. "\t" .. plain .. "\t" .. x .. "\t" .. y .. "\t" .. ww
+    if key == pv.last then return end
+    pv.last = key pv.on = true
+    push("KP", ct, tg, x, y, ww, plain)
+  end
+  local function pvKick(eb)
+    if not pv.on and not (NT.chatDual and NT.chatDual()) then return end
+    pv.due = GetTime() + 0.4
+    C_Timer.After(0.42, function() if pv.due and GetTime() >= pv.due then pcall(pvRun, eb) end end)
+  end
+  local pvHooked = {}
+  local function pvHook(eb)
+    if not eb or pvHooked[eb] or not eb.HookScript then return end
+    pvHooked[eb] = true
+    eb:HookScript("OnTextChanged", function(self) pvKick(self) end)
+    eb:HookScript("OnEditFocusLost", function() pcall(pvOff) end)
+    eb:HookScript("OnHide", function() pcall(pvOff) end)
+  end
   local hooked = {}
   local function hookEB(eb)
     if not eb or hooked[eb] or type(eb.ParseText) ~= "function" then return end
@@ -1740,7 +1788,7 @@ do
   local qf = CreateFrame("Frame")
   qf:RegisterEvent("PLAYER_LOGIN")
   qf:SetScript("OnEvent", function()
-    for i = 1, (NUM_CHAT_WINDOWS or 10) do local e = _G["ChatFrame" .. i .. "EditBox"] quiet(e) hookEB(e) end
+    for i = 1, (NUM_CHAT_WINDOWS or 10) do local e = _G["ChatFrame" .. i .. "EditBox"] quiet(e) hookEB(e) pvHook(e) end
   end)
 end
 
