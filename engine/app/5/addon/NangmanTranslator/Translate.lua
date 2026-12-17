@@ -168,6 +168,8 @@ local function pump(now)
   end
 end
 
+function NT.stripInfo() return strip ~= nil, #pendBytes + #pendMid + #pendLow, shownAny end
+
 local EV = {
   "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_EMOTE",
   "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING",
@@ -1749,10 +1751,22 @@ do
     pv.due = GetTime() + 0.4
     C_Timer.After(0.42, function() if pv.due and GetTime() >= pv.due then pcall(pvRun, eb) end end)
   end
+  local ebRing = {}
+  local function ebSnap(eb, ev)
+    local tex
+    for _, r in ipairs({ eb:GetRegions() }) do if r.GetObjectType and r:GetObjectType() == "Texture" and r:IsShown() then tex = r:GetAlpha() break end end
+    local p = eb:GetParent()
+    local o = NT.ours and NT.ours[eb]
+    local nm = (eb:GetName() or "?"):gsub("^ChatFrame", ""):gsub("EditBox$", "")
+    ebRing[#ebRing + 1] = ("%s %s %s 보임=%s 초점=%s 투명=%.2f 테두리=%s 부모=%s 같이=%s 연결=%s 번역기명령=%s"):format(date("%H:%M:%S"), nm, ev, eb:IsShown() and "예" or "아니", eb:HasFocus() and "예" or "아니", eb:GetAlpha(), tex and ("%.2f"):format(tex) or "-", p and (p:GetName() or "이름없음") or "-", (NT.chatDual and NT.chatDual()) and "예" or "아니", (NT.alive and NT.alive()) and "예" or "아니", o and ("%.1f초 전"):format(GetTime() - o) or "-")
+    if #ebRing > 40 then table.remove(ebRing, 1) end
+  end
+  function NT.ebLog() return ebRing end
   local pvHooked = {}
   local function pvHook(eb)
     if not eb or pvHooked[eb] or not eb.HookScript then return end
     pvHooked[eb] = true
+    for _, ev in ipairs({ "OnShow", "OnHide", "OnEditFocusGained", "OnEditFocusLost" }) do eb:HookScript(ev, function(self) pcall(ebSnap, self, ev:gsub("^On", "")) end) end
     eb:HookScript("OnTextChanged", function(self) pvKick(self) end)
     eb:HookScript("OnEditFocusLost", function() pcall(pvOff) end)
     eb:HookScript("OnHide", function() pcall(pvOff) end)
@@ -1765,6 +1779,8 @@ do
   end
   if EventRegistry and EventRegistry.RegisterCallback then pcall(EventRegistry.RegisterCallback, EventRegistry, "ChatFrame.OnEditBoxPreSendText", function(_, eb) pcall(preSend, eb) end, IN) end
   if type(ChatEdit_ParseText) == "function" then hooksecurefunc("ChatEdit_ParseText", function(eb, send) if send == 1 then pcall(preSend, eb) end end) end
+  function NT.ebInfo() local a, b = 0, 0 for _ in pairs(hooked) do a = a + 1 end for _ in pairs(pvHooked) do b = b + 1 end return a, b end
+  function NT.pvProbe(ct) local ok, tg = pcall(dualTo, ct or "SAY") return ok and tg ~= nil end
   local seen = {}
   local function quiet(eb)
     if not eb or seen[eb] or not eb.HookScript then return end

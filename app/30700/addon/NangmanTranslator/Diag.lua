@@ -235,6 +235,74 @@ local function show(fn)
   if not fn then NT.diagPush() end
 end
 
+local function fnCheck()
+  local o = {}
+  local function add(pass, name, val) o[#o + 1] = (pass == nil and "· " or (pass and "✓ " or "⚠ ")) .. name .. " · " .. tostring(val) end
+  local bv, bb = GetBuildInfo()
+  add(nil, "애드온", tostring(meta("NangmanTranslator", "Version")) .. " · 클라이언트 " .. tostring(bv) .. "." .. tostring(bb))
+  local alive = NT.alive and NT.alive() or false
+  add(alive, "번역기 연결", alive and "됨" or "안 됨 (번역기를 켜 주세요)")
+  local on = NT.trOn and NT.trOn() or false
+  add(nil, "번역", on and "켬" or "끔")
+  local dual = NT.chatDual and NT.chatDual() or false
+  local native = NT.chatNative and NT.chatNative() or false
+  add(nil, "대화창 방식", dual and "기본창 같이 쓰기" or (native and "기본 대화창" or "번역 대화창"))
+  local p = _G.NangmanTrChat
+  local pw, ph = p and p:GetWidth() or 0, p and p:GetHeight() or 0
+  add(p ~= nil and p:GetLeft() ~= nil and pw > 50 and ph > 30, "번역 대화창 자리", p and ("%dx%d · %s"):format(pw, ph, (NT.chatCfg and NT.chatCfg().locked) and "잠김" or "풀림") or "없음")
+  if NT.stripInfo then
+    local has, q = NT.stripInfo()
+    add(has and q < 6000, "신호 띠", (has and "있음" or "없음") .. " · 보낼 대기 " .. q .. "바이트")
+  end
+  local eb = _G.ChatFrame1EditBox
+  local okc, ct = pcall(function() return eb and eb:GetAttribute("chatType") end)
+  local sct = okc and ct ~= nil and not (issecretvalue and issecretvalue(ct))
+  add(sct, "입력창 대화 종류 읽기", sct and tostring(ct) or "못 읽음")
+  if NT.ebInfo then
+    local nb = 0
+    for i = 1, (NUM_CHAT_WINDOWS or 10) do if _G["ChatFrame" .. i .. "EditBox"] then nb = nb + 1 end end
+    local a, b = NT.ebInfo()
+    add(a >= nb and b >= nb and nb > 0, "기본 입력창 연결", "보내기 " .. a .. " · 미리보기 " .. b .. " / 입력창 " .. nb)
+  end
+  local st = NT.db and NT.db().trState
+  local trs = type(st) == "table" and type(st.tr) == "table"
+  add(trs, "번역 설정 받음", trs and "됨" or "아직 (번역기와 연결되면 받아요)")
+  if trs and NT.pvProbe then
+    local w = {}
+    for _, c in ipairs({ "SAY", "PARTY", "RAID", "GUILD" }) do w[#w + 1] = c .. (NT.pvProbe(c) and "=번역" or "=그대로") end
+    add(nil, "보낼 때 번역", table.concat(w, " "))
+  end
+  local um = UpdateAddOnMemoryUsage or (C_AddOns and C_AddOns.UpdateAddOnMemoryUsage)
+  local gm = GetAddOnMemoryUsage or (C_AddOns and C_AddOns.GetAddOnMemoryUsage)
+  if um and gm then
+    pcall(um)
+    local okm, kb = pcall(gm, "NangmanTranslator")
+    if okm and type(kb) == "number" then add(kb < 40000, "애드온 메모리", ("%.1fMB"):format(kb / 1024)) end
+  end
+  local okf, fps = pcall(GetFramerate)
+  if okf and type(fps) == "number" then add(nil, "지금 프레임", ("%.0f"):format(fps)) end
+  local okd, dt = pcall(NT.diag)
+  if okd and type(dt) == "string" then
+    for ln in dt:gmatch("[^\n]+") do
+      if ln:find("^✓") or ln:find("^⚠") then o[#o + 1] = ln end
+    end
+  end
+  local lg = NT.ebLog and NT.ebLog()
+  if lg and #lg > 0 then
+    o[#o + 1] = "[입력창 기록]"
+    for i = math.max(1, #lg - 14), #lg do o[#o + 1] = lg[i] end
+  end
+  return o
+end
+
+function NT.fnCheck()
+  local o = fnCheck()
+  local n1, n2 = 0, 0
+  for _, l in ipairs(o) do if l:find("^✓") then n1 = n1 + 1 elseif l:find("^⚠") then n2 = n2 + 1 end end
+  if NT.push then pcall(NT.push, "CK", unpack(o)) C_Timer.After(3, function() pcall(NT.push, "CK", unpack(o)) end) end
+  return "[낭만 기능 점검 · 게임 쪽] 통과 " .. n1 .. " · 확인 필요 " .. n2 .. "\n" .. table.concat(o, "\n") .. "\n\n프로그램 쪽 점검은 번역 대화창에 결과가 떠요 (10초쯤 걸려요)"
+end
+
 SLASH_NTPAL1 = "/ntpal"
 SlashCmdList.NTPAL = function() show(palDiag) end
 
@@ -244,6 +312,10 @@ SlashCmdList.NTDIAG = function() show() NT.diagPush() end
 
 SLASH_NTBGTEST1 = "/낭만전장시험"
 SLASH_NTBGTEST2 = "/ntbgtest"
+SLASH_NTFNCHK1 = "/낭만점검"
+SLASH_NTFNCHK2 = "/ntcheck"
+SlashCmdList.NTFNCHK = function() show(NT.fnCheck) end
+
 SlashCmdList.NTBGTEST = function()
   if not NT.bgTest then return end
   local msg

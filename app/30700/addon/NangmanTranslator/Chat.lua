@@ -991,7 +991,7 @@ do
     if x and x.__ntPar and x.GetParent and x:GetParent() == grave then pcall(x.SetParent, x, x.__ntPar) end
   end
   local function bgOffG() local d = NangmanTranslatorDB return d and type(d.translate) == "table" and d.translate.bgOff and true or false end
-  function NT.chatDual() return (cfg().dual and (NT.trLive() or bgOffG())) and true or false end
+  function NT.chatDual() return (cfg().dual and (NT.trOn() or bgOffG())) and true or false end
   function NT.chatNativeOff() return (cfg().native and not NT.trLive()) and true or false end
   function NT.chatNative() return (cfg().native and not NT.trLive()) or NT.chatDual() end
   local function showBlizz()
