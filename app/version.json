@@ -25,8 +25,8 @@
   },
   {
    "p": "app/NangmanEngine.dll",
-   "sha256": "cb081b359f5367d4e786f2c72a47e63db11f04d7176d9ecc29f476566a89b428",
-   "size": 2039296
+   "sha256": "9b75dbaf06e25b55947c274efc6e1ed32d0fb4cd656615a5e68db770a348bf52",
+   "size": 2061312
   },
   {
    "p": "app/Uninstall.exe",
