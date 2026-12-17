@@ -168,6 +168,18 @@ local function pump(now)
   end
 end
 
+local KBN = { { "char", "TOGGLECHARACTER0" }, { "talent", "TOGGLETALENTS" }, { "bag", "OPENALLBAGS" }, { "lfg", "TOGGLELFGPARENT", "TOGGLEGROUPFINDER", "TOGGLELFG" }, { "book", "TOGGLESPELLBOOK" }, { "guild", "TOGGLEGUILDTAB", "TOGGLESOCIAL" }, { "menu", "TOGGLEGAMEMENU" } }
+function NT.keyBinds()
+  local o = {}
+  for _, e in ipairs(KBN) do
+    for i = 2, #e do
+      local ok, v = pcall(GetBindingKey, e[i])
+      if ok and type(v) == "string" and v ~= "" then o[#o + 1] = e[1] .. "=" .. v break end
+    end
+  end
+  return table.concat(o, ";")
+end
+
 function NT.stripInfo() return strip ~= nil, #pendBytes + #pendMid + #pendLow, shownAny end
 
 local EV = {
@@ -801,7 +813,7 @@ do
   function NT.alive() return alive and true or false end
   local hf = CreateFrame("Frame")
   hf:RegisterEvent("PLAYER_ENTERING_WORLD")
-  NT.onEvent(hf, function(_, _, isLogin, isReload) if isLogin or isReload then local d0 = db() if isReload and d0.seenT and time() - d0.seenT < 900 then alive = true end C_Timer.After(4, function() local uh, th = "", "" if NT.chatHello then local ok, a, b = pcall(NT.chatHello) if ok then uh, th = a, b end end push("A", 1, "m", uh, th, alive and 1 or 0, T.s2 and 1 or 0) end) end end)
+  NT.onEvent(hf, function(_, _, isLogin, isReload) if isLogin or isReload then local d0 = db() if isReload and d0.seenT and time() - d0.seenT < 900 then alive = true end C_Timer.After(4, function() local uh, th = "", "" if NT.chatHello then local ok, a, b = pcall(NT.chatHello) if ok then uh, th = a, b end end push("A", 1, "m", uh, th, alive and 1 or 0, T.s2 and 1 or 0) if NT.keyBinds then local okk, kb = pcall(NT.keyBinds) if okk and kb then push("KB", kb) end end end) end end)
   function NT.seen()
     local was = alive
     alive = true
@@ -824,7 +836,9 @@ do
   NT.onEvent(pf, function(_, _, isLogin, isReload)
     if not (isLogin or isReload) then return end
     contact = nil
-    C_Timer.After(isReload and 15 or 45, function()
+    local d1 = db()
+    local recent = isReload and d1.seenT and time() - d1.seenT < 900
+    C_Timer.After(recent and 60 or isReload and 15 or 45, function()
       if contact then return end
       alive = false
       local d = db()

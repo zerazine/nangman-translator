@@ -1,9 +1,11 @@
 local NT = NangmanTr
 if not NT or NT.inert then return end
 
+local MEDIA = NT.MEDIA
+local KO = not GetLocale or GetLocale() == "koKR"
+local STANDARD_TEXT_FONT = KO and STANDARD_TEXT_FONT or MEDIA .. "GJ_Warhaven.ttf"
 local FACE = STANDARD_TEXT_FONT or "Fonts\\2002.TTF"
 local GOLD = { 0.96, 0.82, 0.48 }
-local MEDIA = NT.MEDIA
 local secret = NT.secret
 
 local crisp
@@ -121,6 +123,7 @@ do
     if c.bg == nil then c.bg = 0.6 end
     if c.fade == nil then c.fade = 0 end
     if c.cfont == nil then c.cfont = 13 end
+    if c.bfont == nil then c.bfont = not KO end
     if type(c.center) ~= "table" then c.center = { say = true, party = true, raid = true, inst = true, whisper = true } c.cenV2 = true end
     if not c.cenV2 then
       local e = c.center
@@ -132,7 +135,7 @@ do
   NT.chatCfg = cfg
   local function lookSave()
     local c = cfg()
-    NT.db().chatLook = { face = c.face, thin = c.thin, font = c.font, bg = c.bg, fade = c.fade, keep = c.keep, native = c.native, cfont = c.cfont }
+    NT.db().chatLook = { face = c.face, thin = c.thin, font = c.font, bg = c.bg, fade = c.fade, keep = c.keep, native = c.native, cfont = c.cfont, bfont = c.bfont }
   end
   local CENTER_KEYS = { say = "s", party = "p", raid = "r", inst = "i", guild = "g", whisper = "w", channel = "c" }
   function NT.centerFont() return cfg().cfont or 13 end
@@ -540,6 +543,7 @@ do
     return fontOK[path]
   end
   local FACES = { maple = { "GJ_MapleBold", "GJ_MapleLight" }, wow = { "GJ_UI", "GJ_UILight" }, bing = { "GJ_Binggrae", "GJ_Binggrae" }, malgun = { "GJ_MalgunBold", "GJ_Malgun" }, pret = { "Pretendard-Bold", "Pretendard-Light" }, war = { "GJ_WarhavenBold", "GJ_Warhaven" } }
+  local fontWait, fontTry
   local function fontFile()
     local c = cfg()
     local fc = FACES[c.face or ""]
@@ -548,12 +552,18 @@ do
         local path = MEDIA .. nm .. ".ttf"
         if fontReady(path) then return path end
       end
+      if not fontWait and (fontTry or 0) < 10 then
+        fontWait, fontTry = true, (fontTry or 0) + 1
+        C_Timer.After(1, function() fontWait = nil if NT.reFont then pcall(NT.reFont) end end)
+      end
     end
     local f = ChatFontNormal and ChatFontNormal:GetFont() return f or STANDARD_TEXT_FONT
   end
   NT.chatFace = fontFile
   function NT.chatFontSize() return cfg().font end
+  NT.chatFontFile = fontFile
   local function applyFont()
+    if NT.baseFont then pcall(NT.baseFont) end
     local c = cfg()
     for _, m in pairs(frames) do
       m:SetFont(fontFile(), c.font, "") m:SetShadowColor(0, 0, 0, 0) m:SetShadowOffset(0, 0)
@@ -562,6 +572,7 @@ do
     local eb = ChatFrame1EditBox
     if eb then pcall(eb.SetFont, eb, fontFile(), math.max(13, c.font), "") end
   end
+  NT.reFont = applyFont
   C_Timer.After(1, function() for _, fc in pairs(FACES) do for _, nm in ipairs(fc) do local fp = UIParent:CreateFontString(nil, "OVERLAY") pcall(fp.SetFont, fp, MEDIA .. nm .. ".ttf", 12, "") pcall(fp.SetText, fp, "가A") fp:Hide() end end end)
   C_Timer.After(3.5, function() pcall(applyFont) end)
   C_Timer.After(8, function() pcall(applyFont) end)
@@ -1152,6 +1163,9 @@ do
         c.face = face c.thin = (th == "1") applyFont() if NT.feedRefresh then pcall(NT.feedRefresh) end
         c.native = (nat == "1") if NT.syncNative then NT.syncNative() end
       end
+    elseif cmd == "bfont" then
+      c.bfont = (rest == "1") if NT.baseFont then pcall(NT.baseFont) end lookSave()
+      if NT.chatSettingsRefresh then NT.chatSettingsRefresh() end
     elseif cmd == "face" then
       local k, th = rest:match("^(%S+)%s*(%S*)$")
       if k then c.face = k c.thin = (th == "1") applyFont() if NT.feedRefresh then pcall(NT.feedRefresh) end end
@@ -1545,7 +1559,8 @@ do
       elseif kind == "fade" then c.fade = v applyFade()
       elseif kind == "keep" then c.keep = v
       elseif kind == "native" then c.native = v if NT.syncNative then NT.syncNative() end
-      elseif kind == "dual" then c.dual = v if NT.syncNative then NT.syncNative() end pcall(NT.dualPlace, v) end
+      elseif kind == "dual" then c.dual = v if NT.syncNative then NT.syncNative() end pcall(NT.dualPlace, v)
+      elseif kind == "bfont" then c.bfont = v if NT.baseFont then pcall(NT.baseFont) end end
       uiVer() lookSave()
       local sv = v
       if type(v) == "boolean" then sv = v and "1" or "0" elseif type(v) == "number" then sv = string.format("%.2f", v) end
@@ -1749,6 +1764,12 @@ do
           elseif fontOpen == "wt" then
             dropList({ { false, "보통", fontFile(), not c.thin }, { true, "얇게", fontFile(), c.thin and true or false } }, WW, wx, function(v) setUI("thin", v) end)
           end
+        end
+        do
+          y = y + 8
+          local o = switch(0, SXW, "와우 기본 대화창도 이 글꼴로", c.bfont and ("기본 대화창 글씨도 " .. (FNM[c.face or "maple"] or "이 글꼴") .. "로 보여요") or "끄면 기본 대화창은 와우 원래 글꼴", c.bfont and true or false, function() setUI("bfont", not c.bfont) end)
+          if o.lk then o.lk:Hide() end if o.lkA then o.lkA:Hide() end
+          y = y + 38
         end
         do
           y = y + 12
@@ -3205,5 +3226,62 @@ do
       local x = CreateFrame("Button", nil, w, "UIPanelButtonTemplate") x:SetSize(60, 20) x:SetPoint("BOTTOMRIGHT", -8, 6) x:SetText("닫기") x:SetScript("OnClick", function() w:Hide() end)
     end
     w.eb:SetText(t) w:Show() w.eb:SetFocus() w.eb:HighlightText()
+  end
+end
+
+do
+  local orig, hooked, cur, busy = {}, {}, nil, false
+  local function keep(o, f, sz, fl)
+    if busy or not cur or f == cur or not sz then return end
+    orig[o] = f
+    busy = true pcall(o.SetFont, o, cur, sz, fl or "") busy = false
+  end
+  local function fix(o, file)
+    if type(o) ~= "table" or not o.GetFont then return end
+    if not hooked[o] and o.SetFont then hooked[o] = true hooksecurefunc(o, "SetFont", keep) end
+    local f, sz, fl = o:GetFont()
+    if not sz then return end
+    busy = true
+    if file then
+      if f ~= file then
+        if orig[o] == nil then orig[o] = f end
+        pcall(o.SetFont, o, file, sz, fl or "")
+      end
+    elseif orig[o] then
+      pcall(o.SetFont, o, orig[o], sz, fl or "")
+      orig[o] = nil
+    end
+    busy = false
+  end
+  function NT.baseFont()
+    local c = NT.chatCfg and NT.chatCfg()
+    local file = c and c.bfont and NT.chatFontFile and NT.chatFontFile() or nil
+    if file and file:sub(1, #MEDIA) ~= MEDIA then return end
+    cur = file
+    for _, n in ipairs({ "ChatFontNormal", "ChatFontSmall", "ChatFontLarge" }) do fix(_G[n], file) end
+    for i = 1, (NUM_CHAT_WINDOWS or 10) + 20 do
+      local cf = _G["ChatFrame" .. i]
+      if cf then
+        fix(cf, file)
+        local eb = _G["ChatFrame" .. i .. "EditBox"]
+        if eb then fix(eb, file) fix(eb.header or _G["ChatFrame" .. i .. "EditBoxHeader"], file) end
+      end
+    end
+  end
+  local ev = CreateFrame("Frame")
+  ev:RegisterEvent("PLAYER_LOGIN")
+  ev:SetScript("OnEvent", function()
+    pcall(NT.baseFont)
+    C_Timer.After(2, function() pcall(NT.baseFont) end)
+    C_Timer.After(5, function() local c = NT.chatCfg and NT.chatCfg() if c and NT.push then pcall(NT.push, "D", "ui", "bfont", c.bfont and "1" or "0") end end)
+  end)
+  if FCF_SetChatWindowFontSize then hooksecurefunc("FCF_SetChatWindowFontSize", function() pcall(NT.baseFont) end) end
+  if FCF_OpenTemporaryWindow then hooksecurefunc("FCF_OpenTemporaryWindow", function() C_Timer.After(0, function() pcall(NT.baseFont) end) end) end
+  local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
+  if LSM and LSM.Register then
+    local mask = (LSM.LOCALE_BIT_koKR or 1) + (LSM.LOCALE_BIT_western or 128)
+    for _, v in ipairs({ { "낭만 워헤이븐", "GJ_Warhaven" }, { "낭만 워헤이븐 굵게", "GJ_WarhavenBold" }, { "낭만 메이플", "GJ_MapleBold" }, { "낭만 프리텐다드", "Pretendard-Bold" } }) do
+      pcall(LSM.Register, LSM, "font", v[1], MEDIA .. v[2] .. ".ttf", mask)
+    end
   end
 end
