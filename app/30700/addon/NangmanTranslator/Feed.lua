@@ -206,13 +206,15 @@ local function trim()
   while #lines > MAXL do local o = table.remove(lines, 1) o:Hide() if o.nb then o.nb:Hide() o.nb.who = nil end pool[#pool + 1] = o end
 end
 function NT.feedClear() while #lines > 0 do local o = table.remove(lines, 1) o:Hide() if o.nb then o.nb:Hide() o.nb.who = nil end pool[#pool + 1] = o end end
+local RET = WOW_PROJECT_ID and WOW_PROJECT_MAINLINE and WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+local function dname(s) if RET then return (s:gsub("%-.*", "")) end return (s:gsub("%s*%-%s*", " ")) end
 local function push(sender, msg, guid, kind, mine, bn)
   local me = UnitName("player")
   local isMe = mine or (type(sender) == "string" and not secret(sender) and sender:gsub("%-.*", "") == me)
   if trActive() then trDing(isMe) return end
   ding(isMe)
   local l = newLine()
-  local who = (type(sender) == "string" and not secret(sender)) and sender:gsub("%-.*", "") or sender
+  local who = (type(sender) == "string" and not secret(sender)) and dname(sender) or sender
   local col = isMe and "ffffe9b8" or nameColor(guid)
   local mc = (kind == "raid" and "|cffff9a5a") or (kind == "warn" and "|cffff5a5a") or (kind == "whisper" and "|cffff80ff")
     or (kind == "say" and "|cffffffff") or (kind == "yell" and "|cffff4040") or (kind == "guild" and "|cff40ff40") or (kind == "channel" and "|cffffc0c0") or "|cffaad4ff"

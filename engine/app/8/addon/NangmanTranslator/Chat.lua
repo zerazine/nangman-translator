@@ -670,7 +670,7 @@ do
       local info = ChatTypeInfo and idx and ChatTypeInfo["CHANNEL" .. idx]
       local r, g, b = 1, 0.75, 0.75
       if info then r, g, b = info.r, info.g, info.b end
-      local short = sender:gsub("%-.*", "")
+      local short = (WOW_PROJECT_ID and WOW_PROJECT_MAINLINE and WOW_PROJECT_ID == WOW_PROJECT_MAINLINE) and sender:gsub("%-.*", "") or sender:gsub("%s*%-%s*", " ")
       local nm = short
       if guid and GetPlayerInfoByGUID then
         local ok, _, cls = pcall(GetPlayerInfoByGUID, guid)
