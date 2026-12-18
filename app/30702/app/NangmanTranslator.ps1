@@ -8,6 +8,25 @@ $LogFile = Join-Path $Dir 'translate-error.log'
 function Log($m) { try { if ((Test-Path -LiteralPath $LogFile) -and (Get-Item -LiteralPath $LogFile).Length -gt 1MB) { Move-Item -LiteralPath $LogFile ($LogFile -replace '\.log$', '.old.log') -Force }; Add-Content -Encoding UTF8 $LogFile ("[{0}] {1}" -f (Get-Date -Format 'MM-dd HH:mm:ss'), $m) } catch {} }
 trap { Log ("멈춤: " + $_ + " @ " + $_.InvocationInfo.ScriptLineNumber); break }
 $Launcher = Join-Path $Dir 'NangmanTranslator.exe'
+if ($env:NT_LAUNCH -eq '1' -and (Test-Path -LiteralPath $Launcher) -and (Test-Path -LiteralPath (Join-Path $Dir 'NangmanEngine.dll'))) {
+  try {
+    if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($Launcher)).IndexOf('NangmanEngine') -lt 0) {
+      Add-Type -AssemblyName System.Net.Http
+      [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+      $lfH = New-Object System.Net.Http.HttpClient; $lfH.Timeout = [TimeSpan]::FromSeconds(20)
+      $lfB = 'https://zerazine.github.io/nangman-translator/app/'
+      $lfJ = $lfH.GetStringAsync($lfB + 'version.json?t=' + [DateTime]::UtcNow.Ticks).Result | ConvertFrom-Json
+      $lfF = @($lfJ.files | Where-Object { $_.p -eq 'app/NangmanTranslator.exe' }) | Select-Object -First 1
+      $lfX = $lfH.GetByteArrayAsync($lfB + [string]$lfJ.v + '/app/NangmanTranslator.exe?t=' + [DateTime]::UtcNow.Ticks).Result
+      $lfS = -join ([Security.Cryptography.SHA256]::Create().ComputeHash($lfX) | ForEach-Object { $_.ToString('x2') })
+      if ($lfF -and $lfS -eq ([string]$lfF.sha256).ToLower()) {
+        $lfT = $Launcher + '.new'; [IO.File]::WriteAllBytes($lfT, $lfX)
+        for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $lfT); $i++) { try { Move-Item -LiteralPath $lfT -Destination $Launcher -Force -ErrorAction Stop } catch { Start-Sleep -Milliseconds 250 } }
+        if (-not (Test-Path -LiteralPath $lfT)) { Log '실행기 자리에 설치 프로그램이 있어 정식판 실행기로 바꿈'; $env:NT_LAUNCH = $null; Start-Process -FilePath $Launcher -ArgumentList '/run' -WorkingDirectory $Dir; exit }
+      } else { Log '실행기 고치기: 받은 파일 검사값 틀림' }
+    }
+  } catch { Log ('실행기 고치기 실패: ' + $_) }
+}
 if ($env:NT_LAUNCH -ne '1' -and (Test-Path -LiteralPath $Launcher)) {
   try { $lp = Start-Process -FilePath $Launcher -ArgumentList '/run' -WorkingDirectory $Dir -PassThru -ErrorAction Stop; if ($lp) { Log '실행기로 넘겨서 다시 켬 (창 없이)'; exit } } catch { Log ('실행기 실패 (그대로 켬): ' + $_) }
 }
@@ -7295,7 +7314,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30701
+$APPV = 30702
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
