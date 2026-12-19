@@ -159,8 +159,9 @@ function NT.diag()
 end
 
 function NT.diagPush()
-  local ok, _, code = pcall(NT.diag)
-  if ok and code and NT.push then pcall(NT.push, "DG", code) end
+  local ok, a, code = pcall(NT.diag)
+  if not (ok and code) then code = "v=" .. tostring(meta("NangmanTranslator", "Version")) .. ";e=" .. (tostring(a or "?"):gsub("[;\t\n=]", " ")):sub(1, 160) end
+  if NT.push then pcall(NT.push, "DG", code) end
 end
 
 local function sec(v)

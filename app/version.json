@@ -1,11 +1,11 @@
 {
- "v": 30702,
+ "v": 30703,
  "ver": "3.07",
  "date": "2026-12-18",
  "files": [
   {
    "p": "app/NangmanTranslator.ps1",
-   "sha256": "a64c985b0113f4e0c3a58f9a5a73dc0e3c6f914158d7117b801058ccf9cb00fd",
+   "sha256": "c046ad563aca6e7d9b3d28eae8a7d9bc06163907fbf0a442ade55047967e4101",
    "size": 743377
   },
   {
@@ -25,8 +25,8 @@
   },
   {
    "p": "app/NangmanEngine.dll",
-   "sha256": "b497df3087212cb04b59cba29d4813ee8b780638202cc73f58b5c3e60f665a6d",
-   "size": 2084864
+   "sha256": "664dad59eef383dbc2aa6485261c617e6e754b5ebb5b3bea887a580d32f51ece",
+   "size": 2085888
   },
   {
    "p": "app/Uninstall.exe",
@@ -105,17 +105,17 @@
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator.toc",
-   "sha256": "b9aba6cce732087928b182a69b22bf722f9ba7d8ccc1d63cca0368c7d8605585",
+   "sha256": "61c22907478d3b457afd42d9d51567520ec82c6c2a78b7fd7a2589043527864d",
    "size": 529
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator_Camelot.toc",
-   "sha256": "59ab300d534e847b6d6fb7a048b9fbf71d17fd1409b5e667f5e3c4dc22f75ce4",
+   "sha256": "61954c4a536d1643c3a604f2b81fe6e01a810865a537791c3dc7c99169d80390",
    "size": 529
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator_Mainline.toc",
-   "sha256": "01fa74304bf1e1f241fa5f4a54b418ebaf204aa77eebf2c3531a8b31336c7adc",
+   "sha256": "6b127e79492118eeb1beb8dffea78e81c86dc320de12f16149d2ed6adac75633",
    "size": 530
   },
   {
@@ -125,8 +125,8 @@
   },
   {
    "p": "addon/NangmanTranslator/Diag.lua",
-   "sha256": "9674eeb47d97108699cd3f7825ba362d14a6447bebc9148ab303af4f64409939",
-   "size": 15962
+   "sha256": "eb6b79378df005568c27cc0c0a03e4e5c7e1040e5a2705d6fdb005939e0e29c1",
+   "size": 16107
   },
   {
    "p": "addon/NangmanTranslator/media/GJ_Binggrae.ttf",
