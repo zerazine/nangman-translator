@@ -27,9 +27,11 @@ local function b64(s)
   return out
 end
 
-local CELLPX = 3
+local function cellPx() local c = tonumber(db().cell) return (c == 6 or c == 9) and c or 3 end
 local PAYLOAD = 130
 local BYTES = 96
+local function nPay() return math.floor(PAYLOAD * 3 / cellPx()) end
+local function nBytes() local c = cellPx() if c == 3 then return BYTES end return math.floor(nPay() * 6 / 8) end
 local HEAD = 10
 local HOLD = 0.1
 local LV = { 0, 40 / 255, 80 / 255, 120 / 255 }
@@ -39,8 +41,9 @@ NT.stripY = function(f, x, y)
   if not (ph and ph > 0 and x and y and f) then return y end
   local es = f:GetEffectiveScale()
   local u = 768 / ph
-  if x * es >= u * (CELLPX * (HEAD + PAYLOAD) + 10) then return y end
-  local need = u * 8 / es
+  local cp = cellPx()
+  if x * es >= u * (cp * (HEAD + nPay()) + 10) then return y end
+  local need = u * (cp + 5) / es
   return y < need and need or y
 end
 local seq, lastShow, shownAny = 0, 0, false
@@ -50,10 +53,10 @@ local pendMid = ""
 local function layout()
   local ph = NT.screenH()
   if not ph or ph <= 0 then ph = 1080 end
-  local sz = (768 / ph) * CELLPX
+  local sz = (768 / ph) * cellPx()
   strip:ClearAllPoints()
   strip:SetPoint("BOTTOMLEFT", nil, "BOTTOMLEFT", 0, 0)
-  strip:SetSize(sz * (HEAD + PAYLOAD), sz)
+  strip:SetSize(sz * (HEAD + nPay()), sz)
   for i = 1, HEAD + PAYLOAD do
     local t = cells[i]
     if not t then
@@ -141,7 +144,8 @@ T.push = push
 NT.push = push
 local function pump(now)
   if now - lastShow < HOLD then return end
-  while #pendBytes < BYTES and #pendMid > 0 do
+  local nb0 = nBytes()
+  while #pendBytes < nb0 and #pendMid > 0 do
     local nl = pendMid:find("\n", 1, true)
     if nl then pendBytes = pendBytes .. pendMid:sub(1, nl) pendMid = pendMid:sub(nl + 1) else pendBytes = pendBytes .. pendMid pendMid = "" end
   end
@@ -150,7 +154,7 @@ local function pump(now)
     if nl then pendBytes = pendLow:sub(1, nl) pendLow = pendLow:sub(nl + 1) else pendLow = "" end
   end
   if #pendBytes > 0 then
-    local take = BYTES
+    local take = nb0
     if #pendBytes < take then take = #pendBytes end
     local chunk
     while take > 1 and take < #pendBytes do
@@ -714,6 +718,19 @@ NT.onEvent(ld, function(_, ev)
     T.lastFeed = nil
   end
 end)
+function NT.setCell(v)
+  v = tonumber(v)
+  if not (v == 3 or v == 6 or v == 9) then return end
+  local d = db()
+  if (tonumber(d.cell) or 3) == v then return end
+  d.cell = v ~= 3 and v or nil
+  if strip then
+    layout()
+    lastGeo = ""
+    T.lastFeed = nil
+    pcall(geo)
+  end
+end
 function NT.setScreenH(h)
   if NT.physH == h then return end
   NT.physH = h

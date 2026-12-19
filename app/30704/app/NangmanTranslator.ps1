@@ -7314,7 +7314,7 @@ $DictT.Add_Tick({
   } catch { Log "사전 확인: $_" }
 })
 $DictT.Start()
-$APPV = 30703
+$APPV = 30704
 $APPVM = [int]$APPV; $APPVP = 0
 if ($APPV -ge 10000) { $APPVM = [int]([math]::Truncate($APPV / 100)); $APPVP = [int]($APPV % 100) }
 $APPVS = ('{0}.{1:00}' -f [int]([math]::Truncate($APPVM / 100)), [int]($APPVM % 100))
@@ -8458,8 +8458,9 @@ function Bg-OcrParse([string]$txt) {
   $msgs = New-Object System.Collections.ArrayList; $cur = $null
   foreach ($ln in ($txt -split "`n")) {
     $t = Strip-Ts $ln.Trim(); if (-not $t) { continue }
-    $m = [regex]::Match($t, '^[\[\(（{]?\s*(인스\S*|인던\S*|전장\S*|파티\S*|공격대\S*|공대\S*|길\S{0,2}|[로린][드듸]|관리자\S*|Instance|Battleground|Party|Raid|Guild|Officer)(\s+[가-힣]{2,4}|\s+Leader)?\s*[\]\)）}]?\s*[\[\(（{]?\s*([^\]\)）}:：;；•·]{2,40}?)\s*[\]\)）}]?\s*[:：;；•·]\s*(.+)$')
-    if ($m.Success) { $g3 = $m.Groups[3]; $br = ($g3.Index -gt 0 -and '[(（{'.Contains([string]$t[$g3.Index - 1])); $g1 = $m.Groups[1].Value; $ty = $(if ($g1 -like '파티*' -or $g1 -eq 'Party') { 'PARTY' } elseif ($g1 -like '공*' -or $g1 -eq 'Raid') { 'RAID' } elseif ($g1 -match '^(길|[로린][드듸]|Guild)') { 'GUILD' } elseif ($g1 -like '관리자*' -or $g1 -eq 'Officer') { 'OFFICER' } else { 'INSTANCE_CHAT' }); $cur = @{ who = (Bg-OcrWho $g3.Value $br); msg = $m.Groups[4].Value.Trim(); t = $ty }; [void]$msgs.Add($cur); continue }
+    $t = $t -replace '^([\[\(（{]?\s*)([가-힣]{1,4})\s+([가-힣]{1,4})(?=\s*[\]\)）}1lI])', '$1$2$3'
+    $m = [regex]::Match($t, '^[\[\(（{]?\s*([공황][격껵각]\S*|인스\S*|인던\S*|전장\S*|파티\S*|공격대\S*|공대\S*|길\S{0,2}|[로린권원킏][드듸]|관리자\S*|Instance|Battleground|Party|Raid|Guild|Officer)(\s+[가-힣]{2,4}|\s+Leader)?\s*[\]\)）}]?\s*[\[\(（{]?\s*([^\]\)）}:：;；•·]{2,40}?)\s*[\]\)）}]?\s*[:：;；•·]\s*(.+)$')
+    if ($m.Success) { $g3 = $m.Groups[3]; $br = ($g3.Index -gt 0 -and '[(（{'.Contains([string]$t[$g3.Index - 1])); $g1 = $m.Groups[1].Value; $ty = $(if ($g1 -like '파티*' -or $g1 -eq 'Party') { 'PARTY' } elseif ($g1 -match '^[공황]' -or $g1 -eq 'Raid') { 'RAID' } elseif ($g1 -match '^(길|[로린권원킏][드듸]|Guild)') { 'GUILD' } elseif ($g1 -like '관리자*' -or $g1 -eq 'Officer') { 'OFFICER' } else { 'INSTANCE_CHAT' }); $cur = @{ who = (Bg-OcrWho $g3.Value $br); msg = $m.Groups[4].Value.Trim(); t = $ty }; [void]$msgs.Add($cur); continue }
     $m = [regex]::Match($t, '^[\[\(（{]?\s*(\d{1,2})\s*[.,]\s*([^\]\)）}\[]{1,30}?)\s*[\]\)）}]\s*[\[\(（{]?\s*([A-Za-z][^\]\)）}:：;；•·]{1,39}?)\s*[\]\)）}]?\s*[:：;；]\s*(.+)$')
     if ($m.Success) { $cur = @{ who = (Bg-OcrWho $m.Groups[3].Value $true); msg = $m.Groups[4].Value.Trim(); t = 'CHANNEL'; cnum = $m.Groups[1].Value; cname = $m.Groups[2].Value.Trim() }; [void]$msgs.Add($cur); continue }
     if ([string]$BgO.lang -notlike 'ko*') {

@@ -623,7 +623,9 @@ do
     end
     for _, tb in ipairs(allTabs and allTabs() or TABS) do
       if shows(filt(tb.key), key, tb.key, ty) and frames[tb.key] then
-        pcall(frames[tb.key].AddMessage, frames[tb.key], text, r, g, b)
+        local fr = frames[tb.key]
+        pcall(fr.AddMessage, fr, text, r, g, b)
+        if not quiet and fr.nb and fr:GetScrollOffset() > 0 then fr.nb.bump() end
         if not quiet and tb.key ~= "all" and not (UD.isAct and UD.isAct(tb.key)) then for _, md in ipairs(medals) do if md.key == tb.key then md.unread = true md.glow:Show() end end if tabMoreDot then tabMoreDot() end end
       end
     end
@@ -1246,6 +1248,8 @@ do
     elseif cmd == "feedpos" then
       local x, y, w, h = rest:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%S+)$")
       if x and NT.feedSetPx then NT.feedSetPx(tonumber(x), tonumber(y), tonumber(w), tonumber(h)) end
+    elseif cmd == "cell" then
+      if NT.setCell then NT.setCell(rest) end
     elseif cmd == "ph" then
       local v = tonumber(rest)
       if v and v >= 300 and v <= 10000 and NT.setScreenH then NT.setScreenH(math.floor(v)) end
@@ -1872,10 +1876,33 @@ do
       end
       if NT.openLink then NT.openLink(link, text, button, ChatFrame1) else pcall(SetItemRef, link, text, button, ChatFrame1) end
     end)
+    local nb = CreateFrame("Button", nil, P)
+    nb:SetFrameLevel(m:GetFrameLevel() + 6)
+    nb:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", 0, 4)
+    nb.pl = pill(nb, 22) nb.pl.set({ 0.110, 0.094, 0.063, 0.96 }, { 0.788, 0.643, 0.416, 1 })
+    nb.dot = CreateFrame("Frame", nil, nb) nb.dot.pl = pill(nb.dot, 16) nb.dot.pl.set({ 0.890, 0.765, 0.604, 1 }, nil) nb.dot:SetPoint("LEFT", 3, 0)
+    nb.n = nb.dot:CreateFontString(nil, "OVERLAY") nb.n:SetFont(UIFONT, 10.5, "") nb.n:SetShadowOffset(0, 0) nb.n:SetPoint("CENTER", 0, 0) nb.n:SetTextColor(0.102, 0.078, 0.031)
+    nb.t = nb:CreateFontString(nil, "OVERLAY") nb.t:SetFont(UIFONT, 11.5, "") nb.t:SetShadowOffset(0, 0) nb.t:SetPoint("LEFT", nb.dot, "RIGHT", 6, 0) nb.t:SetTextColor(0.914, 0.843, 0.706) nb.t:SetText("새 대화 ↓")
+    nb.c = 0
+    nb:Hide()
+    function nb.clear() nb.c = 0 nb:Hide() end
+    function nb.bump()
+      nb.c = nb.c + 1
+      nb.n:SetText(nb.c > 99 and "99+" or tostring(nb.c))
+      local dw = math.max(16, nb.n:GetStringWidth() + 8)
+      nb.dot.pl.size(dw)
+      nb.pl.size(3 + dw + 6 + nb.t:GetStringWidth() + 10)
+      if m:IsShown() then nb:Show() end
+    end
+    nb:SetScript("OnClick", function() m:ScrollToBottom() nb.clear() end)
+    m:HookScript("OnShow", function() if nb.c > 0 then nb:Show() end end)
+    m:HookScript("OnHide", function() nb:Hide() end)
+    m.nb = nb
     m:EnableMouseWheel(true)
     m:SetScript("OnMouseWheel", function(self, d)
       if IsShiftKeyDown() then if d > 0 then self:ScrollToTop() else self:ScrollToBottom() end
       elseif d > 0 then self:ScrollUp() self:ScrollUp() else self:ScrollDown() self:ScrollDown() end
+      if self:GetScrollOffset() == 0 then nb.clear() end
     end)
     m:RegisterForDrag("LeftButton")
     m:SetScript("OnDragStart", dragStart) m:SetScript("OnDragStop", dragStop)
