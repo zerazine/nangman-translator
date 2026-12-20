@@ -2733,7 +2733,7 @@ do
         if fpop and fpop:IsShown() and not over(fpop) then
           local onTab = over(plusBtn)
           for _, b in pairs(tabBtns) do if over(b) then onTab = true end end
-          if not onTab then if fpop.nb and fpop.nb:HasFocus() then fpop.nb:ClearFocus() end fpop:Hide() end
+          if not onTab then if NT.focus(fpop.nb) then fpop.nb:ClearFocus() end fpop:Hide() end
         end
       end
       local of = CreateFrame("Frame")
@@ -2764,7 +2764,7 @@ do
       end
       local function phPaint() CIN.ph:SetShown((eb:GetText() or "") == "") end
       eb:HookScript("OnTextChanged", phPaint)
-      local function centerOK() return not NT.trLive() and NT.feedEnabled and NT.feedEnabled() and _G.NangmanTrPartyFeed and _G.NangmanTrPartyFeed:GetLeft() and eb:HasFocus() end
+      local function centerOK() return not NT.trLive() and NT.feedEnabled and NT.feedEnabled() and _G.NangmanTrPartyFeed and _G.NangmanTrPartyFeed:GetLeft() and NT.focus(eb) end
       local function ebSkin(on)
         for _, r in ipairs({ eb:GetRegions() }) do if r.GetObjectType and r:GetObjectType() == "Texture" then r:SetAlpha(on and 0 or 1) end end
         local nm = eb:GetName()
@@ -2900,7 +2900,7 @@ do
       end
       local cin = _G.NangmanTrCenterInput
       local centered = not NT.trLive() and NT.feedEnabled and NT.feedEnabled() and _G.NangmanTrPartyFeed and _G.NangmanTrPartyFeed:GetLeft() and true or false
-      local typing = eb and eb:HasFocus() and not (NT.machBusy and NT.machBusy()) and not centered and not (cin and eb:GetParent() == cin)
+      local typing = NT.focus(eb) and not (NT.machBusy and NT.machBusy()) and not centered and not (cin and eb:GetParent() == cin)
       local want = (typing or self:IsMouseOver(6, -4, -4, 4) or (settings and settings:IsShown()) or (fpop and fpop:IsShown()) or sizing or self.gripping or UD.tdrag or UD.mv) and 1 or nil
       if want then idle = 0 else idle = idle + el end
       local target = want or ((cfg().keep or idle <= 4 or NT.tr().bgOff) and 1 or 0)
@@ -2987,7 +2987,7 @@ do
     if cp and cp.IsMouseOver and cp:IsShown() and cp:IsMouseOver() then return end
     for _, eb in ipairs(boxes()) do
       hookOpen(eb)
-      if eb:HasFocus() and not (eb.__ntOpenAt and GetTime() - eb.__ntOpenAt < 1.0) and not (eb.IsMouseOver and eb:IsMouseOver()) then
+      if NT.focus(eb) and not (eb.__ntOpenAt and GetTime() - eb.__ntOpenAt < 1.0) and not (eb.IsMouseOver and eb:IsMouseOver()) then
         local off = ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat) if off then pcall(off, eb) else eb:ClearFocus() end
       end
     end
@@ -3172,7 +3172,7 @@ do
     local f = ChatEdit_GetActiveWindow or (ChatFrameUtil and ChatFrameUtil.GetActiveWindow)
     local ok, eb = pcall(f or function() end)
     if not (ok and eb) then return "없음" end
-    return (eb.GetName and eb:GetName() or "?") .. (eb:IsVisible() and " 보임" or " 숨김") .. (eb:HasFocus() and " 포커스" or "")
+    return (eb.GetName and eb:GetName() or "?") .. (eb:IsVisible() and " 보임" or " 숨김") .. (NT.focus(eb) and " 포커스" or "")
   end
   local function who()
     local st = debugstack and debugstack(4, 3, 0) or ""

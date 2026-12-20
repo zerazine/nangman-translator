@@ -8,7 +8,7 @@ local secret = NT.secret
 local function chatEB()
   local f = ChatEdit_GetActiveWindow or (ChatFrameUtil and ChatFrameUtil.GetActiveWindow)
   if f then local ok, eb = pcall(f) if ok and eb then return eb end end
-  local kb = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+  local kb = NT.kbFocus()
   if kb and not (kb.IsForbidden and kb:IsForbidden()) and kb.GetName then local n = kb:GetName() if type(n) == "string" and n:find("^ChatFrame%d+EditBox$") then return kb end end
   return ChatFrame1EditBox
 end
@@ -476,7 +476,7 @@ local edT0
 function NT.realTyping()
   if NT.machBusy and NT.machBusy() then return false end
   local eb = chatEB()
-  if not (eb and eb:HasFocus()) then edT0 = nil return false end
+  if not NT.focus(eb) then edT0 = nil return false end
   local now = GetTime() edT0 = edT0 or now
   local tx = eb:GetText() or ""
   if tx:sub(1, 1) == "/" then return false end
@@ -488,7 +488,7 @@ local function applyHide()
   if not p then return end
   local on = db().on
   local eb = chatEB()
-  local typing = (eb and eb:HasFocus()) and true or false
+  local typing = NT.focus(eb)
   local w = on and 0 or 1
   if on and T.onAt then local age = GetTime() - T.onAt if age < 0.4 then w = 1 elseif age < 0.7 then w = 1 - (age - 0.4) / 0.3 end end
   for _, k in ipairs({ p:GetChildren() }) do
@@ -513,7 +513,7 @@ local function applyHide()
     if k1 ~= "ENTER" and k2 ~= "ENTER" then pushS("EB", 0) end
   end
   if on then
-    local kb = (GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus() ~= nil) and true or false
+    local kb = NT.kbFocus() ~= nil
     if kb ~= T.lastKb then T.lastKb = kb pushS("K", kb and 1 or 0) end
     local vis = (p:IsVisible() or (NT.chatDual and NT.chatDual())) and true or false
     if vis ~= lastVis then lastVis = vis pushS("V", vis and 1 or 0) end
@@ -530,7 +530,7 @@ local function info()
   if db().on then push("P", name or "", realm or "", c and hexOf(c.r, c.g, c.b) or "", db().test and 1 or 0, GetLocale and GetLocale() or "", NT.chatFontSize and NT.chatFontSize() or "")
   else
     local eb = chatEB()
-    local ty = ((eb and eb:HasFocus()) or (GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus() ~= nil)) and 1 or 0
+    local ty = (NT.focus(eb) or NT.kbFocus() ~= nil) and 1 or 0
     push("X", ty, (InCombatLockdown and InCombatLockdown()) and 1 or 0, (T.userOff or db().bgOff) and 1 or 0, db().bgOff and 1 or 0)
   end
 end
@@ -1269,7 +1269,7 @@ do
     if NT.alive and NT.alive() then return end
     if bootSince and GetTime() - bootSince > 30 then return end
     C_Timer.After(0.3, function()
-      if mUntil > GetTime() or not eb:HasFocus() then return end
+      if mUntil > GetTime() or not NT.focus(eb) then return end
       local ok, t = pcall(eb.GetText, eb)
       if not ok or t ~= "" then return end
       bootSince = bootSince or GetTime()
@@ -1420,8 +1420,8 @@ do
   check = function(eb, n, slash)
     if NT.chatDual and NT.chatDual() then return end
     if not (db().on and NT.alive()) then return end
-    if not (eb and eb.HasFocus and eb:HasFocus()) then eb = chatEB() end
-    if not (eb and eb.IsShown and eb:IsShown() and eb:HasFocus()) then return end
+    if not NT.focus(eb) then eb = chatEB() end
+    if not (eb and eb.IsShown and eb:IsShown() and NT.focus(eb)) then return end
     local t = eb:GetText() or ""
     if secret(t) or t:find("{fk", 1, true) then return end
     if t:sub(1, 1) == "/" then
@@ -1458,8 +1458,8 @@ do
     if not (db().on and NT.alive()) then return end
     if NT.machBusy and NT.machBusy() then return end
     if not (NT.trTypingAt and NT.trTypingAt()) then return end
-    if not (eb and eb.HasFocus and eb:HasFocus()) then eb = chatEB() end
-    if not (eb and eb.IsShown and eb:IsShown() and eb:HasFocus()) then return end
+    if not NT.focus(eb) then eb = chatEB() end
+    if not (eb and eb.IsShown and eb:IsShown() and NT.focus(eb)) then return end
     local t = eb:GetText() or ""
     if secret(t) or t:find("{fk", 1, true) or t:find("|H", 1, true) or t:find("^/[nf][tk]%a") then return end
     local o = NT.ours and NT.ours[eb]
@@ -1481,7 +1481,7 @@ do
   if ChatFrameUtil and type(ChatFrameUtil.ActivateChat) == "function" then NT.hsf(ChatFrameUtil, "ActivateChat", onAct) end
   local slashAt = {}
   local function onTxt(eb)
-    if not (eb.HasFocus and eb:HasFocus()) then slashAt[eb] = nil return end
+    if not NT.focus(eb) then slashAt[eb] = nil return end
     local t = eb:GetText() or ""
     if secret(t) then return end
     if t:sub(1, 1) == "/" then slashAt[eb] = GetTime() return end
@@ -1715,7 +1715,7 @@ do
   end
   local function closeAfter(eb)
     C_Timer.After(0, function()
-      if not eb:HasFocus() or (eb:GetText() or "") ~= "" then return end
+      if not NT.focus(eb) or (eb:GetText() or "") ~= "" then return end
       local f = ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat)
       if f then pcall(f, eb) else pcall(eb.ClearFocus, eb) end
     end)
@@ -1754,7 +1754,7 @@ do
   end
   local function pvRun(eb)
     pv.due = nil
-    if not (eb:IsVisible() and eb:HasFocus()) then pvOff() return end
+    if not (eb:IsVisible() and NT.focus(eb)) then pvOff() return end
     if not (NT.chatDual and NT.chatDual()) or not ((db().on or db().bgOff) and NT.alive()) then pvOff() return end
     local t = eb:GetText()
     if type(t) ~= "string" or secret(t) or t == "" or t:sub(1, 1) == "/" or t:find("{fk", 1, true) then pvOff() return end
@@ -1789,7 +1789,7 @@ do
     local p = eb:GetParent()
     local o = NT.ours and NT.ours[eb]
     local nm = (eb:GetName() or "?"):gsub("^ChatFrame", ""):gsub("EditBox$", "")
-    ebRing[#ebRing + 1] = ("%s %s %s 보임=%s 초점=%s 투명=%.2f 테두리=%s 부모=%s 같이=%s 연결=%s 번역기명령=%s"):format(date("%H:%M:%S"), nm, ev, eb:IsShown() and "예" or "아니", eb:HasFocus() and "예" or "아니", eb:GetAlpha(), tex and ("%.2f"):format(tex) or "-", p and (p:GetName() or "이름없음") or "-", (NT.chatDual and NT.chatDual()) and "예" or "아니", (NT.alive and NT.alive()) and "예" or "아니", o and ("%.1f초 전"):format(GetTime() - o) or "-")
+    ebRing[#ebRing + 1] = ("%s %s %s 보임=%s 초점=%s 투명=%.2f 테두리=%s 부모=%s 같이=%s 연결=%s 번역기명령=%s"):format(date("%H:%M:%S"), nm, ev, eb:IsShown() and "예" or "아니", NT.focus(eb) and "예" or "아니", eb:GetAlpha(), tex and ("%.2f"):format(tex) or "-", p and (p:GetName() or "이름없음") or "-", (NT.chatDual and NT.chatDual()) and "예" or "아니", (NT.alive and NT.alive()) and "예" or "아니", o and ("%.1f초 전"):format(GetTime() - o) or "-")
     if #ebRing > 40 then table.remove(ebRing, 1) end
   end
   function NT.ebLog() return ebRing end

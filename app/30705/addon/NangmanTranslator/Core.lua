@@ -33,6 +33,27 @@ end
 NT.inert = (ForeverKitTranslate ~= nil)
 
 function NT.secret(v) return issecretvalue and issecretvalue(v) end
+local foc = setmetatable({}, { __mode = "k" })
+local function watch(eb)
+  if foc[eb] ~= nil or not eb.HookScript then return end
+  foc[eb] = false
+  pcall(eb.HookScript, eb, "OnEditFocusGained", function(s) foc[s] = true end)
+  pcall(eb.HookScript, eb, "OnEditFocusLost", function(s) foc[s] = false end)
+end
+function NT.focus(eb)
+  if not eb or not eb.HasFocus then return false end
+  watch(eb)
+  local ok, v = pcall(eb.HasFocus, eb)
+  if ok and not NT.secret(v) then v = v and true or false foc[eb] = v return v end
+  return foc[eb] and true or false
+end
+for i = 1, (NUM_CHAT_WINDOWS or 10) do local eb = _G["ChatFrame" .. i .. "EditBox"] if eb then watch(eb) end end
+function NT.kbFocus()
+  if not GetCurrentKeyBoardFocus then return nil end
+  local ok, v = pcall(GetCurrentKeyBoardFocus)
+  if not ok or NT.secret(v) then return nil end
+  return v
+end
 function NT.chanList()
   if not GetChannelList then return {} end
   local l = { GetChannelList() }
