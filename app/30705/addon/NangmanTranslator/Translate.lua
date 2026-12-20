@@ -919,33 +919,10 @@ do
   end)
 end
 
-do
-  local key = CreateFrame("Button", "NangmanTrTranslateKey", UIParent)
-  key:Hide()
-  key:SetScript("OnClick", function()
-    if not db().on then
-      NT.setTranslate(true) push("I")
-    else
-      local oc = ChatFrame_OpenChat or (ChatFrameUtil and ChatFrameUtil.OpenChat)
-      if oc then oc("") end
-    end
-  end)
-  local function bindKey()
-    if InCombatLockdown() or not SetOverrideBindingClick then return false end
-    SetOverrideBindingClick(key, true, "SHIFT-ENTER", "NangmanTrTranslateKey")
-    return true
-  end
-  function NT.reply(name)
-    if type(name) ~= "string" or name == "" or secret(name) then return end
-    if db().on then push("R", name)
-    else local fn = ChatFrame_SendTell or (ChatFrameUtil and ChatFrameUtil.SendTell) if fn then pcall(fn, name) end end
-  end
-  local w = CreateFrame("Frame")
-  w:RegisterEvent("PLAYER_LOGIN") w:RegisterEvent("PLAYER_REGEN_ENABLED")
-  local bound = false
-  NT.onEvent(w, function()
-    if not bound then bound = bindKey() end
-  end)
+function NT.reply(name)
+  if type(name) ~= "string" or name == "" or secret(name) then return end
+  if db().on then push("R", name)
+  else local fn = ChatFrame_SendTell or (ChatFrameUtil and ChatFrameUtil.SendTell) if fn then pcall(fn, name) end end
 end
 
 SLASH_NTBNTELL1 = "/ntbn"
