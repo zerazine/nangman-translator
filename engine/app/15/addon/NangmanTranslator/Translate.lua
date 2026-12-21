@@ -514,6 +514,9 @@ local function applyHide()
     if not en then pushS("EB", 0) end
     local ck = en and "ENTER" or k1 or k2 or "-"
     if ck ~= T.ck or GetTime() > (T.ckAt or 0) then T.ck = ck T.ckAt = GetTime() + 60 pushS("CK", ck) end
+    local sb = NT.sigOk and NT.sigOk()
+    if sb == false and NT.sigBind and not InCombatLockdown() then pcall(NT.sigBind) sb = NT.sigOk() end
+    if sb ~= nil and (sb ~= T.sb or GetTime() > (T.sbAt or 0)) then T.sb = sb T.sbAt = GetTime() + 60 pushS("SB", sb and 1 or 0) end
   end
   if on then
     local kb = NT.kbFocus() ~= nil
@@ -1275,6 +1278,15 @@ do
     for _, k in ipairs({ "CTRL-F11", "CTRL-SHIFT-F11" }) do SetOverrideBindingClick(on, true, k, "NangmanTrTypingOn") end
     for _, k in ipairs({ "CTRL-F12", "CTRL-SHIFT-F12" }) do SetOverrideBindingClick(off, true, k, "NangmanTrTypingOff") end
     machBind()
+  end
+  NT.sigBind = sigBind
+  function NT.sigOk()
+    if not bound or not GetBindingAction then return nil end
+    for _, k in ipairs({ "CTRL-F9", "CTRL-F10", "CTRL-F11", "CTRL-F12" }) do
+      local ok, a = pcall(GetBindingAction, k, true)
+      if not ok or type(a) ~= "string" or not a:find("NangmanTr", 1, true) then return false end
+    end
+    return true
   end
   NT.onEvent(w, function(_, e)
     if e == "UPDATE_BINDINGS" then if bound then pcall(sigBind) end return end
