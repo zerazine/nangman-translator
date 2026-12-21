@@ -510,7 +510,10 @@ local function applyHide()
   if GetTime() > (T.ebAt or 0) then
     T.ebAt = GetTime() + 10
     local k1, k2 = GetBindingKey("OPENCHAT")
-    if k1 ~= "ENTER" and k2 ~= "ENTER" then pushS("EB", 0) end
+    local en = k1 == "ENTER" or k2 == "ENTER"
+    if not en then pushS("EB", 0) end
+    local ck = en and "ENTER" or k1 or k2 or "-"
+    if ck ~= T.ck or GetTime() > (T.ckAt or 0) then T.ck = ck T.ckAt = GetTime() + 60 pushS("CK", ck) end
   end
   if on then
     local kb = NT.kbFocus() ~= nil
