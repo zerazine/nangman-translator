@@ -1,7 +1,7 @@
 {
- "v": 12,
+ "v": 13,
  "addon": "2.39",
- "date": "2026-12-20",
+ "date": "2026-12-21",
  "files": [
   {
    "p": "addon/NangmanTranslator/Buttons.lua",
@@ -57,6 +57,11 @@
    "p": "addon/NangmanTranslator/Translate.lua",
    "sha256": "8d311cb22c7d2fe1f6cf2880fa0e55b7ee7a46c8a3af5b7a156cb561fc1c8e7d",
    "size": 82258
+  },
+  {
+   "p": "app/Uninstall.exe",
+   "sha256": "a2a996b4b59fcdfacde8fcf9cebedeb19b147e135f16bfb3edfc5da30a19e1e6",
+   "size": 112640
   }
  ]
 }

@@ -1,11 +1,11 @@
 {
- "v": 30705,
+ "v": 30706,
  "ver": "3.07",
- "date": "2026-12-20",
+ "date": "2026-12-21",
  "files": [
   {
    "p": "app/NangmanTranslator.ps1",
-   "sha256": "f67c5e8da822da107696408415899dab37c65140a6dd9a03d96c053e7b9acb9b",
+   "sha256": "87174f842d270a06681df805aa20fbb699db11bf17f01b21e2f5443bbcf76262",
    "size": 743530
   },
   {
@@ -25,13 +25,13 @@
   },
   {
    "p": "app/NangmanEngine.dll",
-   "sha256": "a96e88d7398d88fe0f7c19426f9ca0e1de138c13155e2006e47894a923d57b5e",
-   "size": 2113024
+   "sha256": "dee0db5e19dc28d340b41bb00bc2d0f04151703b710d28ff8b0a547447f9e829",
+   "size": 2127872
   },
   {
    "p": "app/Uninstall.exe",
-   "sha256": "ea5ca33ab593748ebc6930d956368e183372427f911323af0bb21eda06c0db6b",
-   "size": 111104
+   "sha256": "a2a996b4b59fcdfacde8fcf9cebedeb19b147e135f16bfb3edfc5da30a19e1e6",
+   "size": 112640
   },
   {
    "p": "app/app.ico",
