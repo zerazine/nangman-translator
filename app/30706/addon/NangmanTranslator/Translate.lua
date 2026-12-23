@@ -907,13 +907,50 @@ do
     last = s
     push("Q", t, z)
   end
-  function NT.qReset() last = nil pcall(qnow) end
+  local lastL
+  local function qlist()
+    local Q = C_QuestLog
+    local mod = Q and Q.GetInfo and Q.GetNumQuestLogEntries
+    if not mod and not (GetNumQuestLogEntries and GetQuestLogTitle) then return end
+    local num = mod and Q.GetNumQuestLogEntries() or GetNumQuestLogEntries()
+    if type(num) ~= "number" or NT.secret(num) then return end
+    local have = {}
+    local function add(id, done)
+      if type(id) ~= "number" or NT.secret(id) or id <= 0 or have[id] ~= nil then return end
+      if done == nil and Q and Q.IsComplete then local ok, d = pcall(Q.IsComplete, id) if ok then done = d end end
+      if NT.secret(done) then done = nil end
+      have[id] = not (done == true or done == 1)
+    end
+    for i = 1, num do
+      if mod then
+        local t = Q.GetInfo(i)
+        if t and not t.isHeader then add(t.questID) end
+      else
+        local _, _, _, head, _, done, _, id = GetQuestLogTitle(i)
+        if not head then add(id, done or false) end
+      end
+    end
+    NangmanTranslatorCharDB = NangmanTranslatorCharDB or {}
+    local on = Q and Q.IsOnQuest
+    for id in pairs(type(NangmanTranslatorCharDB.quests) == "table" and NangmanTranslatorCharDB.quests or {}) do
+      if have[id] == nil and on then local ok, y = pcall(on, id) if ok and not NT.secret(y) and y then add(id) end end
+    end
+    NangmanTranslatorCharDB.quests = have
+    local o = {}
+    for id, y in pairs(have) do if y then o[#o + 1] = id end end
+    table.sort(o)
+    local s = table.concat(o, ",")
+    if s == lastL then return end
+    lastL = s
+    push("QL", s)
+  end
+  function NT.qReset() last, lastL = nil, nil pcall(qnow) pcall(qlist) end
   local qf, pend = CreateFrame("Frame"), nil
   for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "QUEST_WATCH_LIST_CHANGED", "QUEST_WATCH_UPDATE", "QUEST_LOG_UPDATE", "ZONE_CHANGED_NEW_AREA" }) do pcall(qf.RegisterEvent, qf, e) end
   NT.onEvent(qf, function()
     if pend then return end
     pend = true
-    C_Timer.After(1, function() pend = nil pcall(qnow) end)
+    C_Timer.After(1, function() pend = nil pcall(qnow) pcall(qlist) end)
   end)
 end
 
