@@ -1528,7 +1528,7 @@ do
   local bf = CreateFrame("Frame")
   bf:RegisterEvent("PLAYER_ENTERING_WORLD") bf:RegisterEvent("ZONE_CHANGED_NEW_AREA")
   local GRP = { CHAT_MSG_SAY = true, CHAT_MSG_YELL = true, CHAT_MSG_PARTY = true, CHAT_MSG_PARTY_LEADER = true, CHAT_MSG_RAID = true, CHAT_MSG_RAID_LEADER = true, CHAT_MSG_RAID_WARNING = true, CHAT_MSG_INSTANCE_CHAT = true, CHAT_MSG_INSTANCE_CHAT_LEADER = true }
-  local lockAt = 0
+  local lockAt, readAt, calmAt = 0, 0, nil
   local function enter()
     local d = db()
     if not d.on then return false end
@@ -1537,7 +1537,7 @@ do
   end
   local function leave()
     local d = db()
-    d.bgOff = nil d.lockOff = nil
+    d.bgOff = nil d.lockOff = nil calmAt = nil
     if not d.on and not T.userOff then setOn(true, true) end
   end
   local MODE = { party = "인던", raid = "레이드", pvp = "전장", arena = "투기장", scenario = "인던" }
@@ -1595,22 +1595,31 @@ do
       if d.lockOff and typ ~= "none" then return end
       leave()
     end
+    if typ == "none" then d.lockN = nil end
+  end
+  local function calm()
+    local d = db()
+    if not (d.bgOff and d.lockOff) or T.bgTest then return end
+    if InCombatLockdown() or (NT.locked() and readAt <= lockAt) then calmAt = nil return end
+    calmAt = calmAt or GetTime()
+    local inside = NT.instType() ~= "none"
+    if inside and (d.lockN or 0) >= 2 then return end
+    if GetTime() - math.max(calmAt, lockAt) >= (inside and 45 or 10) then leave() end
   end
   T.onLock = function(ev)
     if not GRP[ev] and ev ~= "CHAT_MSG_GUILD" and ev ~= "CHAT_MSG_OFFICER" then return end
     lockAt = GetTime()
     local d = db()
     if d.bgOff then return end
-    if enter() then d.lockOff = true end
+    if enter() then d.lockOff = true d.lockN = (d.lockN or 0) + 1 end
   end
   T.onRead = function(ev)
-    if not GRP[ev] then return end
-    local d = db()
-    if d.lockOff and GetTime() - lockAt > 15 then leave() end
+    if GRP[ev] then readAt = GetTime() end
   end
   NT.onEvent(bf, function() C_Timer.After(1, function() pcall(check) end) end)
   local dsN = 0
   C_Timer.NewTicker(2, function()
+    pcall(calm)
     if not InCombatLockdown() then
       local typ = NT.instType()
       local ok, err = true, nil
