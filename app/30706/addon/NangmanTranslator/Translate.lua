@@ -34,6 +34,7 @@ local function nPay() return math.floor(PAYLOAD * 3 / cellPx()) end
 local function nBytes() local c = cellPx() if c == 3 then return BYTES end return math.floor(nPay() * 6 / 8) end
 local HEAD = 10
 local HOLD = 0.1
+local MACX = IsMacClient and IsMacClient() and 48 or 0
 local LV = { 0, 40 / 255, 80 / 255, 120 / 255 }
 local strip, cells
 NT.stripY = function(f, x, y)
@@ -42,7 +43,7 @@ NT.stripY = function(f, x, y)
   local es = f:GetEffectiveScale()
   local u = 768 / ph
   local cp = cellPx()
-  if x * es >= u * (cp * (HEAD + nPay()) + 10) then return y end
+  if x * es >= u * (MACX + cp * (HEAD + nPay()) + 10) then return y end
   local need = u * (cp + 5) / es
   return y < need and need or y
 end
@@ -55,7 +56,7 @@ local function layout()
   if not ph or ph <= 0 then ph = 1080 end
   local sz = (768 / ph) * cellPx()
   strip:ClearAllPoints()
-  strip:SetPoint("BOTTOMLEFT", nil, "BOTTOMLEFT", 0, 0)
+  strip:SetPoint("BOTTOMLEFT", nil, "BOTTOMLEFT", (768 / ph) * MACX, 0)
   strip:SetSize(sz * (HEAD + nPay()), sz)
   for i = 1, HEAD + PAYLOAD do
     local t = cells[i]
@@ -591,7 +592,7 @@ local function geo()
   end
   if NT.chatNative and NT.chatNative() and cf and cf:IsVisible() and cf:GetLeft() then
     local cs = cf:GetEffectiveScale() * ph / 768
-    og = string.format("%d\t%d\t%d\t%d", math.floor(cf:GetLeft() * cs + 0.5), math.floor(sh - cf:GetTop() * cs + 0.5), math.floor(cf:GetWidth() * cs + 0.5), math.floor(cf:GetHeight() * cs + 0.5))
+    og = string.format("%d\t%d\t%d\t%d\t%d", math.floor(cf:GetLeft() * cs + 0.5), math.floor(sh - cf:GetTop() * cs + 0.5), math.floor(cf:GetWidth() * cs + 0.5), math.floor(cf:GetHeight() * cs + 0.5), MACX > 0 and ph or 0)
   end
   if og ~= T.lastOG then T.lastOG = og push("GO", og) end
   local mm = NT.modeNow and NT.modeNow() or ""

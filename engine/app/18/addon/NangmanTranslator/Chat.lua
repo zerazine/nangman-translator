@@ -2834,6 +2834,7 @@ do
         if src.setText == 1 and type(src.text) == "string" and not secret(src.text) then txt = src.text src.setText = 0 end
         local at = {}
         for _, k in ipairs({ "chatType", "tellTarget", "channelTarget", "stickyType" }) do local ok, v = pcall(src.GetAttribute, src, k) if ok and not secret(v) then at[k] = v end end
+        if not at.chatType then return end
         redir = true
         local off = ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat)
         if off then pcall(off, src) end
