@@ -243,8 +243,8 @@ local function fnCheck()
   add(nil, "애드온", tostring(meta("NangmanTranslator", "Version")) .. " · 클라이언트 " .. tostring(bv) .. "." .. tostring(bb))
   local alive = NT.alive and NT.alive() or false
   add(alive, "번역기 연결", alive and "됨" or "안 됨 (번역기를 켜 주세요)")
-  local on = NT.trOn and NT.trOn() or false
-  add(nil, "번역", on and "켬" or "끔")
+  local on = NT.trUse()
+  add(nil, "번역", NT.trRead() and "켬 · 대화창 글자 읽는 중" or on and "켬" or "끔")
   local dual = NT.chatDual and NT.chatDual() or false
   local native = NT.chatNative and NT.chatNative() or false
   add(nil, "대화창 방식", dual and "기본창 같이 쓰기" or (native and "기본 대화창" or "번역 대화창"))

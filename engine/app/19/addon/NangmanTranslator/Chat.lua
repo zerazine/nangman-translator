@@ -1589,7 +1589,7 @@ do
         y = 24
       end
       local st, alive = trState(), trAlive()
-      local trOnNow = NT.trOn()
+      local trOnNow = NT.trUse()
       local trDim = not (alive and trOnNow)
       if openSec == nil then openSec = trDim and "ui" or "tr" end
       if trDim then local n = text(alive and "번역이 꺼져 있어요 · 흐린 항목은 번역을 켜면 바꿀 수 있어요" or "흐린 항목은 PC 번역기를 켜면 바꿀 수 있어요", 10.5, { 0.851, 0.718, 0.478 }, 2, 6) y = y + n:GetHeight() + 12 else y = y + 8 end
@@ -2641,7 +2641,7 @@ do
       local tr = CreateFrame("Button", nil, cap) tr:SetPoint("RIGHT", cap, "RIGHT", -5, 0) tr:SetFrameLevel(cap:GetFrameLevel() + 4)
       tr.pl = pill(tr, 19)
       tr.t = tr:CreateFontString(nil, "OVERLAY") tr.t:SetFont(UIFONT, 10.5, "") tr.t:SetPoint("CENTER", 0, 0)
-      local function trOn2() return NT.trOn() end
+      local function trOn2() return NT.trUse() end
       local hinted, blinkT = false, nil
       local function paint()
         local on = trOn2()
@@ -2652,7 +2652,7 @@ do
         if on then tr.pl.set({ 0.725, 0.557, 0.373, 46 / 255 }, { 0.725, 0.557, 0.373, 204 / 255 }) tr.t:SetTextColor(0.890, 0.765, 0.604)
         else tr.pl.set({ 1, 1, 1, 10 / 255 }, { 1, 1, 1, 38 / 255 }) tr.t:SetTextColor(0.416, 0.416, 0.416) end
       end
-      tr:SetScript("OnClick", function() if NT.setTranslate then NT.setTranslate(not (NT.trOn and NT.trOn())) end paint() end)
+      tr:SetScript("OnClick", function() if NT.setTranslate then NT.setTranslate(not NT.trUse()) end paint() end)
       tr:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         if trOn2() then GameTooltip:AddLine("번역", 1, 0.84, 0.42) GameTooltip:AddLine("클릭 = 번역창으로 (번역 프로그램이 켜져 있어야 해요)", 0.9, 0.9, 0.9)

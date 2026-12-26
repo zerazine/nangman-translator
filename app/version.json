@@ -75,18 +75,18 @@
   },
   {
    "p": "addon/NangmanTranslator/Buttons.lua",
-   "sha256": "60376db11e63c3a9582b8040bcef45f8f13ce5f918159dd0ece8ec3206e0aaf2",
-   "size": 3797
+   "sha256": "5c502b13b68439f108d02091387cf875cd46e5e83aa8a32360096e4218f1d158",
+   "size": 4056
   },
   {
    "p": "addon/NangmanTranslator/Chat.lua",
-   "sha256": "34de319e1029035006a1e9737f8d0006169fc0f318c80e8607c3f3155aeb6ac4",
-   "size": 195191
+   "sha256": "2a8b4d44b3da42304a3f039f2dcc13f39294522d83e35f8268034d2cf74c2b1c",
+   "size": 195180
   },
   {
    "p": "addon/NangmanTranslator/Core.lua",
-   "sha256": "65737f02b377859b933269bc40e9aef1869f9adb0af4effd19228d2449a7df89",
-   "size": 8564
+   "sha256": "33076a91925bb3bfa04fcf90adc22496983d4578f5f8242f2539699698d6dd05",
+   "size": 8818
   },
   {
    "p": "addon/NangmanTranslator/LinkNamesData.lua",
@@ -105,28 +105,28 @@
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator.toc",
-   "sha256": "c0fc0b36be4a7bb89dc576bf2ed60b04e8ed20bf315c7cc1ee074035f488d87e",
+   "sha256": "1b96c2d971bc7b4de6ed3562d929a9a9f735370d15034e3e74a48402c44ed2e7",
    "size": 529
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator_Camelot.toc",
-   "sha256": "a5a31b328134bc4ad10d91171e81fef412936529b6da30d06f26f30cf346f43e",
+   "sha256": "627474343d6a2e9c8d6d78b1cf698221b74ec93934e33afd04c9a461270d48fb",
    "size": 529
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator_Mainline.toc",
-   "sha256": "0b26409747a1c1dbae1df4c8d7c3e86eb8af16ee565e875d5487bb7d8ee70af5",
+   "sha256": "9ec46b59e2d1a7cea17dbcaca7b7176b1e4831086d8a4ce4e3fc4714205f3d84",
    "size": 530
   },
   {
    "p": "addon/NangmanTranslator/Translate.lua",
-   "sha256": "b86eaf1c8929e8efd42a9f0f3288776fceebe6fd3f109247702840e6a4dd16fd",
-   "size": 85256
+   "sha256": "31b7b8c8f4dc1325606cd781112225d02530aa5f1634f0d5db5b82159b8e5580",
+   "size": 85501
   },
   {
    "p": "addon/NangmanTranslator/Diag.lua",
-   "sha256": "eb6b79378df005568c27cc0c0a03e4e5c7e1040e5a2705d6fdb005939e0e29c1",
-   "size": 16107
+   "sha256": "607487486f3c1bd58ba6188b5b3c3f34de35049c1680c638cfdb94b93e4b43eb",
+   "size": 16143
   },
   {
    "p": "addon/NangmanTranslator/media/GJ_Binggrae.ttf",

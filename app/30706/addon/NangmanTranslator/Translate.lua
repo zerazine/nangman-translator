@@ -685,6 +685,9 @@ function NT.setTranslate(on)
   d.autoOff = nil
   T.userOff = (not on) and true or nil
   d.userOff = nil
+  if on and NT.trRead() then infoAt = 0 look() return end
+  d.bgOff = nil d.lockOff = nil
+  if on and T.modeCheck then C_Timer.After(0.5, T.modeCheck) end
   if (d.on and true or false) ~= (on and true or false) then setOn(on) else infoAt = 0 look() end
 end
 SLASH_NTTRANSLATE1 = "/nttr"
@@ -705,7 +708,7 @@ SlashCmdList.NTTRANSLATE = function(arg)
   end
   if arg == "켜기" or arg == "on" then NT.setTranslate(true) return end
   if arg == "끄기" or arg == "off" then NT.setTranslate(false) return end
-  NT.setTranslate(not db().on)
+  NT.setTranslate(not NT.trUse())
 end
 
 local ld = CreateFrame("Frame")
@@ -848,6 +851,7 @@ do
       if RaidNotice_AddMessage and RaidWarningFrame then pcall(RaidNotice_AddMessage, RaidWarningFrame, "번역기 연결됨 · 번역을 시작합니다", { r = 0.55, g = 0.9, b = 0.55 }, 3) end
     end
     if NT.instSeen then NT.instSeen() end
+    if not was then look() end
     if not was and NT.chatSettingsRefresh then C_Timer.After(0, NT.chatSettingsRefresh) end
     local d = db()
     if d.autoOff then
@@ -866,7 +870,7 @@ do
       if contact then return end
       alive = false
       local d = db()
-      if d.on then setOn(false) d.autoOff = true end
+      if d.on then setOn(false) d.autoOff = true else look() end
       if not d.seenT or isReload then return end
       waited = true
       NT.say("번역기가 꺼져 있다면 바탕화면 '낭만타우렌 와우 포에버 번역기'를 켜 주세요")
@@ -1598,6 +1602,7 @@ do
     end
     if typ == "none" then d.lockN = nil end
   end
+  T.modeCheck = function() pcall(check) end
   local function calm()
     local d = db()
     if not (d.bgOff and d.lockOff) or T.bgTest then return end

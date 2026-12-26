@@ -13,7 +13,7 @@ local function paint(b, on)
   b.glow:SetShown(on and true or false)
 end
 local function look()
-  local tr = NT.trOn()
+  local tr = NT.trUse()
   if btns.tr then paint(btns.tr, tr) end
 end
 NT.btnLook = look
@@ -71,10 +71,11 @@ end
 
 local function build()
   if btns.tr or not Minimap then return end
-  btns.tr = make("NangmanTrTranslateButton", "fk_trans", 200, "mmTrDeg", function() NT.setTranslate(not NT.trOn()) end, function(tt)
-    local on = NT.trOn()
-    tt:SetText(on and "번역 켜짐 · 번역창을 대화창으로 쓰는 중" or "번역 꺼짐 · 게임 대화창 쓰는 중", 1, 0.85, 0.45)
-    tt:AddLine(on and "클릭 = 번역 끄기 + 게임 대화창" or "클릭 = 번역 켜기 + 번역창을 대화창으로", 0.9, 0.9, 0.9)
+  btns.tr = make("NangmanTrTranslateButton", "fk_trans", 200, "mmTrDeg", function() NT.setTranslate(not NT.trUse()) end, function(tt)
+    local on, rd = NT.trUse(), NT.trRead()
+    tt:SetText(rd and "번역 켜짐 · 대화창 글자를 읽어서 번역하는 중" or on and "번역 켜짐 · 번역창을 대화창으로 쓰는 중" or "번역 꺼짐 · 게임 대화창 쓰는 중", 1, 0.85, 0.45)
+    if rd then tt:AddLine("보스전·전장에서는 게임이 대화를 잠가서 이렇게 번역해요", 0.7, 0.7, 0.7) end
+    tt:AddLine(rd and "클릭 = 번역 끄기" or on and "클릭 = 번역 끄기 + 게임 대화창" or "클릭 = 번역 켜기 + 번역창을 대화창으로", 0.9, 0.9, 0.9)
     if not on then tt:AddLine("번역 프로그램이 켜져 있어야 번역창이 보여요", 0.7, 0.7, 0.7) end
     tt:AddLine("끌기 = 미니맵 둘레로 옮기기", 0.7, 0.7, 0.7)
   end)
