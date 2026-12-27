@@ -840,7 +840,7 @@ do
   function NT.alive() return alive and true or false end
   local hf = CreateFrame("Frame")
   hf:RegisterEvent("PLAYER_ENTERING_WORLD")
-  NT.onEvent(hf, function(_, _, isLogin, isReload) if isLogin or isReload then local d0 = db() if isReload and d0.seenT and time() - d0.seenT < 900 then alive = true end C_Timer.After(4, function() local uh, th = "", "" if NT.chatHello then local ok, a, b = pcall(NT.chatHello) if ok then uh, th = a, b end end push("A", 1, "m", uh, th, alive and 1 or 0, T.s2 and 1 or 0) if NT.keyBinds then local okk, kb = pcall(NT.keyBinds) if okk and kb then push("KB", kb) end end end) end end)
+  NT.onEvent(hf, function(_, _, isLogin, isReload) if isLogin or isReload then local d0 = db() if d0.seenT and time() - d0.seenT < 900 then alive = true end C_Timer.After(4, function() local uh, th = "", "" if NT.chatHello then local ok, a, b = pcall(NT.chatHello) if ok then uh, th = a, b end end push("A", 1, "m", uh, th, alive and 1 or 0, T.s2 and 1 or 0) if NT.keyBinds then local okk, kb = pcall(NT.keyBinds) if okk and kb then push("KB", kb) end end end) end end)
   function NT.seen()
     local was = alive
     alive = true
@@ -859,14 +859,17 @@ do
       if not T.userOff and not d.on then setOn(true) end
     end
   end
+  local of = CreateFrame("Frame")
+  of:RegisterEvent("PLAYER_LOGOUT")
+  NT.onEvent(of, function() if alive and db().on then db().seenT = time() end end)
   local pf = CreateFrame("Frame")
   pf:RegisterEvent("PLAYER_ENTERING_WORLD")
   NT.onEvent(pf, function(_, _, isLogin, isReload)
     if not (isLogin or isReload) then return end
     contact = nil
     local d1 = db()
-    local recent = isReload and d1.seenT and time() - d1.seenT < 900
-    C_Timer.After(recent and 60 or isReload and 15 or 45, function()
+    local recent = d1.seenT and time() - d1.seenT < 900
+    C_Timer.After(recent and (isReload and 60 or 180) or isReload and 15 or 45, function()
       if contact then return end
       alive = false
       local d = db()
@@ -1303,12 +1306,22 @@ do
       if e and e.__ntMt and e:GetAlpha() > 0 then e:SetAlpha(0) end
     end
   end)
-  local function machShow() mUntil = 0 mf:Hide() for _, e in ipairs(ebList()) do if e.__ntMt then pcall(e.SetAlpha, e, e.__ntMt) e.__ntMt = nil end end end
+  local function wipe(e)
+    if not (e:IsShown() and not NT.focus(e)) then return end
+    local t = e:GetText()
+    if type(t) ~= "string" or secret(t) or t == "" then return end
+    push("MO", "남은 글 지움", t:match("^/%S+") or "")
+    e:SetText("")
+    local off = ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat)
+    if off then pcall(off, e) else e:Hide() end
+  end
+  local function machShow() if mUntil > 0 then for _, e in ipairs(ebList()) do if e.__ntMt then pcall(wipe, e) end end end mUntil = 0 mf:Hide() for _, e in ipairs(ebList()) do if e.__ntMt then pcall(e.SetAlpha, e, e.__ntMt) e.__ntMt = nil end end end
   NT.machEnd = machShow
   local mOn = CreateFrame("Button", "NangmanTrMachOn")
   mOn:SetScript("OnClick", function()
     mUntil = GetTime() + 6
     mf:Show()
+    if NT.seen then pcall(NT.seen) end
     bootSince = nil bootNote(false)
     for _, e in ipairs(ebList()) do if e.__ntMt == nil then e.__ntMt = e:GetAlpha() end pcall(e.SetAlpha, e, 0) end
     C_Timer.After(6.2, function() if mUntil > 0 and GetTime() >= mUntil then machShow() end end)
@@ -1471,7 +1484,7 @@ do
 end
 
 do
-  local lastAct = 0
+  local lastAct, actBy = 0, nil
   local function relay(eb, untilAt, quiet)
     local now = GetTime()
     local t = eb:IsShown() and eb:GetText() or ""
@@ -1501,6 +1514,14 @@ do
       n = (n or 0) + 1
       if n < 30 then C_Timer.After(0.5, function() pcall(check, eb, n, slash) end) end
       return
+    end
+    if t == "" and not slash then
+      push("MO", actBy and "번역기" or "게임", ("%.1f초"):format(GetTime() - lastAct))
+      if actBy then
+        local off = ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat)
+        if off then pcall(off, eb) else pcall(eb.ClearFocus, eb) end
+        return
+      end
     end
     local ct = eb:GetAttribute("chatType")
     local tell = eb:GetAttribute("tellTarget")
@@ -1540,6 +1561,7 @@ do
     local now = GetTime()
     if now - lastAct < 0.2 then return end
     lastAct = now
+    actBy = NT.machBusy and NT.machBusy() or nil
     eb = eb or chatEB()
     C_Timer.After(0.05, function() pcall(grab, eb) end)
     C_Timer.After(1, function() pcall(check, eb) end)
@@ -1665,7 +1687,7 @@ do
       if typ then ok, err = pcall(auto, T.bgTest and "pvp" or typ) end
       if not ok and err ~= T.autoErr then T.autoErr = err push("ER", "auto " .. tostring(err)) end
     end
-    if NT.chatDualOn and NT.alive and NT.alive() then
+    if NT.chatDualOn and ((NT.alive and NT.alive()) or NT.trOn()) then
       dsN = dsN + 1
       local dv = NT.chatDualOn() and "1" or "0"
       if dv ~= T.dsSent or dsN % 8 == 0 then T.dsSent = dv push("DS", dv) end
@@ -1895,6 +1917,7 @@ do
     seen[eb] = true
     eb:HookScript("OnTextChanged", function(self)
       local t = self:GetText() or ""
+      if NT.machBusy and NT.machBusy() and AutoCompleteBox and AutoCompleteBox:IsShown() then pcall(AutoCompleteBox.Hide, AutoCompleteBox) end
       local pl = self.__ntqLen or 0
       self.__ntqLen = #t
       local hide = inner(t)
