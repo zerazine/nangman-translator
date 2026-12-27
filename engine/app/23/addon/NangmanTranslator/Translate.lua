@@ -869,6 +869,14 @@ do
     contact = nil
     local d1 = db()
     local recent = d1.seenT and time() - d1.seenT < 900
+    local tries = 0
+    local function ask()
+      if contact or tries >= 12 then return end
+      tries = tries + 1
+      pushS("B", "hi")
+      C_Timer.After(3, ask)
+    end
+    C_Timer.After(2, ask)
     C_Timer.After(recent and (isReload and 60 or 180) or isReload and 15 or 45, function()
       if contact then return end
       alive = false
@@ -877,7 +885,7 @@ do
       local function again()
         if contact or not db().autoOff then return end
         pushS("B", "hi")
-        C_Timer.After(15, again)
+        C_Timer.After(5, again)
       end
       again()
       if not d.seenT or isReload then return end
@@ -1322,6 +1330,14 @@ do
     mUntil = GetTime() + 6
     mf:Show()
     if NT.seen then pcall(NT.seen) end
+    pcall(function()
+      local kf = NT.kbFocus()
+      if not kf then return end
+      for _, e in ipairs(ebList()) do if e == kf then return end end
+      if kf.IsForbidden and kf:IsForbidden() then return end
+      push("MO", "딴 칸 풂", kf:GetName() or "?")
+      kf:ClearFocus()
+    end)
     bootSince = nil bootNote(false)
     for _, e in ipairs(ebList()) do if e.__ntMt == nil then e.__ntMt = e:GetAlpha() end pcall(e.SetAlpha, e, 0) end
     C_Timer.After(6.2, function() if mUntil > 0 and GetTime() >= mUntil then machShow() end end)
