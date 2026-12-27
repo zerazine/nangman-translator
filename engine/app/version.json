@@ -1,7 +1,7 @@
 {
- "v": 19,
- "addon": "2.46",
- "date": "2026-12-26",
+ "v": 20,
+ "addon": "2.47",
+ "date": "2026-12-27",
  "files": [
   {
    "p": "addon/NangmanTranslator/Buttons.lua",
@@ -10,13 +10,13 @@
   },
   {
    "p": "addon/NangmanTranslator/Chat.lua",
-   "sha256": "2a8b4d44b3da42304a3f039f2dcc13f39294522d83e35f8268034d2cf74c2b1c",
-   "size": 195180
+   "sha256": "c098b639c32b592cdb8b5ac779a7bbde06bd0d11dd8087197c366b2a123c3294",
+   "size": 195882
   },
   {
    "p": "addon/NangmanTranslator/Core.lua",
-   "sha256": "33076a91925bb3bfa04fcf90adc22496983d4578f5f8242f2539699698d6dd05",
-   "size": 8818
+   "sha256": "39afc21d0a11748af738be884be87e5b4eac353abf28e0a027dc28e094d9bbc0",
+   "size": 9009
   },
   {
    "p": "addon/NangmanTranslator/Diag.lua",
@@ -40,23 +40,23 @@
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator.toc",
-   "sha256": "1b96c2d971bc7b4de6ed3562d929a9a9f735370d15034e3e74a48402c44ed2e7",
+   "sha256": "2f92d5502443932c8003bb32fc57bd400793bec562e3d45c035b207db5942d75",
    "size": 529
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator_Camelot.toc",
-   "sha256": "627474343d6a2e9c8d6d78b1cf698221b74ec93934e33afd04c9a461270d48fb",
+   "sha256": "61aa239a260691054bc7169128171a1cedad56adc704a9008a88bc5f3923e227",
    "size": 529
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator_Mainline.toc",
-   "sha256": "9ec46b59e2d1a7cea17dbcaca7b7176b1e4831086d8a4ce4e3fc4714205f3d84",
+   "sha256": "035bbee9fdb66f6f31bc647c496e749979f52d30529c4524f960775477a01f77",
    "size": 530
   },
   {
    "p": "addon/NangmanTranslator/Translate.lua",
-   "sha256": "31b7b8c8f4dc1325606cd781112225d02530aa5f1634f0d5db5b82159b8e5580",
-   "size": 85501
+   "sha256": "de80629631ab635bea6bef051b395bd61e892bb90a7c8cdd5ea2077c62ca172f",
+   "size": 85667
   },
   {
    "p": "app/Uninstall.exe",

@@ -1030,28 +1030,39 @@ do
       if x and x.SetAlpha then if x:GetAlpha() < 1 then x:SetAlpha(1) end if n ~= "ChatAlertFrame" and x.EnableMouse and not x:IsMouseEnabled() then pcall(x.EnableMouse, x, true) end end
     end
   end
+  local function mute(x)
+    if not x or not x.SetAlpha then return end
+    if x:GetAlpha() > 0 then x:SetAlpha(0) end
+    if x.EnableMouse and x:IsMouseEnabled() then x:EnableMouse(false) end
+  end
+  local held
+  local function hold(cf)
+    if held then return end
+    held = true
+    hooksecurefunc(cf, "SetAlpha", function(self, a)
+      if NT.secret(a) or a == 0 or NT.chatNative() or not (P and P:IsShown()) then return end
+      self:SetAlpha(0)
+    end)
+  end
   local function hideBlizz()
     if NT.chatNative() then return end
-    if not InCombatLockdown() then
-      for i = 1, (NUM_CHAT_WINDOWS or 10) do bury(_G["ChatFrame" .. i .. "Tab"]) bury(_G["ChatFrame" .. i .. "ButtonFrame"]) end
-      bury(_G.GeneralDockManager) bury(_G.ChatFrameMenuButton) bury(_G.ChatFrameChannelButton) bury(_G.QuickJoinToastButton)
-    end
+    local bad
+    local function try(f, ...) local ok, e = pcall(f, ...) if not ok then bad = bad or tostring(e) end end
     for i = 1, (NUM_CHAT_WINDOWS or 10) do
       local cf = _G["ChatFrame" .. i]
       if cf then
-        if cf:GetAlpha() > 0 then cf:SetAlpha(0) end
-        if cf:IsMouseEnabled() then cf:EnableMouse(false) end
-        if cf.EnableMouseWheel then cf:EnableMouseWheel(false) end
+        try(mute, cf)
+        if cf.EnableMouseWheel then try(cf.EnableMouseWheel, cf, false) end
       end
-      for _, suf in ipairs({ "Tab", "ButtonFrame" }) do
-        local x = _G["ChatFrame" .. i .. suf]
-        if x then if x:GetAlpha() > 0 then x:SetAlpha(0) end if x.EnableMouse and x:IsMouseEnabled() then x:EnableMouse(false) end end
-      end
+      try(mute, _G["ChatFrame" .. i .. "Tab"]) try(mute, _G["ChatFrame" .. i .. "ButtonFrame"])
     end
-    for _, n in ipairs(KILL) do
-      local x = _G[n]
-      if x and x.SetAlpha then if x:GetAlpha() > 0 then x:SetAlpha(0) end if x.EnableMouse and x:IsMouseEnabled() then pcall(x.EnableMouse, x, false) end end
+    for _, n in ipairs(KILL) do try(mute, _G[n]) end
+    if ChatFrame1 then try(hold, ChatFrame1) end
+    if not InCombatLockdown() then
+      for i = 1, (NUM_CHAT_WINDOWS or 10) do try(bury, _G["ChatFrame" .. i .. "Tab"]) try(bury, _G["ChatFrame" .. i .. "ButtonFrame"]) end
+      try(bury, _G.GeneralDockManager) try(bury, _G.ChatFrameMenuButton) try(bury, _G.ChatFrameChannelButton) try(bury, _G.QuickJoinToastButton)
     end
+    if bad and bad ~= NT.hideErr then NT.hideErr = bad if NT.push then pcall(NT.push, "ER", "hide " .. bad) end end
   end
 
   local function savePos()
@@ -2931,7 +2942,7 @@ do
     local lastNat
     local function syncNative()
       local nat = NT.chatNative() and true or false
-      if nat == lastNat then return end
+      if nat == lastNat and P:IsShown() == not nat then return end
       lastNat = nat
       pcall(NT.laySync)
       if nat then P:Hide() else P:Show() end
@@ -3237,7 +3248,8 @@ do
       "번역켬=" .. tostring(NT.trOn and NT.trOn()) .. " 연결=" .. tostring(NT.alive and NT.alive()) .. " 같이쓰기=" .. tostring(NT.chatDual and NT.chatDual()) .. " 기본창=" .. tostring(NT.chatNative and NT.chatNative()),
       "패드=" .. g("GamePadEnable") .. " Shift=" .. g("GamePadEmulateShift") .. " Ctrl=" .. g("GamePadEmulateCtrl"),
       "링크키설정=" .. tostring(GetModifiedClick and GetModifiedClick("CHATLINK")),
-      "잠긴 대화=" .. (function() local o = {} for k, v in pairs(NT.lockN or {}) do o[#o + 1] = k:gsub("CHAT_MSG_", "") .. " " .. v end return #o > 0 and table.concat(o, ", ") or "없음" end)() .. " · 화면읽기모드=" .. tostring(NT.db and NT.db().bgOff and true or false),
+      "잠긴 대화=" .. (function() local o = {} for k, v in pairs(NT.lockN or {}) do o[#o + 1] = k:gsub("CHAT_MSG_", "") .. " " .. v end return #o > 0 and table.concat(o, ", ") or "없음" end)() .. " · 화면읽기모드=" .. tostring(NT.tr().bgOff and true or false),
+      "두 창: 우리=" .. tostring(NangmanTrChat and NangmanTrChat:IsShown()) .. " 와우=" .. (ChatFrame1 and string.format("%s %.2f", tostring(ChatFrame1:IsShown()), ChatFrame1:GetAlpha()) or "없음") .. " 장소=" .. tostring(NT.instType()) .. " 숨김오류=" .. tostring(NT.hideErr or "없음"),
       "애드온: " .. table.concat(ads, ", "),
     }, "\n")
   end

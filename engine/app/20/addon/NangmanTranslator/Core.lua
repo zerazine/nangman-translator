@@ -64,6 +64,10 @@ function NT.instType()
   if not IsInInstance then return end
   local ok, inst, typ = pcall(IsInInstance)
   if not ok or NT.secret(inst) or NT.secret(typ) then return end
+  if typ == "party" and C_Garrison and C_Garrison.IsOnGarrisonMap then
+    local okG, g = pcall(C_Garrison.IsOnGarrisonMap)
+    if okG and not NT.secret(g) and g then return "none" end
+  end
   return typ or "none"
 end
 

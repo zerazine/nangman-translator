@@ -871,6 +871,12 @@ do
       alive = false
       local d = db()
       if d.on then setOn(false) d.autoOff = true else look() end
+      local function again()
+        if contact or not db().autoOff then return end
+        pushS("B", "hi")
+        C_Timer.After(15, again)
+      end
+      again()
       if not d.seenT or isReload then return end
       waited = true
       NT.say("번역기가 꺼져 있다면 바탕화면 '낭만타우렌 와우 포에버 번역기'를 켜 주세요")
