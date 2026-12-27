@@ -1231,11 +1231,29 @@ do
   end
   local mUntil = 0
   local locked = NT.locked
+  local function auto(t)
+    local cmd = t:match("^/ntchat (.+ #%d%d%d%d%d%d%d%d%d%d%d%d%d)$") or t:match("^/ntchat (hi s%d+ p%d+)$")
+    if cmd and not (" " .. cmd):find(" tell ", 1, true) then return SlashCmdList.NTCHATSET, cmd, (" " .. cmd):find(" [hu]i ") end
+    cmd = t:match("^/nttr (켜기)$") or t:match("^/nttr (끄기)$")
+    if cmd then return SlashCmdList.NTTRANSLATE, cmd, true end
+  end
+  local lastT = {}
   local function swap(eb, user)
     pcall(track, eb, user)
     if busy then return end
     local t = eb:GetText()
-    if type(t) ~= "string" or secret(t) then return end
+    if type(t) ~= "string" or secret(t) then lastT[eb] = nil return end
+    local fresh = (lastT[eb] or "") == ""
+    lastT[eb] = t
+    if fresh and t:sub(1, 3) == "/nt" and not locked() then
+      local f, cmd, slow = auto(t)
+      if f then
+        busy = true pcall(eb.SetText, eb, "") busy = false
+        lastT[eb] = nil
+        if slow then C_Timer.After(0.4, function() NT.safe(f)(cmd) end) else NT.safe(f)(cmd) end
+        return
+      end
+    end
     if t == "" then pasted = nil NT.ours[eb] = nil local s = NT.st[eb] if s then s.soft = nil end end
     if NangmanTranslator_LinkEN and not t:find("{fk", 1, true) and not locked() then
       local c = NangmanTranslator_LinkEN(t)
@@ -1277,11 +1295,20 @@ do
   local function bootNote(on) if NT.chatBootNote then pcall(NT.chatBootNote, on) end end
   function NT.machBusy() return mUntil > GetTime() end
   local function ebList() local t = {} for i = 1, (NUM_CHAT_WINDOWS or 10) do local e = _G["ChatFrame" .. i .. "EditBox"] if e then t[#t + 1] = e end end return t end
-  local function machShow() mUntil = 0 for _, e in ipairs(ebList()) do if e.__ntMt then pcall(e.SetAlpha, e, e.__ntMt) e.__ntMt = nil end end end
+  local mf = CreateFrame("Frame") mf:Hide()
+  mf:SetScript("OnUpdate", function(self)
+    if mUntil <= GetTime() then self:Hide() return end
+    for i = 1, (NUM_CHAT_WINDOWS or 10) do
+      local e = _G["ChatFrame" .. i .. "EditBox"]
+      if e and e.__ntMt and e:GetAlpha() > 0 then e:SetAlpha(0) end
+    end
+  end)
+  local function machShow() mUntil = 0 mf:Hide() for _, e in ipairs(ebList()) do if e.__ntMt then pcall(e.SetAlpha, e, e.__ntMt) e.__ntMt = nil end end end
   NT.machEnd = machShow
   local mOn = CreateFrame("Button", "NangmanTrMachOn")
   mOn:SetScript("OnClick", function()
     mUntil = GetTime() + 6
+    mf:Show()
     bootSince = nil bootNote(false)
     for _, e in ipairs(ebList()) do if e.__ntMt == nil then e.__ntMt = e:GetAlpha() end pcall(e.SetAlpha, e, 0) end
     C_Timer.After(6.2, function() if mUntil > 0 and GetTime() >= mUntil then machShow() end end)
