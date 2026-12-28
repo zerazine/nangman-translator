@@ -107,6 +107,7 @@ do
 end
 
 do
+  local MAC = IsMacClient and IsMacClient() and true or false
   local function cfg()
     local d = NT.db()
     NangmanTranslatorCharDB = NangmanTranslatorCharDB or {}
@@ -119,6 +120,7 @@ do
       if type(d.chatUI) ~= "table" and type(d.chatLook) ~= "table" then c.face, c.thin, c.font = "war", true, 13 end
       NangmanTranslatorCharDB.chatUI = c
     end
+    if MAC then c.dual = true end
     if c.font == nil then c.font = 12 end
     if c.bg == nil then c.bg = 0.6 end
     if c.fade == nil then c.fade = 0 end
@@ -1159,7 +1161,7 @@ do
           local f2 = tonumber(fade) if f2 then c.fade = f2 pcall(applyFade) end
           local z = tonumber(fz) if z and z >= 9 and z <= 20 then c.font = z end
           pcall(applyFont)
-          if du and du ~= "" then local nd = (du == "1") if (c.dual and true or false) ~= nd then c.dual = nd pcall(NT.dualPlace, nd) end end
+          if du and du ~= "" then local nd = MAC or (du == "1") if (c.dual and true or false) ~= nd then c.dual = nd pcall(NT.dualPlace, nd) end end
           c.native = (nat == "1") if NT.syncNative then NT.syncNative() end
           lookSave()
         end
@@ -1330,7 +1332,7 @@ do
   function NT.chatDualOn() return cfg().dual and true or false end
   function NT.setDual(v)
     local cc = cfg()
-    v = v and true or false
+    v = (MAC or v) and true or false
     if (cc.dual and true or false) == v then return end
     cc.dual = v
     if NT.syncNative then pcall(NT.syncNative) end
@@ -1577,7 +1579,7 @@ do
       elseif kind == "fade" then c.fade = v applyFade()
       elseif kind == "keep" then c.keep = v
       elseif kind == "native" then c.native = v if NT.syncNative then NT.syncNative() end
-      elseif kind == "dual" then c.dual = v if NT.syncNative then NT.syncNative() end pcall(NT.dualPlace, v)
+      elseif kind == "dual" then v = MAC or v c.dual = v if NT.syncNative then NT.syncNative() end pcall(NT.dualPlace, v)
       elseif kind == "bfont" then c.bfont = v if NT.baseFont then pcall(NT.baseFont) end end
       uiVer() lookSave()
       local sv = v
