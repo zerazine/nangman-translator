@@ -12,6 +12,7 @@ local TY = {
 }
 local HOLD, NAMEMAX, WAITMAX = 0.1, 24, 120
 local SLOTS = 3
+local lastAt = 0
 local slots, probe, geo, bad = {}
 local loads, waits, drv = 0, 0
 local gx, gy = 0, 0
@@ -28,7 +29,7 @@ local function rest(add)
   d.dotRest = r
   return r ~= nil and now < r.till
 end
-local LATE = { 30, 90, 240, 540 }
+local KEEP, WAKEMAX = 600, 150
 local seq = math.random(0, 4095)
 
 local function layout()
@@ -148,6 +149,7 @@ end
 function NT.dotSet(on)
   if not geo or (on and rest()) then return end
   if not on and sure() then rest(true) end
+  if on and not sure() then NT.dotWake(1) end
   NT.tr().dotOk = on and geo.key or nil
   tellLive()
   if NT.T.dotTurn then pcall(NT.T.dotTurn, on) end
@@ -188,7 +190,7 @@ local function fill()
         again[#again + 1] = it
         while #again > 60 do table.remove(again, 1) end
         if NT.tr().dotLate then
-          late[#late + 1] = { it = it, at = GetTime(), n = 1 }
+          late[#late + 1] = { it = it, at = GetTime() }
           while #late > 150 do table.remove(late, 1) end
         end
         NT.push("DN", it.n)
@@ -216,6 +218,7 @@ local function add(t, ch, who, msg, pre)
   if not wait and (bad or not apply()) then return false end
   seq = (seq + 1) % 4096
   if pre then pre(seq) end
+  if t ~= "Z" then lastAt = GetTime() end
   q[#q + 1] = { t = t, ch = ch, n = seq, who = who, msg = msg, pre = pre, at = GetTime() }
   while #q > WAITMAX do table.remove(q, 1) end
   if not wait then drv:Show() end
@@ -236,35 +239,41 @@ function NT.dotHid(f)
   return add(TY.KSTR, 0, a, b, function(n) NT.push("CD", n, f[2], f[3], f[4], f[5], f[6], f[7], f[9], f[11], f[12]) end)
 end
 
-local testAt = 0
-function NT.dotTest(first)
+local testAt, told = 0, 0
+function NT.dotTest(quiet)
   testAt = GetTime()
   bad = nil
   if not NT.dotTell() then return end
+  if quiet and sure() and told < 2 then told = told + 1 return end
+  told = 0
   local t = "다람쥐"
   for i = 1, math.ceil((geo.cols + 12) / 8) do t = t .. " node" .. (100 + i) end
-  local who = (geo.cols - 16) % 8 <= 1 and "Nang" or "Nangman"
-  for _ = 1, first and 3 or 1 do add("Z", 0, who, t) end
+  add("Z", 0, (geo.cols - 16) % 8 <= 1 and "Nang" or "Nangman", t)
 end
 function NT.dotInfo() return bad and ("안 됨 " .. bad) or geo and ("켜짐 " .. geo.key) or "쉼" end
 
+local wakeAt
+function NT.dotWake(d) if #late > 0 then wakeAt = GetTime() + (d or 0.5) end end
 local function relate()
-  if #q > 0 or #late == 0 or not sure() then return end
   local now = GetTime()
+  while #late > 0 and now - late[1].at > KEEP do table.remove(late, 1) end
+  if not wakeAt or now < wakeAt or #q > 0 or not sure() then return end
+  wakeAt = nil
+  local n = 0
   for i = #late, 1, -1 do
     local x = late[i]
-    if now - x.at >= LATE[x.n] then
-      x.n = x.n + 1
-      if not LATE[x.n] then table.remove(late, i) end
+    if n >= WAKEMAX then break end
+    if not x.woke and now - x.at > 3 then
+      x.woke, n = true, n + 1
       if x.it.pre then x.it.pre(x.it.n) end
       table.insert(q, 1, x.it)
     end
   end
-  if #q > 0 then drv:Show() end
+  if n > 0 then drv:Show() end
 end
 
 local was, zone, tries = false, nil, 0
-function NT.dotAgain() was = false liveWas = nil end
+function NT.dotAgain() was = false liveWas = nil NT.dotWake(4) end
 C_Timer.NewTicker(1, function()
   if not geo then waits = waits + 1 end
   local on = NT.trUse() and NT.alive() and true or false
@@ -273,12 +282,13 @@ C_Timer.NewTicker(1, function()
   pcall(tellLive)
   pcall(relate)
   local lv = live()
-  local gap = GetTime() - testAt
-  local want = not was or lv ~= zone or (lv and gap > 60) or (not sure() and tries < 4 and gap > 15) or (bad == "font" and loads < 30)
+  local now = GetTime()
+  local gap = now - testAt
+  local want = not was or (lv and lv ~= zone) or (lv and gap > 85 and now - lastAt > 85) or (not sure() and tries < 4 and gap > 15) or (bad == "font" and loads < 30)
   if geo and gap > 2 then local g = layout() if g and g.key ~= geo.key then want = true end end
   if want and not rest() then
     if bad == "font" then loads = loads + 1 else tries = tries + 1 end
-    pcall(NT.dotTest, not was or lv ~= zone or not sure())
+    pcall(NT.dotTest, not lv)
   end
   was, zone = on, lv
 end)

@@ -1262,7 +1262,7 @@ do
     if not user then local now = GetTime() if s.nuAt ~= now then s.pre = s.text s.nuAt = now end end
     s.text = x
   end
-  local mUntil = 0
+  local mUntil, mBare = 0
   local locked = NT.locked
   local function auto(t)
     local cmd = t:match("^/ntchat (.+ #%d%d%d%d%d%d%d%d%d%d%d%d%d)$") or t:match("^/ntchat (hi s%d+ p%d+)$")
@@ -1350,6 +1350,7 @@ do
   local mOn = CreateFrame("Button", "NangmanTrMachOn")
   mOn:SetScript("OnClick", function()
     mUntil = GetTime() + 6
+    mBare = GetTime()
     mf:Show()
     if NT.seen then pcall(NT.seen) end
     pcall(function()
@@ -1366,6 +1367,7 @@ do
   end)
   local function machAct(eb)
     if not (eb and mUntil > GetTime()) then return end
+    mBare = nil
     if eb.__ntMt == nil then eb.__ntMt = eb:GetAlpha() end
     pcall(eb.SetAlpha, eb, 0)
   end
@@ -1391,7 +1393,11 @@ do
   if ChatEdit_ActivateChat then NT.hsf("ChatEdit_ActivateChat", bootAct) end
   if ChatFrameUtil and type(ChatFrameUtil.ActivateChat) == "function" then NT.hsf(ChatFrameUtil, "ActivateChat", bootAct) end
   local mOff = CreateFrame("Button", "NangmanTrMachOff")
-  mOff:SetScript("OnClick", function() machShow() end)
+  mOff:SetScript("OnClick", function()
+    machShow()
+    if mBare and GetTime() - mBare < 0.5 and NT.dotWake then NT.dotWake() end
+    mBare = nil
+  end)
   local function machBind()
     for _, k in ipairs({ "CTRL-F10", "CTRL-SHIFT-F10" }) do SetOverrideBindingClick(mOn, true, k, "NangmanTrMachOn") end
     for _, k in ipairs({ "CTRL-F9", "CTRL-SHIFT-F9" }) do SetOverrideBindingClick(mOff, true, k, "NangmanTrMachOff") end
