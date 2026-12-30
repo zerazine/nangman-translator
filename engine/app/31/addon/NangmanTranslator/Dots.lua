@@ -39,7 +39,7 @@ local function layout()
   if NT.secret(w) or NT.secret(h) or not h or h <= 0 then return end
   local pw = math.floor(ph * w / h + 0.5)
   local x0, cp = NT.stripGeo()
-  local c = cp <= 3 and (NT.stripX() > 0 and 3 or 2) or cp <= 6 and 4 or 6
+  local c = cp <= 3 and (IsMacClient and IsMacClient() and 3 or 2) or cp <= 6 and 4 or 6
   local x, y = x0 + 12, 0
   local a = 4 * c + gx
   local cols = math.floor((pw - x - 4) / a)

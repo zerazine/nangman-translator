@@ -34,6 +34,12 @@ local function nPay() return math.floor(PAYLOAD * 3 / cellPx()) end
 local function nBytes() local c = cellPx() if c == 3 then return BYTES end return math.floor(nPay() * 6 / 8) end
 local HEAD = 10
 local HOLD = 0.1
+local MAC = IsMacClient and IsMacClient() and true or false
+local function framed()
+  local g = (C_CVar and C_CVar.GetCVar) or GetCVar
+  local ok, v = pcall(g, "gxMaximize")
+  return ok and tostring(v) == "0"
+end
 local MACX = IsMacClient and IsMacClient() and 48 or 0
 local LV = { 0, 40 / 255, 80 / 255, 120 / 255 }
 local strip, cells
@@ -56,6 +62,7 @@ local pendMid = ""
 local function layout()
   local ph = NT.screenH()
   if not ph or ph <= 0 then ph = 1080 end
+  if not MAC then MACX = db().side and framed() and 48 or 0 end
   local sz = (768 / ph) * cellPx()
   strip:ClearAllPoints()
   strip:SetPoint("BOTTOMLEFT", nil, "BOTTOMLEFT", (768 / ph) * MACX, 0)
@@ -71,6 +78,12 @@ local function layout()
     t:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", (i - 1) * sz, 0)
     t:SetSize(sz, sz)
   end
+end
+function NT.side()
+  if MAC or not strip or not framed() then return end
+  db().side = not db().side or nil
+  layout()
+  T.lastFeed = nil
 end
 local function makeStrip()
   if strip then return end
@@ -893,6 +906,7 @@ do
     local function ask()
       if contact or tries >= 12 then return end
       tries = tries + 1
+      if tries % 4 == 0 and NT.side then NT.side() end
       pushS("B", "hi")
       C_Timer.After(3, ask)
     end
@@ -903,8 +917,11 @@ do
       alive = false
       local d = db()
       if d.on then setOn(false) d.autoOff = true else look() end
+      local n = 0
       local function again()
         if contact or not db().autoOff then return end
+        n = n + 1
+        if n % 3 == 0 and NT.side then NT.side() end
         pushS("B", "hi")
         C_Timer.After(5, again)
       end
