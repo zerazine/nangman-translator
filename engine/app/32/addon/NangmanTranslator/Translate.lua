@@ -658,6 +658,7 @@ local function slow(now, el)
   tick = tick + el
   if tick > 1 then
     tick = 0
+    if now - lastShow > 4 then lastVis = nil end
     geo()
     if now > infoAt then infoAt = now + 12 lastGeo = "" T.lastUG = nil T.lastOG = nil T.lastMM = nil lastEdit = nil lastVis = nil T.lastFeed = nil T.lastKb = nil info() if (T.chanN or 0) <= 0 then T.chanN = 5 lastChan = "" end T.chanN = T.chanN - 1 pcall(chans) end
     local fg = NT.feedGeo and NT.feedGeo()
