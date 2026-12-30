@@ -25,8 +25,8 @@
   },
   {
    "p": "app/NangmanEngine.dll",
-   "sha256": "d717443b4eb4e22447598eada91ddf38d922710d6ab082387e970d0a8abe3ff4",
-   "size": 2259456
+   "sha256": "37df479742e8ca8519ba1d730e8f2d9f33f95e8b828765f17c452885f690de1d",
+   "size": 2261504
   },
   {
    "p": "app/Uninstall.exe",
@@ -105,17 +105,17 @@
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator.toc",
-   "sha256": "ef6b0bc8c44d2f534c6a4bc9fb6ac0eb5ab6d011f724f390d361e9f0d646eb2b",
+   "sha256": "58d5ccccc07d1c78d18e8842208b71e305de619ce79db0ed2ce62d701b2fc433",
    "size": 538
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator_Camelot.toc",
-   "sha256": "c5d95621e663af754ee61dcfeb29b861500efc3cc33ab5a5f2b48cf6082d1953",
+   "sha256": "d7b1d077b22b2e2d6c156cd7f4a5137a9b7432e4b4a55f3655524b7afefdd392",
    "size": 538
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator_Mainline.toc",
-   "sha256": "275289e98c62d6e38feb18079b53eb51181865a9fc525aa737c820fe1a45bdb2",
+   "sha256": "131a0547743e2775449059086b1a2b91ad422a463799355415ece085da1047fb",
    "size": 539
   },
   {
@@ -325,8 +325,8 @@
   },
   {
    "p": "addon/NangmanTranslator/Dots.lua",
-   "sha256": "acb380a668d8df03e1cf438c671d22320c41c876eb150110c89ebe343a92f7a1",
-   "size": 10914
+   "sha256": "82506c58a7034b80d57a3b65285e47393e037939829d906bad9cfe60dc94a202",
+   "size": 10892
   },
   {
    "p": "addon/NangmanTranslator/media/dot.ttf",

@@ -16,7 +16,7 @@ local lastAt = 0
 local slots, probe, geo, bad = {}
 local loads, waits, drv = 0, 0
 local gx, gy = 0, 0
-local q, again, late = {}, {}, {}
+local q, late = {}, {}
 local REST = { 60, 300, 1800 }
 local function rest(add)
   local d, now = NT.tr(), time()
@@ -62,6 +62,14 @@ local function gap(one, many, n, u, px)
   if math.abs(one / u - px) < 0.2 * px and g >= 0 and g < px then return g end
 end
 
+local function shade()
+  local full = NT.tr().dotFull
+  for i = 1, #slots do
+    local bg = slots[i].bg
+    bg:ClearAllPoints()
+    if full or not pcall(bg.SetAllPoints, bg, slots[i].fs) then bg:SetAllPoints(slots[i].box) end
+  end
+end
 local function apply()
   local g = layout()
   if not g then return false end
@@ -74,10 +82,9 @@ local function apply()
       b:SetScale(1)
       b:EnableMouse(false)
       local bg = b:CreateTexture(nil, "BACKGROUND")
-      bg:SetAllPoints(b)
       bg:SetColorTexture(0, 0, 0, 1)
       b:Hide()
-      slots[i] = { box = b, fs = b:CreateFontString(nil, "OVERLAY") }
+      slots[i] = { box = b, fs = b:CreateFontString(nil, "OVERLAY"), bg = bg }
     end
     probe = slots[1].box:CreateFontString(nil, "OVERLAY")
     probe:SetAlpha(0)
@@ -106,7 +113,7 @@ local function apply()
     box:SetPoint("BOTTOMLEFT", nil, "BOTTOMLEFT", g.x * u, (g.y + (i - 1) * g.rows * g.b) * u)
     box:SetSize((g.cols * g.a + 2) * u, g.rows * g.b * u)
     fs:SetFont(FONT, sz, "MONOCHROME")
-    fs:SetTextColor(0.36, 0.36, 0.36, 1)
+    fs:SetTextColor(0.18, 0.18, 0.18, 1)
     fs:SetShadowColor(0, 0, 0, 0)
     fs:SetSpacing(0)
     fs:SetJustifyH("LEFT")
@@ -117,6 +124,7 @@ local function apply()
     fs:ClearAllPoints()
     fs:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, 0)
   end
+  shade()
   geo = g
   if #q > 0 then drv:Show() end
   return true
@@ -148,7 +156,9 @@ local function tellLive()
 end
 function NT.dotSet(on)
   if not geo or (on and rest()) then return end
-  if not on and sure() then rest(true) end
+  if not on and sure() then
+    if NT.tr().dotFull then rest(true) else NT.tr().dotFull = true shade() end
+  end
   if on and not sure() then NT.dotWake(1) end
   NT.tr().dotOk = on and geo.key or nil
   tellLive()
@@ -166,29 +176,26 @@ local shownAt, frames, busy = 0, 0, 0
 local function put(sl, it)
   local n = it.n
   local head = S .. it.t .. B64:sub(it.ch + 1, it.ch + 1) .. B64:sub(math.floor(n / 64) + 1, math.floor(n / 64) + 1) .. B64:sub(n % 64 + 1, n % 64 + 1)
-  return pcall(sl.fs.SetFormattedText, sl.fs, head .. "%s" .. M .. "%s" .. E, it.who, it.msg)
-end
-local function take(old)
-  local it = not old and table.remove(q, 1)
-  if it then return it end
-  while #again > 0 and GetTime() - again[1].at > 45 do table.remove(again, 1) end
-  if #again > 0 and GetTime() - again[1].at > 1.2 then return table.remove(again, 1) end
+  local ok = pcall(sl.fs.SetFormattedText, sl.fs, head .. "%s" .. M .. "%s" .. E, it.who, it.msg)
+  if not ok and not NT.tr().dotFull then
+    NT.tr().dotFull = true
+    shade()
+    ok = pcall(sl.fs.SetFormattedText, sl.fs, head .. "%s" .. M .. "%s" .. E, it.who, it.msg)
+  end
+  return ok
 end
 local function fill()
-  local ripe = #again > 0 and GetTime() - again[1].at > 1.2 and #q > 0 and 1 or 0
-  local want = math.max(1, math.min(SLOTS, #q + ripe))
+  local want = math.max(1, math.min(SLOTS, #q))
   local n = 0
   while n < want do
-    local it = take(ripe == 1 and n == want - 1)
+    local it = table.remove(q, 1)
     if not it then break end
     local sl = slots[n + 1]
     if put(sl, it) then
       n = n + 1
       sl.box:Show()
-      if not it.re and it.t ~= "Z" then
-        it.re, it.at = true, GetTime()
-        again[#again + 1] = it
-        while #again > 60 do table.remove(again, 1) end
+      if it.t ~= "Z" and not it.re then
+        it.re = true
         if NT.tr().dotLate then
           late[#late + 1] = { it = it, at = GetTime() }
           while #late > 150 do table.remove(late, 1) end
@@ -198,7 +205,7 @@ local function fill()
     else
       bad = "text"
       NT.push("DT", "0", "text")
-      q, again = {}, {}
+      q = {}
       break
     end
   end
@@ -210,7 +217,7 @@ end
 drv:SetScript("OnUpdate", function(self)
   frames = frames + 1
   if busy > 0 and (GetTime() - shownAt < HOLD or frames < 3) then return end
-  if not fill() and #again == 0 then self:Hide() end
+  if not fill() then self:Hide() end
 end)
 
 local function add(t, ch, who, msg, pre)
