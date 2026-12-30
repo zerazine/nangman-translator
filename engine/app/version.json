@@ -1,6 +1,6 @@
 {
- "v": 27,
- "addon": "2.54",
+ "v": 28,
+ "addon": "2.55",
  "date": "2026-12-30",
  "files": [
   {
@@ -40,17 +40,17 @@
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator.toc",
-   "sha256": "5079bfd20970b9ecfd01929ffbc571387d34a8c45d0bd4210e6fac29cd06bf29",
+   "sha256": "546790b917681d30e9ceb2b1d8020db961e449f1c2cc56f00182ca5f617c15ab",
    "size": 538
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator_Camelot.toc",
-   "sha256": "71854cf522c40a9e06fb7969d099c6bd24a76e1855db485745657f71dbae674d",
+   "sha256": "6efc30982631b8b01e5fd35869e3f026786d696a42e8d8da79dd335bc230f8bc",
    "size": 538
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator_Mainline.toc",
-   "sha256": "ae9850b2bb8fa85f9764f5a6684daa1070d148f80d291fa710af5ba81e134faf",
+   "sha256": "cc5ffe900bc78389b3bd85468a7def23aff37ac7f824dc6496e4a4ed7146fb3b",
    "size": 539
   },
   {
@@ -60,8 +60,8 @@
   },
   {
    "p": "addon/NangmanTranslator/Dots.lua",
-   "sha256": "7e635be73163ae270250abd0ae8bc24ed7704a7dffa40455351b9bea2d88f716",
-   "size": 10527
+   "sha256": "03143844b9d7eea712bbc2342fb252d4b47fbd3feacef2f7b4b45cf637d2be16",
+   "size": 10541
   },
   {
    "p": "addon/NangmanTranslator/media/dot.ttf",

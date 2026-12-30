@@ -264,7 +264,7 @@ local function relate()
 end
 
 local was, zone, tries = false, nil, 0
-function NT.dotAgain() was = false end
+function NT.dotAgain() was = false liveWas = nil end
 C_Timer.NewTicker(1, function()
   if not geo then waits = waits + 1 end
   local on = NT.trUse() and NT.alive() and true or false
