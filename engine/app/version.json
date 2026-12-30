@@ -1,7 +1,7 @@
 {
- "v": 25,
- "addon": "2.52",
- "date": "2026-12-27",
+ "v": 26,
+ "addon": "2.53",
+ "date": "2026-12-30",
  "files": [
   {
    "p": "addon/NangmanTranslator/Buttons.lua",
@@ -10,13 +10,13 @@
   },
   {
    "p": "addon/NangmanTranslator/Chat.lua",
-   "sha256": "ea50f9f2da9a932a0e0908393ae6f6036f192b10890ec7789a5a53020fe96210",
-   "size": 196007
+   "sha256": "abe1fb2c878ee1c91b3d4f23b89ac2a062885fe759db94b19db91ed6fa675013",
+   "size": 196138
   },
   {
    "p": "addon/NangmanTranslator/Core.lua",
-   "sha256": "39afc21d0a11748af738be884be87e5b4eac353abf28e0a027dc28e094d9bbc0",
-   "size": 9009
+   "sha256": "ca54ef860722f944fce04d1b4ca6d8242309883c6f5d3bb4ab9b48d163ed8136",
+   "size": 9016
   },
   {
    "p": "addon/NangmanTranslator/Diag.lua",
@@ -40,23 +40,38 @@
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator.toc",
-   "sha256": "b4ff63a88d51ce1e184c7cd809dd23776f14188a5fef87df504686a97d47ea1a",
-   "size": 529
+   "sha256": "52025a19df86a0a0974aba0140003c98553f94051cdc67897cca6d82a1507f04",
+   "size": 538
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator_Camelot.toc",
-   "sha256": "5b0d08ecbe6c0b5543bbc6e0ab01196ea85b8d21e3158ad4ad7aa328bd7d31e2",
-   "size": 529
+   "sha256": "f0fee24303a0ba29867d27c752bbb1ae7795341f53a149a35137ac5298234d00",
+   "size": 538
   },
   {
    "p": "addon/NangmanTranslator/NangmanTranslator_Mainline.toc",
-   "sha256": "870804b9026c0d420f2f116a15182bc3fe7c0c9ac343b19b6d57b53ec90ebd6d",
-   "size": 530
+   "sha256": "5ef9a27311799dad3c1b3b67201bddb4887af6c5993d6ff1df8f5bf8d98281f1",
+   "size": 539
   },
   {
    "p": "addon/NangmanTranslator/Translate.lua",
-   "sha256": "096454f570b61ea1151913e485ab4e0bf8910e4195ca31c49a39fefcc66f321c",
-   "size": 88647
+   "sha256": "e1c0159909730f47a8f017be859b266cf3a6870bd20db030c89979a13a458caa",
+   "size": 90079
+  },
+  {
+   "p": "addon/NangmanTranslator/Dots.lua",
+   "sha256": "d904cae6feef295cbada5d3f4ebe812563c15ce32e71493cb30ec3396185e8cd",
+   "size": 8935
+  },
+  {
+   "p": "addon/NangmanTranslator/media/dot.ttf",
+   "sha256": "f90a8c8e2c65f2950b49d49a729565913d32f62f9ae504e5e3681aefbba84573",
+   "size": 447060
+  },
+  {
+   "p": "addon/NangmanTranslator/media/tip_bubble.tga",
+   "sha256": "67759a54227c25b2a553820addc183dd8bf7eab7fe4665fe9df05aa9b1fb0ade",
+   "size": 42517
   },
   {
    "p": "app/Uninstall.exe",

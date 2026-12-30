@@ -37,6 +37,8 @@ local HOLD = 0.1
 local MACX = IsMacClient and IsMacClient() and 48 or 0
 local LV = { 0, 40 / 255, 80 / 255, 120 / 255 }
 local strip, cells
+function NT.stripX() return MACX end
+function NT.stripGeo() return MACX + cellPx() * (HEAD + nPay()), cellPx() end
 NT.stripY = function(f, x, y)
   local ph = NT.screenH()
   if not (ph and ph > 0 and x and y and f) then return y end
@@ -255,9 +257,11 @@ local function onChatEv(_, ev, msg, sender, lang, chanStr, target, flags, zoneId
   if secret(msg) or secret(sender) then
     NT.lockN = NT.lockN or {} NT.lockN[ev] = (NT.lockN[ev] or 0) + 1
     if T.onLock then pcall(T.onLock, ev) end
+    if NT.dotPush and NT.trUse() then pcall(NT.dotPush, ev, sender, msg, chanIdx) end
     return
   end
   if T.onRead then pcall(T.onRead, ev) end
+  if NT.dotPush and NT.bgTesting and NT.bgTesting() then pcall(NT.dotPush, ev, sender, msg, chanIdx) end
   if secret(chanStr) then chanStr = nil end
   if secret(chanBase) then chanBase = nil end
   if secret(chanIdx) then chanIdx = nil end
@@ -302,7 +306,8 @@ local function onChatEv(_, ev, msg, sender, lang, chanStr, target, flags, zoneId
   lineNo = lineNo + 1
   local hx, sx = classHex(guid)
   if me == 1 then sx = "" end
-  local f = { "C", t, cnum, cname, sender or "", hx, col and hexOf(col.r, col.g, col.b) or "ffffff", msg or "", me, 0, lineNo }
+  local f = { "C", t, cnum, cname, sender or "", hx, col and hexOf(col.r, col.g, col.b) or "ffffff", msg or "", me, 0, lineNo, SID }
+  if NT.dotHid then local ok, r = pcall(NT.dotHid, f) if ok and r then return end end
   ((me ~= 1 and (t == "CHANNEL" or t == "SAY" or t == "YELL" or t == "EMOTE")) and pushMid or push)(f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], SID, "0", sx)
   remember(f)
   local function re() pushMid(f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], SID, "2", sx) end
@@ -864,11 +869,24 @@ do
   local of = CreateFrame("Frame")
   of:RegisterEvent("PLAYER_LOGOUT")
   NT.onEvent(of, function() if alive and db().on then db().seenT = time() end end)
+  local first, last, acts = nil, 0, 0
+  local af = CreateFrame("Frame")
+  for _, e in ipairs({ "GLOBAL_MOUSE_DOWN", "PLAYER_STARTED_MOVING", "PLAYER_STARTED_TURNING", "PLAYER_TARGET_CHANGED" }) do pcall(af.RegisterEvent, af, e) end
+  NT.onEvent(af, function()
+    if contact then return end
+    local now = GetTime()
+    first = first or now
+    if now - last >= 1 then last = now acts = acts + 1 end
+  end)
+  local since = 0
+  local function played() return (first and acts >= 8 and last - first >= 45) or GetTime() - since > 1800 end
   local pf = CreateFrame("Frame")
   pf:RegisterEvent("PLAYER_ENTERING_WORLD")
   NT.onEvent(pf, function(_, _, isLogin, isReload)
     if not (isLogin or isReload) then return end
     contact = nil
+    first, last, acts = nil, 0, 0
+    since = GetTime()
     local d1 = db()
     local recent = d1.seenT and time() - d1.seenT < 900
     local tries = 0
@@ -879,8 +897,9 @@ do
       C_Timer.After(3, ask)
     end
     C_Timer.After(2, ask)
-    C_Timer.After(recent and (isReload and 60 or 180) or isReload and 15 or 45, function()
+    local function late()
       if contact then return end
+      if recent and db().on and not played() then C_Timer.After(5, late) return end
       alive = false
       local d = db()
       if d.on then setOn(false) d.autoOff = true else look() end
@@ -896,7 +915,8 @@ do
       if RaidNotice_AddMessage and RaidWarningFrame then
         pcall(RaidNotice_AddMessage, RaidWarningFrame, "번역기 연결을 기다리는 중이에요", { r = 1, g = 0.82, b = 0.4 })
       end
-    end)
+    end
+    C_Timer.After(recent and (isReload and 60 or 180) or isReload and 15 or 45, late)
   end)
 end
 
@@ -1627,7 +1647,7 @@ do
     if nm then
       local fresh = d.modeNm ~= nm
       d.modeNm = nm
-      if not d.autoDual and not NT.chatDualOn() and (d.on or d.bgOff) then
+      if not d.autoDual and not (NT.dotReady and NT.dotReady()) and not NT.chatDualOn() and (d.on or d.bgOff) then
         d.autoDual = true
         NT.setDual(true)
         if NT.dualPlace then pcall(NT.dualPlace, true) C_Timer.After(2, function() if db().autoDual then pcall(NT.dualPlace, true) end end) end
@@ -1666,7 +1686,7 @@ do
     local d = db()
     if InCombatLockdown() then C_Timer.After(2, function() pcall(check) end) return end
     pcall(auto, typ)
-    if typ == "pvp" or typ == "arena" then
+    if (typ == "pvp" or typ == "arena") and not (NT.dotReady and NT.dotReady()) then
       d.lockOff = nil
       enter()
     elseif d.bgOff then
@@ -1676,6 +1696,15 @@ do
     if typ == "none" then d.lockN = nil end
   end
   T.modeCheck = function() pcall(check) end
+  T.dotTurn = function(on)
+    local d = db()
+    if T.bgTest then return end
+    if on then
+      if d.bgOff then leave() end
+      if d.autoDual then d.autoDual = nil NT.setDual(false) end
+    end
+    pcall(check)
+  end
   local function calm()
     local d = db()
     if not (d.bgOff and d.lockOff) or T.bgTest then return end
@@ -1689,7 +1718,7 @@ do
     if not GRP[ev] and ev ~= "CHAT_MSG_GUILD" and ev ~= "CHAT_MSG_OFFICER" then return end
     lockAt = GetTime()
     local d = db()
-    if d.bgOff then return end
+    if d.bgOff or (NT.dotReady and NT.dotReady()) then return end
     if enter() then d.lockOff = true d.lockN = (d.lockN or 0) + 1 end
   end
   T.onRead = function(ev)

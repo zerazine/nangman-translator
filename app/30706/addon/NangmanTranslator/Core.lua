@@ -10,7 +10,7 @@ end
 NT.MEDIA = "Interface\\AddOns\\NangmanTranslator\\media\\"
 pcall(function()
   local hold = {}
-  for i, nm in ipairs({ "GJ_MapleBold", "GJ_MapleLight", "GJ_UI", "GJ_UILight", "GJ_Binggrae", "GJ_MalgunBold", "GJ_Malgun", "Pretendard-Bold", "Pretendard-Light", "GJ_WarhavenBold", "GJ_Warhaven" }) do
+  for i, nm in ipairs({ "GJ_MapleBold", "GJ_MapleLight", "GJ_UI", "GJ_UILight", "GJ_Binggrae", "GJ_MalgunBold", "GJ_Malgun", "Pretendard-Bold", "Pretendard-Light", "GJ_WarhavenBold", "GJ_Warhaven", "dot" }) do
     local ok, fo = pcall(CreateFont, "NangmanPreFont" .. i)
     if ok and fo and pcall(fo.SetFont, fo, NT.MEDIA .. nm .. ".ttf", 12, "") then
       pcall(function() local h = UIParent:CreateFontString(nil, "OVERLAY") h:SetFontObject(fo) h:SetText("가A") h:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 2, 2) h:SetAlpha(0.02) hold[#hold + 1] = h end)
