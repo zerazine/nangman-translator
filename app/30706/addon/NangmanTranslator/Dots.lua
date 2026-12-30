@@ -8,14 +8,27 @@ local TY = {
   CHAT_MSG_SAY = "A", CHAT_MSG_YELL = "B", CHAT_MSG_EMOTE = "C", CHAT_MSG_PARTY = "D", CHAT_MSG_PARTY_LEADER = "E",
   CHAT_MSG_RAID = "F", CHAT_MSG_RAID_LEADER = "G", CHAT_MSG_RAID_WARNING = "H", CHAT_MSG_INSTANCE_CHAT = "I", CHAT_MSG_INSTANCE_CHAT_LEADER = "J",
   CHAT_MSG_GUILD = "K", CHAT_MSG_OFFICER = "L", CHAT_MSG_WHISPER = "M", CHAT_MSG_WHISPER_INFORM = "N", CHAT_MSG_BN_WHISPER = "O", CHAT_MSG_BN_WHISPER_INFORM = "P",
-  CHAT_MSG_CHANNEL = "Q", KSTR = "R", TEST = "Z",
+  CHAT_MSG_CHANNEL = "Q", CHAT_MSG_COMMUNITIES_CHANNEL = "Q", KSTR = "R", TEST = "Z",
 }
 local HOLD, NAMEMAX, WAITMAX = 0.1, 24, 120
 local SLOTS = 3
 local slots, probe, geo, bad = {}
-local loads = 0
+local loads, waits, drv = 0, 0
 local gx, gy = 0, 0
-local q, again = {}, {}
+local q, again, late = {}, {}, {}
+local REST = { 60, 300, 1800 }
+local function rest(add)
+  local d, now = NT.tr(), time()
+  local r = type(d.dotRest) == "table" and d.dotRest or nil
+  if r and (now - r.at > 7200 or now < r.at) then r = nil end
+  if add then
+    r = { n = r and r.n + 1 or 1, at = now }
+    r.till = now + REST[math.min(r.n, #REST)]
+  end
+  d.dotRest = r
+  return r ~= nil and now < r.till
+end
+local LATE = { 30, 90, 240, 540 }
 local seq = math.random(0, 4095)
 
 local function layout()
@@ -104,36 +117,48 @@ local function apply()
     fs:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, 0)
   end
   geo = g
+  if #q > 0 then drv:Show() end
   return true
 end
 
-function NT.dotReady()
+local function sure()
   local d = NT.tr()
   return geo ~= nil and not bad and d.dotOk == geo.key
 end
+local function soon()
+  return geo == nil and loads < 30 and waits < 35 and (not bad or bad == "font") and NT.tr().dotOk ~= nil
+end
+function NT.dotReady() return sure() or soon() end
 local function live()
   return NT.trRead() or (NT.trUse() and (NT.instType() or "none") ~= "none")
 end
-local liveWas, readyWas
+local liveWas, readyWas, turnWas
 local function tellLive()
-  local a, b = live() and 1 or 0, NT.dotReady() and 1 or 0
+  local c = NT.dotReady()
+  if c ~= turnWas then
+    turnWas = c
+    if not c and not geo then q = {} NT.tr().dotOk = nil end
+    if NT.T.dotTurn then pcall(NT.T.dotTurn, c) end
+  end
+  local a, b = live() and 1 or 0, sure() and 1 or 0
   if a == liveWas and b == readyWas then return end
   liveWas, readyWas = a, b
   NT.push("DL", a, b)
 end
 function NT.dotSet(on)
-  if not geo then return end
+  if not geo or (on and rest()) then return end
+  if not on and sure() then rest(true) end
   NT.tr().dotOk = on and geo.key or nil
   tellLive()
   if NT.T.dotTurn then pcall(NT.T.dotTurn, on) end
 end
 function NT.dotTell()
   local ok = apply()
-  if ok then NT.push("DT", geo.x, geo.y, geo.c, geo.cp, geo.cols, geo.rows, NT.dotReady() and 1 or 0, SLOTS, gx, gy) elseif bad ~= "font" or loads >= 30 then NT.push("DT", "0", bad or "size") end
+  if ok then NT.push("DT", geo.x, geo.y, geo.c, geo.cp, geo.cols, geo.rows, sure() and 1 or 0, SLOTS, gx, gy) elseif bad ~= "font" or loads >= 30 then NT.push("DT", "0", bad or "size") end
   return ok
 end
 
-local drv = CreateFrame("Frame")
+drv = CreateFrame("Frame")
 drv:Hide()
 local shownAt, frames, busy = 0, 0, 0
 local function put(sl, it)
@@ -162,6 +187,10 @@ local function fill()
         it.re, it.at = true, GetTime()
         again[#again + 1] = it
         while #again > 60 do table.remove(again, 1) end
+        if NT.tr().dotLate then
+          late[#late + 1] = { it = it, at = GetTime(), n = 1 }
+          while #late > 150 do table.remove(late, 1) end
+        end
         NT.push("DN", it.n)
       end
     else
@@ -183,12 +212,13 @@ drv:SetScript("OnUpdate", function(self)
 end)
 
 local function add(t, ch, who, msg, pre)
-  if bad or not apply() then return false end
+  local wait = soon()
+  if not wait and (bad or not apply()) then return false end
   seq = (seq + 1) % 4096
   if pre then pre(seq) end
-  q[#q + 1] = { t = t, ch = ch, n = seq, who = who, msg = msg, at = GetTime() }
+  q[#q + 1] = { t = t, ch = ch, n = seq, who = who, msg = msg, pre = pre, at = GetTime() }
   while #q > WAITMAX do table.remove(q, 1) end
-  drv:Show()
+  if not wait then drv:Show() end
   return true
 end
 
@@ -200,7 +230,7 @@ function NT.dotPush(ev, who, msg, idx)
 end
 
 function NT.dotHid(f)
-  if not NT.dotReady() then return false end
+  if not sure() then return false end
   local a, b = tostring(f[5] or ""), tostring(f[8] or "")
   if not (b:find("|K", 1, true) or (f[2] == "CHANNEL" and a:find("|K", 1, true))) then return false end
   return add(TY.KSTR, 0, a, b, function(n) NT.push("CD", n, f[2], f[3], f[4], f[5], f[6], f[7], f[9], f[11], f[12]) end)
@@ -218,20 +248,37 @@ function NT.dotTest(first)
 end
 function NT.dotInfo() return bad and ("안 됨 " .. bad) or geo and ("켜짐 " .. geo.key) or "쉼" end
 
+local function relate()
+  if #q > 0 or #late == 0 or not sure() then return end
+  local now = GetTime()
+  for i = #late, 1, -1 do
+    local x = late[i]
+    if now - x.at >= LATE[x.n] then
+      x.n = x.n + 1
+      if not LATE[x.n] then table.remove(late, i) end
+      if x.it.pre then x.it.pre(x.it.n) end
+      table.insert(q, 1, x.it)
+    end
+  end
+  if #q > 0 then drv:Show() end
+end
+
 local was, zone, tries = false, nil, 0
 function NT.dotAgain() was = false end
 C_Timer.NewTicker(1, function()
+  if not geo then waits = waits + 1 end
   local on = NT.trUse() and NT.alive() and true or false
   if not on then was = false liveWas = nil return end
   if not was then tries = 0 end
   pcall(tellLive)
+  pcall(relate)
   local lv = live()
   local gap = GetTime() - testAt
-  local want = not was or lv ~= zone or (lv and gap > 60) or (not NT.dotReady() and tries < 4 and gap > 15) or (bad == "font" and loads < 30)
+  local want = not was or lv ~= zone or (lv and gap > 60) or (not sure() and tries < 4 and gap > 15) or (bad == "font" and loads < 30)
   if geo and gap > 2 then local g = layout() if g and g.key ~= geo.key then want = true end end
-  if want then
+  if want and not rest() then
     if bad == "font" then loads = loads + 1 else tries = tries + 1 end
-    pcall(NT.dotTest, not was or lv ~= zone or not NT.dotReady())
+    pcall(NT.dotTest, not was or lv ~= zone or not sure())
   end
   was, zone = on, lv
 end)
