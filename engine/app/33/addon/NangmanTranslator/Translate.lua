@@ -1413,7 +1413,7 @@ do
   local mOff = CreateFrame("Button", "NangmanTrMachOff")
   mOff:SetScript("OnClick", function()
     machShow()
-    if mBare and GetTime() - mBare < 0.5 and NT.dotWake then NT.dotWake() end
+    if mBare and GetTime() - mBare < 0.5 and NT.dotPoke then NT.dotPoke() end
     mBare = nil
   end)
   local function machBind()

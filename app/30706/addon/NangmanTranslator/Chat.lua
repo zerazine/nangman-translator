@@ -1109,7 +1109,7 @@ do
     local cmd, rest = arg:match("^(%S+)%s*(.*)$")
     if not cmd then return end
     if NT.seen then NT.seen() end
-    if cmd == "hi" then NT.tr().dotLate = (tonumber(rest:match("p(%d+)")) or 0) >= 2 or nil if NT.dotAgain then NT.dotAgain() end if NT.s2On then NT.s2On(rest:match("^s2") and true or false) end if NT.engVer then NT.engVer(tonumber(rest:match("p(%d+)")) or 0) end if NT.trAck then NT.trAck("hi") end if NT.qReset then NT.qReset() end if NT.diagPush and C_Timer then C_Timer.After(2, NT.diagPush) end return end
+    if cmd == "hi" then NT.tr().dotLate = (tonumber(rest:match("p(%d+)")) or 0) >= 2 or nil NT.tr().dotAsk = (tonumber(rest:match("p(%d+)")) or 0) >= 3 or nil if NT.dotAgain then NT.dotAgain() end if NT.s2On then NT.s2On(rest:match("^s2") and true or false) end if NT.engVer then NT.engVer(tonumber(rest:match("p(%d+)")) or 0) end if NT.trAck then NT.trAck("hi") end if NT.qReset then NT.qReset() end if NT.diagPush and C_Timer then C_Timer.After(2, NT.diagPush) end return end
     if cmd == "uplace" or cmd == "ulock" or cmd == "undock" or cmd == "lock" or cmd == "nudge" then rest = rest:gsub("(%d)[%a\128-\255]+$", "%1") end
     local c = cfg()
     if cmd == "tell" then
@@ -1263,6 +1263,9 @@ do
       if x and NT.feedSetPx then NT.feedSetPx(tonumber(x), tonumber(y), tonumber(w), tonumber(h)) end
     elseif cmd == "cell" then
       if NT.setCell then NT.setCell(rest) end
+    elseif cmd == "dotre" then
+      if NT.dotRe then NT.dotRe(rest) end
+      return
     elseif cmd == "dot" then
       if NT.dotSet then NT.dotSet(rest == "1") end
       return

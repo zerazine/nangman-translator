@@ -154,10 +154,21 @@ local function tellLive()
   liveWas, readyWas = a, b
   NT.push("DL", a, b)
 end
+local strikeAt, falls = -999, 0
+local function inside() return (NT.instType() or "none") ~= "none" end
+local function held() return falls > (NT.tr().dotAsk and 1 or 0) and inside() end
+local function strike()
+  strikeAt = GetTime()
+  if not NT.tr().dotFull then NT.tr().dotFull = true shade() end
+  for _, s in ipairs({ 1, 3, 5 }) do C_Timer.After(s, function() if sure() then pcall(NT.dotTest) end end) end
+end
 function NT.dotSet(on)
-  if not geo or (on and rest()) then return end
+  if not geo or (on and (rest() or held())) then return end
   if not on and sure() then
-    if NT.tr().dotFull then rest(true) else NT.tr().dotFull = true shade() end
+    if NT.tr().dotAsk and GetTime() - strikeAt > 300 then strike() return end
+    strikeAt = -999
+    falls = falls + 1
+    rest(true)
   end
   if on and not sure() then NT.dotWake(1) end
   NT.tr().dotOk = on and geo.key or nil
@@ -251,7 +262,7 @@ function NT.dotTest(quiet)
   testAt = GetTime()
   bad = nil
   if not NT.dotTell() then return end
-  if quiet and sure() and told < 2 then told = told + 1 return end
+  if quiet and sure() and told < 1 then told = told + 1 return end
   told = 0
   local t = "다람쥐"
   for i = 1, math.ceil((geo.cols + 12) / 8) do t = t .. " node" .. (100 + i) end
@@ -259,21 +270,52 @@ function NT.dotTest(quiet)
 end
 function NT.dotInfo() return bad and ("안 됨 " .. bad) or geo and ("켜짐 " .. geo.key) or "쉼" end
 
-local wakeAt
-function NT.dotWake(d) if #late > 0 then wakeAt = GetTime() + (d or 0.5) end end
+local wakeAt, wakeIn
+function NT.dotWake(d, s) if #late > 0 then wakeAt, wakeIn = GetTime() + (d or 0.5), s or KEEP end end
+local function again(x)
+  if x.it.pre then x.it.pre(x.it.n) end
+  table.insert(q, 1, x.it)
+end
+function NT.dotPoke()
+  if #late == 0 then return end
+  NT.dotWake()
+  if NT.tr().dotAsk then C_Timer.After(8, function() if #late > 0 then NT.push("DN", late[#late].it.n) end end) end
+end
+function NT.dotRe(s)
+  if not sure() then return end
+  local n = {}
+  for a, b in tostring(s):gmatch("(%d+)%-?(%d*)") do
+    a = tonumber(a)
+    for i = a, math.min(tonumber(b) or a, a + 200) do n[i] = true end
+  end
+  local c = 0
+  for i = #late, 1, -1 do
+    local x = late[i]
+    if n[x.it.n] and c < 90 then c = c + 1 again(x) NT.push("DN", x.it.n) end
+  end
+  if c > 0 then drv:Show() end
+end
 local function relate()
   local now = GetTime()
   while #late > 0 and now - late[1].at > KEEP do table.remove(late, 1) end
-  if not wakeAt or now < wakeAt or #q > 0 or not sure() then return end
+  if #q > 0 or not sure() then return end
+  if not NT.tr().dotAsk then
+    for i = #late, 1, -1 do
+      local x = late[i]
+      if now - x.at > 30 then break end
+      if now - x.at > 15 and not x.two then x.two = true again(x) end
+    end
+    if #q > 0 then drv:Show() return end
+  end
+  if not wakeAt or now < wakeAt then return end
   wakeAt = nil
   local n = 0
   for i = #late, 1, -1 do
     local x = late[i]
     if n >= WAKEMAX then break end
-    if not x.woke and now - x.at > 3 then
+    if not x.woke and now - x.at > 3 and now - x.at < wakeIn then
       x.woke, n = true, n + 1
-      if x.it.pre then x.it.pre(x.it.n) end
-      table.insert(q, 1, x.it)
+      again(x)
     end
   end
   if n > 0 then drv:Show() end
@@ -293,9 +335,10 @@ C_Timer.NewTicker(1, function()
   local gap = now - testAt
   local want = not was or (lv and lv ~= zone) or (lv and gap > 85 and now - lastAt > 85) or (not sure() and tries < 4 and gap > 15) or (bad == "font" and loads < 30)
   if geo and gap > 2 then local g = layout() if g and g.key ~= geo.key then want = true end end
-  if want and not rest() then
+  if want and not rest() and not held() then
     if bad == "font" then loads = loads + 1 else tries = tries + 1 end
     pcall(NT.dotTest, not lv)
   end
+  if not inside() then falls = 0 end
   was, zone = on, lv
 end)
