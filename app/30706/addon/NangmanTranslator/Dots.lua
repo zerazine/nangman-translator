@@ -82,6 +82,7 @@ local function apply()
       local b = CreateFrame("Frame", nil, nil)
       b:SetFrameStrata("TOOLTIP")
       b:SetFrameLevel(9990)
+      pcall(b.SetFrameLevel, b, 10000)
       b.ntDot = true
       b:SetScale(1)
       b:EnableMouse(false)
@@ -232,7 +233,9 @@ local function put(sl, it)
   end
   return ok
 end
+local keep = HOLD
 local function fill()
+  keep = HOLD
   local want = math.max(1, math.min(SLOTS, #q))
   local n = 0
   while n < want do
@@ -241,7 +244,9 @@ local function fill()
     local sl = slots[n + 1]
     if put(sl, it) then
       n = n + 1
+      if it.t == "Z" and (tryAt or not sure()) then keep = 0.3 end
       sl.box:Show()
+      if sl.box.Raise then pcall(sl.box.Raise, sl.box) end
       if it.t ~= "Z" and not it.re then
         it.re = true
         if NT.tr().dotLate then
@@ -264,7 +269,7 @@ local function fill()
 end
 drv:SetScript("OnUpdate", function(self)
   frames = frames + 1
-  if busy > 0 and (GetTime() - shownAt < HOLD or frames < 3) then return end
+  if busy > 0 and (GetTime() - shownAt < keep or frames < 3) then return end
   if not fill() then self:Hide() end
 end)
 

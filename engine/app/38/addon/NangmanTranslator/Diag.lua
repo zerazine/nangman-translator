@@ -83,7 +83,10 @@ local function covers()
         return l < sw and l + w > 0 and b < sh and b + h > 0
       end)
       if ok and hit then
-        local okn, nm = pcall(function() return f:GetName() or f:GetParent() and f:GetParent():GetName() or f:GetDebugName() end)
+        local okn, nm = pcall(function()
+          local src = f.GetSourceLocation and tostring(f:GetSourceLocation() or ""):match("[Aa]dd[Oo]ns[/\\]([^/\\]+)")
+          if src then return src .. " " .. f:GetFrameLevel() end
+          return f:GetName() or f:GetParent() and f:GetParent():GetName() or f:GetDebugName() end)
         if not okn or nm == "" then nm = nil end
         o[#o + 1] = nm or "이름 없는 창"
         if #o >= 3 then break end
