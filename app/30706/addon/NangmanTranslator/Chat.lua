@@ -1109,7 +1109,7 @@ do
     local cmd, rest = arg:match("^(%S+)%s*(.*)$")
     if not cmd then return end
     if NT.seen then NT.seen() end
-    if cmd == "hi" then NT.tr().dotLate = (tonumber(rest:match("p(%d+)")) or 0) >= 2 or nil NT.tr().dotAsk = (tonumber(rest:match("p(%d+)")) or 0) >= 3 or nil if NT.dotAgain then NT.dotAgain() end if NT.s2On then NT.s2On(rest:match("^s2") and true or false) end if NT.engVer then NT.engVer(tonumber(rest:match("p(%d+)")) or 0) end if NT.trAck then NT.trAck("hi") end if NT.qReset then NT.qReset() end if NT.diagPush and C_Timer then C_Timer.After(2, NT.diagPush) end return end
+    if cmd == "hi" then NT.tr().dotLate = (tonumber(rest:match("p(%d+)")) or 0) >= 2 or nil NT.tr().dotAsk = (tonumber(rest:match("p(%d+)")) or 0) >= 3 or nil NT.tr().dotAck = (tonumber(rest:match("p(%d+)")) or 0) >= 4 or nil if NT.dotAgain then NT.dotAgain() end if NT.s2On then NT.s2On(rest:match("^s2") and true or false) end if NT.engVer then NT.engVer(tonumber(rest:match("p(%d+)")) or 0) end if NT.trAck then NT.trAck("hi") end if NT.qReset then NT.qReset() end if NT.diagPush and C_Timer then C_Timer.After(2, NT.diagPush) end return end
     if cmd == "uplace" or cmd == "ulock" or cmd == "undock" or cmd == "lock" or cmd == "nudge" then rest = rest:gsub("(%d)[%a\128-\255]+$", "%1") end
     local c = cfg()
     if cmd == "tell" then
@@ -1161,7 +1161,7 @@ do
           local f2 = tonumber(fade) if f2 then c.fade = f2 pcall(applyFade) end
           local z = tonumber(fz) if z and z >= 9 and z <= 20 then c.font = z end
           pcall(applyFont)
-          if du and du ~= "" then local nd = MAC or (du == "1") if (c.dual and true or false) ~= nd then c.dual = nd pcall(NT.dualPlace, nd) end end
+          if du and du ~= "" and not NT.tr().autoDual then local nd = MAC or (du == "1") if (c.dual and true or false) ~= nd then c.dual = nd pcall(NT.dualPlace, nd) end end
           c.native = (nat == "1") if NT.syncNative then NT.syncNative() end
           lookSave()
         end

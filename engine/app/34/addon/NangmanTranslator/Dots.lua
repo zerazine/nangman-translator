@@ -32,6 +32,7 @@ end
 local KEEP, WAKEMAX = 600, 150
 local seq = math.random(0, 4095)
 
+local tryAt
 local function layout()
   local ph = NT.screenH()
   if not ph or ph <= 0 then return end
@@ -40,6 +41,8 @@ local function layout()
   local pw = math.floor(ph * w / h + 0.5)
   local x0, cp = NT.stripGeo()
   local c = cp <= 3 and (IsMacClient and IsMacClient() and 3 or 2) or cp <= 6 and 4 or 6
+  local hi = NT.tr().dotHi
+  if hi then c = c < 4 and c + 1 or 6 end
   local x, y = x0 + 12, 0
   local a = 4 * c + gx
   local cols = math.floor((pw - x - 4) / a)
@@ -47,7 +50,7 @@ local function layout()
   if cols < 24 then return end
   if cols > 256 then cols = 256 end
   local rows = math.min(8, math.ceil((262 + NAMEMAX) / cols))
-  return { x = x, y = y, c = c, cp = cp, cols = cols, rows = rows, ph = ph, a = a, b = 4 * c + gy, key = table.concat({ x, y, c, cols, rows, ph, gx, gy }, " ") }
+  return { x = x, y = y, c = c, cp = cp, cols = cols, rows = rows, ph = ph, a = a, b = 4 * c + gy, key = table.concat({ x, y, c, cols, rows, ph, gx, gy }, " ") .. (hi and " h" or "") }
 end
 
 local function size(t, f)
@@ -125,19 +128,36 @@ local function apply()
     fs:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, 0)
   end
   shade()
+  if geo and geo.key ~= g.key and NT.tr().dotOk == geo.key then tryAt = GetTime() end
   geo = g
   if #q > 0 then drv:Show() end
   return true
 end
 
+local function inside() return (NT.instType() or "none") ~= "none" end
+local function stay()
+  local t = NT.tr().dotStay
+  return type(t) == "number" and math.abs(time() - t) < 14400
+end
+function NT.dotPin() NT.tr().dotStay = time() end
 local function sure()
   local d = NT.tr()
-  return geo ~= nil and not bad and d.dotOk == geo.key
+  return geo ~= nil and not bad and d.dotOk == geo.key and not stay()
 end
 local function soon()
-  return geo == nil and loads < 30 and waits < 35 and (not bad or bad == "font") and NT.tr().dotOk ~= nil
+  return geo == nil and loads < 30 and waits < 35 and (not bad or bad == "font") and NT.tr().dotOk ~= nil and not stay()
 end
 function NT.dotReady() return sure() or soon() end
+local hopeAt, inWas = -999, false
+local function trying() return tryAt ~= nil and (NT.tr().dotAck or GetTime() - tryAt < 20) end
+function NT.dotHope()
+  local i, now = inside(), GetTime()
+  if sure() or (i and not inWas) then hopeAt = now end
+  inWas = i
+  if NT.dotReady() then return true end
+  if stay() or (bad and bad ~= "font") or not (NT.trUse() and NT.alive()) then return false end
+  return trying() or (not NT.tr().dotRest and now - hopeAt < 12)
+end
 local function live()
   return NT.trRead() or (NT.trUse() and (NT.instType() or "none") ~= "none")
 end
@@ -149,26 +169,35 @@ local function tellLive()
     if not c and not geo then q = {} NT.tr().dotOk = nil end
     if NT.T.dotTurn then pcall(NT.T.dotTurn, c) end
   end
-  local a, b = live() and 1 or 0, sure() and 1 or 0
+  local a, b = live() and 1 or 0, (sure() or inside() and NT.dotHope()) and 1 or 0
   if a == liveWas and b == readyWas then return end
   liveWas, readyWas = a, b
   NT.push("DL", a, b)
 end
-local strikeAt, falls = -999, 0
-local function inside() return (NT.instType() or "none") ~= "none" end
-local function held() return falls > (NT.tr().dotAsk and 1 or 0) and inside() end
+local hits, okAt, outAt = {}, 0
 local function strike()
-  strikeAt = GetTime()
+  local now = GetTime()
+  while hits[1] and now - hits[1] > 600 do table.remove(hits, 1) end
+  local last = hits[#hits]
+  if #hits >= 3 or (last and now - last < 300 and okAt < last) then
+    hits = {}
+    if NT.tr().dotHi or not NT.tr().dotAck then NT.tr().dotHi = nil tryAt = nil return false end
+    NT.tr().dotHi = true
+  end
+  hits[#hits + 1] = now
+  tryAt = now
   if not NT.tr().dotFull then NT.tr().dotFull = true shade() end
-  for _, s in ipairs({ 1, 3, 5 }) do C_Timer.After(s, function() if sure() then pcall(NT.dotTest) end end) end
+  for _, s in ipairs({ 1, 3, 5 }) do C_Timer.After(s, function() if trying() or sure() then pcall(NT.dotTest) end end) end
+  return true
 end
 function NT.dotSet(on)
-  if not geo or (on and (rest() or held())) then return end
-  if not on and sure() then
-    if NT.tr().dotAsk and GetTime() - strikeAt > 300 then strike() return end
-    strikeAt = -999
-    falls = falls + 1
+  if not geo or stay() or (on and rest() and not trying()) then return end
+  if on then okAt, tryAt = GetTime() end
+  if not on and (sure() or trying() or not rest()) then
+    if strike() then return end
+    hopeAt = -999
     rest(true)
+    if inside() then NT.dotPin() end
   end
   if on and not sure() then NT.dotWake(1) end
   NT.tr().dotOk = on and geo.key or nil
@@ -333,12 +362,15 @@ C_Timer.NewTicker(1, function()
   local lv = live()
   local now = GetTime()
   local gap = now - testAt
-  local want = not was or (lv and lv ~= zone) or (lv and gap > 85 and now - lastAt > 85) or (not sure() and tries < 4 and gap > 15) or (bad == "font" and loads < 30)
+  local want = not was or (lv and lv ~= zone) or (lv and gap > 85 and now - lastAt > 85) or (not sure() and (tries < 4 or trying()) and gap > 15) or (bad == "font" and loads < 30)
   if geo and gap > 2 then local g = layout() if g and g.key ~= geo.key then want = true end end
-  if want and not rest() and not held() then
+  if want and not rest() and not stay() then
     if bad == "font" then loads = loads + 1 else tries = tries + 1 end
     pcall(NT.dotTest, not lv)
   end
-  if not inside() then falls = 0 end
+  if inside() then outAt = nil elseif NT.tr().dotStay then
+    outAt = outAt or now
+    if now - outAt > 600 then NT.tr().dotStay = nil end
+  end
   was, zone = on, lv
 end)

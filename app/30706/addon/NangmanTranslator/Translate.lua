@@ -1671,8 +1671,11 @@ do
     if nm then
       local fresh = d.modeNm ~= nm
       d.modeNm = nm
-      if not d.autoDual and not (NT.dotReady and NT.dotReady()) and not NT.chatDualOn() and (d.on or d.bgOff) then
+      if d.autoDual then
+        if not NT.chatDualOn() then NT.setDual(true) end
+      elseif not (NT.dotHope and NT.dotHope()) and not NT.chatDualOn() and (d.on or d.bgOff) then
         d.autoDual = true
+        if NT.dotPin then NT.dotPin() end
         NT.setDual(true)
         if NT.dualPlace then pcall(NT.dualPlace, true) C_Timer.After(2, function() if db().autoDual then pcall(NT.dualPlace, true) end end) end
       end
@@ -1710,7 +1713,7 @@ do
     local d = db()
     if InCombatLockdown() then C_Timer.After(2, function() pcall(check) end) return end
     pcall(auto, typ)
-    if (typ == "pvp" or typ == "arena") and not (NT.dotReady and NT.dotReady()) then
+    if (typ == "pvp" or typ == "arena") and not (NT.dotHope and NT.dotHope()) then
       d.lockOff = nil
       enter()
     elseif d.bgOff then
@@ -1725,7 +1728,7 @@ do
     if T.bgTest then return end
     if on then
       if d.bgOff then leave() end
-      if d.autoDual then d.autoDual = nil NT.setDual(false) end
+      if d.autoDual and (NT.instType() or "none") == "none" then d.autoDual = nil NT.setDual(false) end
     end
     pcall(check)
   end
@@ -1742,7 +1745,7 @@ do
     if not GRP[ev] and ev ~= "CHAT_MSG_GUILD" and ev ~= "CHAT_MSG_OFFICER" then return end
     lockAt = GetTime()
     local d = db()
-    if d.bgOff or (NT.dotReady and NT.dotReady()) then return end
+    if d.bgOff or (NT.dotHope and NT.dotHope()) then return end
     if enter() then d.lockOff = true d.lockN = (d.lockN or 0) + 1 end
   end
   T.onRead = function(ev)
