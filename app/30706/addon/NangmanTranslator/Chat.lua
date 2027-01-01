@@ -1151,7 +1151,7 @@ do
       if ver then
         if (c.uiv or 0) > ver then
           if NT.push then
-            for _, kv in ipairs({ { "keep", c.keep and "1" or "0" }, { "bg", string.format("%.2f", c.bg) }, { "native", c.native and "1" or "0" }, { "face", c.face or "maple" }, { "thin", c.thin and "1" or "0" }, { "fade", tostring(c.fade or 60) }, { "fz", tostring(c.font) }, { "dual", c.dual and "1" or "0" } }) do pcall(NT.push, "D", "ui", kv[1], kv[2]) end
+            for _, kv in ipairs({ { "keep", c.keep and "1" or "0" }, { "bg", string.format("%.2f", c.bg) }, { "native", c.native and "1" or "0" }, { "face", c.face or "maple" }, { "thin", c.thin and "1" or "0" }, { "fade", tostring(c.fade or 60) }, { "fz", tostring(c.font) }, { "dual", c.dual and "1" or "0" } }) do if kv[1] ~= "dual" or not c.dualA then pcall(NT.push, "D", "ui", kv[1], kv[2]) end end
           end
         else
           c.uiv = ver
@@ -1161,7 +1161,7 @@ do
           local f2 = tonumber(fade) if f2 then c.fade = f2 pcall(applyFade) end
           local z = tonumber(fz) if z and z >= 9 and z <= 20 then c.font = z end
           pcall(applyFont)
-          if du and du ~= "" and not NT.tr().autoDual then local nd = MAC or (du == "1") if (c.dual and true or false) ~= nd then c.dual = nd pcall(NT.dualPlace, nd) end end
+          if du and du ~= "" and not NT.tr().autoDual and not c.dualA then local nd = MAC or (du == "1") if (c.dual and true or false) ~= nd then c.dual = nd pcall(NT.dualPlace, nd) end end
           c.native = (nat == "1") if NT.syncNative then NT.syncNative() end
           lookSave()
         end
@@ -1302,7 +1302,7 @@ do
   local function shash(s) local h = 0 for i = 1, #s do h = (h * 31 + s:byte(i)) % 1000000007 end return tostring(h) end
   function NT.chatHello()
     local c = cfg()
-    local ub = string.format("%s %.2f %s %s %s %d %d %s", c.keep and "1" or "0", c.bg or 0, c.native and "1" or "0", c.face or "maple", c.thin and "1" or "0", math.floor((c.fade or 0) + 0.5), math.floor((c.font or 12) + 0.5), c.dual and "1" or "0")
+    local ub = string.format("%s %.2f %s %s %s %d %d %s", c.keep and "1" or "0", c.bg or 0, c.native and "1" or "0", c.face or "maple", c.thin and "1" or "0", math.floor((c.fade or 0) + 0.5), math.floor((c.font or 12) + 0.5), (c.dual and not c.dualA) and "1" or "0")
     local D = NT.db()
     return shash(ub), shash(D.trRaw or "")
   end
@@ -1336,16 +1336,20 @@ do
   local function toPC(kind, k, v) if NT.push then pcall(NT.push, "D", kind, k or "", v or "") end end
   local function uiVer() cfg().uiv = time() end
   function NT.chatDualOn() return cfg().dual and true or false end
-  function NT.setDual(v)
+  function NT.dualAuto() return cfg().dualA and true or false end
+  function NT.pushDual() if NT.push then pcall(NT.push, "DS", cfg().dual and "1" or "0", cfg().dualA and "a" or "") end end
+  function NT.setDual(v, own)
     local cc = cfg()
     v = (MAC or v) and true or false
+    local was = cc.dualA
+    cc.dualA = v and own and not MAC and true or nil
     if (cc.dual and true or false) == v then return end
     cc.dual = v
     if NT.syncNative then pcall(NT.syncNative) end
-    uiVer() pcall(lookSave)
+    if not (own or was) then uiVer() pcall(lookSave) end
     pcall(NT.dualPlace, v)
-    toPC("ui", "dual", v and "1" or "0")
-    for _, d in ipairs({ 0.3, 1, 2.5 }) do C_Timer.After(d, function() if NT.push then pcall(NT.push, "DS", cfg().dual and "1" or "0") end end) end
+    if own or was then NT.pushDual() else toPC("ui", "dual", v and "1" or "0") end
+    for _, d in ipairs({ 0.3, 1, 2.5 }) do C_Timer.After(d, NT.pushDual) end
   end
   local function udSwap(on)
     for _, w in ipairs(UD.list()) do
@@ -1585,7 +1589,7 @@ do
       elseif kind == "fade" then c.fade = v applyFade()
       elseif kind == "keep" then c.keep = v
       elseif kind == "native" then c.native = v if NT.syncNative then NT.syncNative() end
-      elseif kind == "dual" then v = MAC or v c.dual = v if NT.syncNative then NT.syncNative() end pcall(NT.dualPlace, v)
+      elseif kind == "dual" then v = MAC or v c.dual = v c.dualA = nil if NT.syncNative then NT.syncNative() end pcall(NT.dualPlace, v)
       elseif kind == "bfont" then c.bfont = v if NT.baseFont then pcall(NT.baseFont) end end
       uiVer() lookSave()
       local sv = v

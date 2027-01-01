@@ -1671,24 +1671,23 @@ do
     if nm then
       local fresh = d.modeNm ~= nm
       d.modeNm = nm
+      if not d.autoDual and NT.dualAuto() then NT.setDual(false) end
       if d.autoDual then
-        if not NT.chatDualOn() then NT.setDual(true) end
+        if not NT.chatDualOn() then NT.setDual(true, true) end
       elseif not (NT.dotHope and NT.dotHope()) and not NT.chatDualOn() and (d.on or d.bgOff) then
         d.autoDual = true
         if NT.dotPin then NT.dotPin() end
-        NT.setDual(true)
+        NT.setDual(true, true)
         if NT.dualPlace then pcall(NT.dualPlace, true) C_Timer.After(2, function() if db().autoDual then pcall(NT.dualPlace, true) end end) end
       end
       if fresh then
         if NT.alive and NT.alive() then push("MD", nm) else NT.say(((nm == "전장" or nm == "투기장") and nm or "인던") .. "모드 시작") end
       end
-    elseif d.modeNm or d.autoDual then
+    elseif d.modeNm or d.autoDual or NT.dualAuto() then
       local was = d.modeNm
       d.modeNm = nil
-      if d.autoDual then
-        d.autoDual = nil
-        NT.setDual(false)
-      end
+      if NT.dualAuto() or (d.autoDual and not d.dualV) then NT.setDual(false) end
+      d.autoDual = nil d.dualV = 1
       if was then NT.say(((was == "전장" or was == "투기장") and was or "인던") .. "모드 끝") end
     end
   end
@@ -1728,7 +1727,7 @@ do
     if T.bgTest then return end
     if on then
       if d.bgOff then leave() end
-      if d.autoDual and (NT.instType() or "none") == "none" then d.autoDual = nil NT.setDual(false) end
+      if d.autoDual and (NT.instType() or "none") == "none" then pcall(auto, "none") end
     end
     pcall(check)
   end
@@ -1764,7 +1763,7 @@ do
     if NT.chatDualOn and ((NT.alive and NT.alive()) or NT.trOn()) then
       dsN = dsN + 1
       local dv = NT.chatDualOn() and "1" or "0"
-      if dv ~= T.dsSent or dsN % 8 == 0 then T.dsSent = dv push("DS", dv) end
+      if dv ~= T.dsSent or dsN % 8 == 0 then T.dsSent = dv NT.pushDual() end
       local ok, gp = pcall(function() return InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled() == true end)
       local gv = (ok and gp) and "1" or "0"
       if gv ~= T.gpSent or dsN % 8 == 0 then T.gpSent = gv push("GP", gv) end
