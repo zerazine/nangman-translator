@@ -176,15 +176,20 @@ local function tellLive()
   liveWas, readyWas = a, b
   NT.push("DL", a, b)
 end
-local hits, okAt, outAt = {}, 0
+local hits, okAt, outAt, downAt = {}, -9999
 local function strike()
   local now = GetTime()
   while hits[1] and now - hits[1] > 600 do table.remove(hits, 1) end
   local last = hits[#hits]
+  downAt = downAt or now
   if #hits >= 3 or (last and now - last < 300 and okAt < last) then
     hits = {}
-    if NT.tr().dotHi or not NT.tr().dotAck then NT.tr().dotHi = nil tryAt = nil return false end
-    NT.tr().dotHi = true
+    if NT.tr().dotAck and not NT.tr().dotHi then
+      NT.tr().dotHi = true
+    elseif now - okAt > 1800 or now - downAt > 180 then
+      NT.tr().dotHi = nil tryAt = nil downAt = nil
+      return false
+    end
   end
   hits[#hits + 1] = now
   tryAt = now
@@ -194,7 +199,7 @@ local function strike()
 end
 function NT.dotSet(on)
   if not geo or stay() or (on and rest() and not trying()) then return end
-  if on then okAt, tryAt = GetTime() end
+  if on then okAt, tryAt, downAt = GetTime() end
   if not on and (sure() or trying() or not rest()) then
     if strike() then return end
     hopeAt = -999
@@ -203,12 +208,13 @@ function NT.dotSet(on)
   end
   if on and not sure() then NT.dotWake(1) end
   NT.tr().dotOk = on and geo.key or nil
+  liveWas = nil
   tellLive()
   if NT.T.dotTurn then pcall(NT.T.dotTurn, on) end
 end
 function NT.dotTell()
   local ok = apply()
-  if ok then NT.push("DT", geo.x, geo.y, geo.c, geo.cp, geo.cols, geo.rows, sure() and 1 or 0, SLOTS, gx, gy) elseif bad ~= "font" or loads >= 30 then NT.push("DT", "0", bad or "size") end
+  if ok then NT.push("DT", geo.x, geo.y, geo.c, geo.cp, geo.cols, geo.rows, sure() and not tryAt and 1 or 0, SLOTS, gx, gy) elseif bad ~= "font" or loads >= 30 then NT.push("DT", "0", bad or "size") end
   return ok
 end
 
@@ -364,7 +370,7 @@ C_Timer.NewTicker(1, function()
   local lv = live()
   local now = GetTime()
   local gap = now - testAt
-  local want = not was or (lv and lv ~= zone) or (lv and gap > 85 and now - lastAt > 85) or (not sure() and (tries < 4 or trying()) and gap > (NT.tr().dotAck and 7 or 15)) or (bad == "font" and loads < 30)
+  local want = not was or (lv and lv ~= zone) or (lv and gap > 85 and now - lastAt > 85) or ((tryAt or not sure()) and (tries < 4 or trying()) and gap > (NT.tr().dotAck and 7 or 15)) or (bad == "font" and loads < 30)
   if geo and gap > 2 then local g = layout() if g and g.key ~= geo.key then want = true end end
   if want and not rest() and not stay() then
     if bad == "font" then loads = loads + 1 else tries = tries + 1 end
