@@ -21,9 +21,9 @@ local REST = { 60, 300, 1800 }
 local function rest(add)
   local d, now = NT.tr(), time()
   local r = type(d.dotRest) == "table" and d.dotRest or nil
-  if r and (now - r.at > 7200 or now < r.at) then r = nil end
+  if r and (now - r.at > 7200 or now < r.at or (d.dotAck and not r.ack)) then r = nil end
   if add then
-    r = { n = r and r.n + 1 or 1, at = now }
+    r = { n = r and r.n + 1 or 1, at = now, ack = d.dotAck }
     r.till = now + REST[math.min(r.n, #REST)]
   end
   d.dotRest = r
@@ -81,7 +81,8 @@ local function apply()
     for i = 1, SLOTS do
       local b = CreateFrame("Frame", nil, nil)
       b:SetFrameStrata("TOOLTIP")
-      b:SetFrameLevel(9001)
+      b:SetFrameLevel(9990)
+      b.ntDot = true
       b:SetScale(1)
       b:EnableMouse(false)
       local bg = b:CreateTexture(nil, "BACKGROUND")
@@ -156,7 +157,8 @@ function NT.dotHope()
   inWas = i
   if NT.dotReady() then return true end
   if stay() or (bad and bad ~= "font") or not (NT.trUse() and NT.alive()) then return false end
-  return trying() or (not NT.tr().dotRest and now - hopeAt < 12)
+  rest()
+  return trying() or (not NT.tr().dotRest and now - hopeAt < (NT.tr().dotAck and 60 or 12))
 end
 local function live()
   return NT.trRead() or (NT.trUse() and (NT.instType() or "none") ~= "none")
@@ -362,7 +364,7 @@ C_Timer.NewTicker(1, function()
   local lv = live()
   local now = GetTime()
   local gap = now - testAt
-  local want = not was or (lv and lv ~= zone) or (lv and gap > 85 and now - lastAt > 85) or (not sure() and (tries < 4 or trying()) and gap > 15) or (bad == "font" and loads < 30)
+  local want = not was or (lv and lv ~= zone) or (lv and gap > 85 and now - lastAt > 85) or (not sure() and (tries < 4 or trying()) and gap > (NT.tr().dotAck and 7 or 15)) or (bad == "font" and loads < 30)
   if geo and gap > 2 then local g = layout() if g and g.key ~= geo.key then want = true end end
   if want and not rest() and not stay() then
     if bad == "font" then loads = loads + 1 else tries = tries + 1 end
@@ -370,7 +372,7 @@ C_Timer.NewTicker(1, function()
   end
   if inside() then outAt = nil elseif NT.tr().dotStay then
     outAt = outAt or now
-    if now - outAt > 600 then NT.tr().dotStay = nil end
+    if now - outAt > 4 then NT.tr().dotStay = nil end
   end
   was, zone = on, lv
 end)

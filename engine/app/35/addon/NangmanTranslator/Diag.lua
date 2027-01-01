@@ -73,7 +73,7 @@ local function covers()
   local n = 0
   while f and n < 20000 do
     n = n + 1
-    if f ~= strip then
+    if f ~= strip and not f.ntDot then
       local ok, hit = pcall(function()
         if not f:IsVisible() or f:GetFrameStrata() ~= "TOOLTIP" or f:GetFrameLevel() < 9000 then return false end
         local l, b, w, h = f:GetRect()
@@ -83,8 +83,8 @@ local function covers()
         return l < sw and l + w > 0 and b < sh and b + h > 0
       end)
       if ok and hit then
-        local okn, nm = pcall(function() return f:GetName() end)
-        if not okn then nm = nil end
+        local okn, nm = pcall(function() return f:GetName() or f:GetParent() and f:GetParent():GetName() or f:GetDebugName() end)
+        if not okn or nm == "" then nm = nil end
         o[#o + 1] = nm or "이름 없는 창"
         if #o >= 3 then break end
       end
