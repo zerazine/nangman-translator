@@ -526,7 +526,9 @@ local function applyHide()
       p.chrome:SetAlpha(1)
     end
   end
-  if GetTime() > (T.stAt or 0) then T.stAt = GetTime() + 2 lastEdit = nil T.lastKb = nil end
+  if GetTime() > (T.stAt or 0) then T.stAt = GetTime() + 2 lastEdit = nil T.lastKb = nil T.cbN = (T.cbN or 0) + 1 if T.cbN % 3 == 0 then T.lastCb = nil end end
+  local cb = InCombatLockdown and InCombatLockdown() and 1 or 0
+  if cb ~= T.lastCb then T.lastCb = cb pushS("Q", cb) end
   if typing ~= lastEdit then lastEdit = typing pushS("E", typing and 1 or 0) end
   if GetTime() > (T.ebAt or 0) then
     T.ebAt = GetTime() + 10
