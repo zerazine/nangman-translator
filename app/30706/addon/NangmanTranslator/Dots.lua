@@ -292,14 +292,17 @@ function NT.dotPush(ev, who, msg, idx)
   return add(t, ch, who, msg)
 end
 
+local testAt, told = 0, 0
 function NT.dotHid(f)
-  if not sure() then return false end
   local a, b = tostring(f[5] or ""), tostring(f[8] or "")
   if not (b:find("|K", 1, true) or (f[2] == "CHANNEL" and a:find("|K", 1, true))) then return false end
+  if not sure() then
+    if not NT.tr().dotAck or stay() or rest() or (IsMacClient and IsMacClient()) then return false end
+    if GetTime() - testAt > 30 then pcall(NT.dotTest) end
+  end
   return add(TY.KSTR, 0, a, b, function(n) NT.push("CD", n, f[2], f[3], f[4], f[5], f[6], f[7], f[9], f[11], f[12]) end)
 end
 
-local testAt, told = 0, 0
 function NT.dotTest(quiet)
   testAt = GetTime()
   bad = nil
